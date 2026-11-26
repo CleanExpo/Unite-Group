@@ -2,7 +2,7 @@
 // One layout for every page: semantic HTML first, visible navigation, skip link, canonical,
 // and truthful structured data (business name and address only; nothing invented).
 import '../styles/global.css';
-import { business } from '../site.mjs';
+import { business, schemaJson } from '../site.mjs';
 
 interface Props {
   title: string;
@@ -15,12 +15,6 @@ const nav = [
   { href: '/about/', label: 'About' },
   { href: '/contact/', label: 'Contact' },
 ];
-const schema = {
-  '@context': 'https://schema.org',
-  '@type': 'LocalBusiness',
-  name: business,
-  url: Astro.site?.href,
-};
 ---
 <!doctype html>
 <html lang="en-AU">
@@ -35,7 +29,7 @@ const schema = {
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:type" content="website" />
-    <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    <script type="application/ld+json" set:html={schemaJson} />
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>

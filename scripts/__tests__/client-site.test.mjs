@@ -15,7 +15,7 @@ import {
 import { findMetadata, ingest, stripMetadata } from '../website/lib/images.mjs';
 import { VERCEL_MAX_REDIRECTS, applyRedirects, wpExport } from '../website/lib/wordpress.mjs';
 import {
-  checkProject, draftEmail, jsStringLiteral, liveCheck, newProject, note, offboard, renderTokens, status,
+  checkProject, draftEmail, jsStringLiteral, liveCheck, newProject, note, offboard, renderTokens, scriptSafeJson, status,
 } from '../website/lib/workspace.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -685,6 +685,7 @@ function liveFetch({ sha, wwwStatus = 301, location = 'https://samplecafe.com.au
 
 function liveGit({ contains }) {
   return (args) => {
+    if (args[0] === 'fetch') return '';
     if (args[0] === 'log') return 'a'.repeat(40);
     if (args[0] === 'merge-base') {
       if (!contains) throw new Error('not ancestor');
@@ -924,16 +925,17 @@ test('live compares commits by ancestry: a later unrelated main commit passes, a
     const calls = [];
     const git = (args) => {
       calls.push(args);
+      if (args[0] === 'fetch') return '';
       if (args[0] === 'log') return 'a'.repeat(40);
       if (args[0] === 'merge-base') {
-        if (args[3] === 'd'.repeat(40)) return '';
+        if (args[4] === 'd'.repeat(40)) return '';
         throw new Error('not an ancestor');
       }
       throw new Error(`unexpected git ${args.join(' ')}`);
     };
     const later = await liveCheck(ctx, { slug: 'sample-cafe', now: NOW, fetchImpl: liveFetch({ sha: 'd'.repeat(40) }), git });
     assert.equal(later.ok, true, later.problems.join('; '));
-    assert.deepEqual(calls.find((a) => a[0] === 'merge-base'), ['merge-base', '--is-ancestor', 'a'.repeat(40), 'd'.repeat(40)]);
+    assert.deepEqual(calls.find((a) => a[0] === 'merge-base'), ['merge-base', '--is-ancestor', '--', 'a'.repeat(40), 'd'.repeat(40)]);
     const older = await liveCheck(ctx, { slug: 'sample-cafe', now: NOW, fetchImpl: liveFetch({ sha: 'e'.repeat(40) }), git });
     assert.equal(older.ok, false);
   } finally {
@@ -999,6 +1001,91 @@ test('an animated PNG is refused by name, never published as a one-frame picture
     writeFileSync(join(assetDir, 'img-000000000000.png'), animatedPng());
     const problems = checkProject(ctx, { slug: 'sample-cafe' }).problems.join('\n');
     assert.match(problems, /img-000000000000\.png/);
+  } finally {
+    cleanup();
+  }
+});
+
+// UNI-3433, Phill's ruling 26/11/2026 ("fix 3"): script-safe name, a validated live sha, a fresh origin.
+test('a business name that tries to close the JSON-LD script cannot: one escape rule writes it', async () => {
+  const names = ['</script><script>alert(1)</script>', 'A & B \u2028 <i>Co</i>'];
+  for (const [n, name] of names.entries()) {
+    const { ctx, cleanup } = sandbox();
+    try {
+      const { site } = newProject(ctx, { slug: `jsonld-${n}`, name, domain: 'jsonld.com.au', host: 'vercel', now: NOW });
+      const mod = await import(`${pathToFileURL(join(site, 'src', 'site.mjs')).href}?j=${n}`);
+      assert.equal(mod.business, name);
+      assert.ok(!/[<>&]/.test(mod.schemaJson), 'the JSON-LD text carries no raw < > or &');
+      assert.deepEqual(JSON.parse(mod.schemaJson), { '@context': 'https://schema.org', '@type': 'LocalBusiness', name, url: 'https://jsonld.com.au/' });
+      const layout = readFileSync(join(site, 'src', 'layouts', 'Base.astro'), 'utf8');
+      assert.match(layout, /set:html=\{schemaJson\}/);
+      assert.ok(!layout.includes('JSON.stringify'), 'the layout does not serialise the name itself');
+    } finally {
+      cleanup();
+    }
+  }
+  assert.equal(scriptSafeJson('</script>'), '"\\u003c/script\\u003e"');
+});
+
+test('live refuses a version.json sha that is not 7 to 40 hex characters, and never hands it to git', async () => {
+  const { ctx, cleanup } = sandbox();
+  try {
+    scaffold(ctx);
+    for (const sha of [12345, '-x', '--upload-pack=x', 'unknown', 'g'.repeat(40), 'a'.repeat(41), 'abc12', null, ['a'.repeat(40)]]) {
+      const calls = [];
+      const git = (args) => {
+        calls.push(args);
+        if (args[0] === 'fetch') return '';
+        if (args[0] === 'log') return 'a'.repeat(40);
+        throw new Error(`unexpected git ${args.join(' ')}`);
+      };
+      const rec = await liveCheck(ctx, { slug: 'sample-cafe', now: NOW, fetchImpl: liveFetch({ sha }), git });
+      assert.equal(rec.ok, false, String(sha));
+      assert.match(rec.problems.join('; '), /valid commit id/, String(sha));
+      assert.ok(!calls.some((c) => c[0] === 'merge-base'), `git merge-base ran for ${String(sha)}`);
+    }
+    const ok = [];
+    const git = (args) => {
+      ok.push(args);
+      if (args[0] === 'fetch') return '';
+      if (args[0] === 'log') return 'a'.repeat(40);
+      return '';
+    };
+    const rec = await liveCheck(ctx, { slug: 'sample-cafe', now: NOW, fetchImpl: liveFetch({ sha: 'ABCDEF1' }), git });
+    assert.equal(rec.ok, true, rec.problems.join('; '));
+    assert.deepEqual(ok.find((c) => c[0] === 'merge-base'), ['merge-base', '--is-ancestor', '--', 'a'.repeat(40), 'abcdef1']);
+  } finally {
+    cleanup();
+  }
+});
+
+test('live fetches origin before it reads the latest site commit, and a failed fetch is a loud failure', async () => {
+  const { ctx, cleanup } = sandbox();
+  try {
+    scaffold(ctx);
+    const calls = [];
+    const git = (args) => {
+      calls.push(args);
+      if (args[0] === 'fetch') return '';
+      if (args[0] === 'log') return 'a'.repeat(40);
+      return '';
+    };
+    const rec = await liveCheck(ctx, { slug: 'sample-cafe', now: NOW, fetchImpl: liveFetch({ sha: 'b'.repeat(40) }), git });
+    assert.equal(rec.ok, true, rec.problems.join('; '));
+    assert.deepEqual(calls[0], ['fetch', '--quiet', 'origin', 'main']);
+    assert.ok(calls.findIndex((c) => c[0] === 'log') > 0, 'fetch comes before log');
+
+    const failing = [];
+    const bad = (args) => {
+      failing.push(args);
+      if (args[0] === 'fetch') throw new Error('network down');
+      return 'a'.repeat(40);
+    };
+    const stale = await liveCheck(ctx, { slug: 'sample-cafe', now: NOW, fetchImpl: liveFetch({ sha: 'b'.repeat(40) }), git: bad });
+    assert.equal(stale.ok, false);
+    assert.match(stale.problems.join('; '), /could not refresh origin\/main.*network down/);
+    assert.ok(!failing.some((c) => c[0] === 'log' || c[0] === 'merge-base'), 'a stale origin/main is never compared');
+    assert.equal(stale.expected_sha, null);
   } finally {
     cleanup();
   }

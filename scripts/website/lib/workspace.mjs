@@ -19,11 +19,23 @@ const SKIP_DIRS = new Set(['node_modules', 'dist', '.astro', '.vercel']);
 
 // The one owner of "put a client-supplied value into a generated file". A value is written only through
 // the form its token names, so no generator hand-escapes anything:
-//   {{NAME_JS}}  a JavaScript string literal (quotes, backslashes, line breaks and "<" escaped)
+//   {{NAME_JS}}  a JavaScript string literal (quotes, backslashes, line breaks and "<", ">", "&" escaped)
+//   {{SCHEMA_JSON_JS}}  the business's JSON-LD block as a JavaScript string literal; the JSON inside is
+//                       escaped by the same rule, so a name cannot close the <script> element it is placed in
 //   {{NAME}}     the raw name, allowed in Markdown only (never inside source code)
 //   {{DOMAIN}}, {{SLUG}}, {{BUSINESS_KEY}}  values already limited to letters, digits, dots and hyphens
+// The one escape rule for client text that lands inside a <script> element or a JavaScript file:
+// "<", ">", "&" and the two line separators leave as \uXXXX, so "</script" can never be written.
+export function scriptSafeJson(value) {
+  return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
 export function jsStringLiteral(value) {
-  return JSON.stringify(String(value)).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return scriptSafeJson(String(value));
+}
+
+function schemaJson({ name, domain }) {
+  return scriptSafeJson({ '@context': 'https://schema.org', '@type': 'LocalBusiness', name, url: `https://${domain}/` });
 }
 
 export function renderTokens(text, fileName, { name, domain, slug }) {
@@ -31,6 +43,7 @@ export function renderTokens(text, fileName, { name, domain, slug }) {
   const isMarkdown = /\.md$/.test(fileName);
   return text.replace(/\{\{([A-Z_]+)\}\}/g, (whole, token) => {
     if (token === 'NAME_JS') return jsStringLiteral(name);
+    if (token === 'SCHEMA_JSON_JS') return jsStringLiteral(schemaJson({ name, domain }));
     if (token === 'NAME') {
       if (!isMarkdown) throw new ToolError(`template ${fileName} puts the raw business name in source code; use {{NAME_JS}}`);
       return name;
@@ -234,6 +247,8 @@ export function readLiveChecks(ws) {
   return JSON.parse(readFileSync(path, 'utf8'));
 }
 
+const SHA_RE = /^[0-9a-f]{7,40}$/i;
+
 function defaultGit(args) {
   return execFileSync('git', args, { cwd: REPO_ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 }
@@ -248,24 +263,39 @@ export async function liveCheck(ctx, { slug, fetchImpl = globalThis.fetch, git =
   try {
     const res = await fetchImpl(`https://${project.domain}/version.json`, { signal: AbortSignal.timeout(timeoutMs), redirect: 'follow' });
     if (res.status !== 200) problems.push(`version.json returned ${res.status}`);
-    else deployed = (await res.json()).sha || null;
+    else {
+      const sha = (await res.json())?.sha;
+      if (typeof sha === 'string' && SHA_RE.test(sha)) deployed = sha.toLowerCase();
+      else problems.push('version.json does not carry a valid commit id (7 to 40 hexadecimal characters)');
+    }
   } catch (err) {
     problems.push(`version.json could not be read (${err.message})`);
   }
   let expected = null;
+  // Refresh origin first: a local origin/main from last week would call a live-ness check green for a
+  // change that merged since. If the refresh fails the comparison is skipped, never run on a stale ref.
+  let refreshed = false;
   try {
-    expected = git(['log', '-1', '--format=%H', 'origin/main', '--', `sites/${slug}`]);
+    git(['fetch', '--quiet', 'origin', 'main']);
+    refreshed = true;
   } catch (err) {
-    problems.push(`could not read the latest site commit on origin/main (${err.message})`);
+    problems.push(`could not refresh origin/main, so the live check cannot say whether the site is current (${err.message})`);
+  }
+  if (refreshed) {
+    try {
+      expected = git(['log', '-1', '--format=%H', 'origin/main', '--', `sites/${slug}`]);
+    } catch (err) {
+      problems.push(`could not read the latest site commit on origin/main (${err.message})`);
+    }
   }
   if (!expected && !problems.length) problems.push(`no commit for sites/${slug} on origin/main yet`);
   if (deployed && expected) {
     try {
-      git(['merge-base', '--is-ancestor', expected, deployed]);
+      git(['merge-base', '--is-ancestor', '--', expected, deployed]);
     } catch {
       problems.push(`live build ${deployed.slice(0, 12)} does not contain the latest site commit ${expected.slice(0, 12)}`);
     }
-  } else if (!deployed && !problems.length) problems.push('version.json has no sha');
+  }
   try {
     const res = await fetchImpl(`https://www.${project.domain}/`, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
     const loc = res.headers.get('location') || '';
