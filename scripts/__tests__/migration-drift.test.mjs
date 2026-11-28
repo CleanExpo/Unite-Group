@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { executedCommands, readWorkflowStructure } from '../lib/workflow-yaml.mjs';
+import { executedCommands, parseWorkflowYaml, readWorkflowStructure } from '../lib/workflow-yaml.mjs';
 import {
   checkIdentity,
   computeDrift,
@@ -666,7 +666,7 @@ const sentences = (text) => text.replace(/\s*\n\s*/g, ' ').split(/;\s+|\.(?:\*\*
 const armingInstructions = (text) => sentences(text).filter((s) => ARMING.test(s));
 const armingProblems = (text) => armingInstructions(text).filter((s) => !LISTS_FILES.test(s)).map((s) => `an arming instruction does not tell the reader to list the files in "approvedFiles": ${s.trim().slice(0, 200)}`);
 
-test('every arming instruction tells the reader to list the files in approvedFiles', () => {
+test('every arming instruction names approvedFiles as well as armed', () => {
   const docs = ['scripts/nexus-runner/README.md', 'docs/runbooks/db-migrations.md'].map((doc) => [doc, readFileSync(join(ROOT, doc), 'utf8')]);
   for (const [doc, text] of docs) {
     assert.ok(armingInstructions(text).length >= 1, `${doc}: no arming instruction found, so this check would prove nothing`);
@@ -732,11 +732,28 @@ const PR_ALLOWED_COMMANDS = [
 ];
 // The text lint, then the replay: `supabase start` applies every migration, in order, to an empty database.
 const PR_REQUIRED_COMMANDS = ['node scripts/db/migration-drift.mjs --lint', 'supabase start --workdir apps/web'];
+// Everything the pull-request side is allowed to be made of. A setting that is not listed (continue-on-error,
+// defaults, shell, env, a narrower trigger) is refused by name, so a new way to skip or soften the replay
+// has to be added here on purpose, in a reviewed change to this file.
+const WORKFLOW_KEYS = ['name', 'on', 'permissions', 'env', 'jobs'];
+const PR_TRIGGER_PATHS = ['apps/web/supabase/migrations/**', 'scripts/db/**', '.github/workflows/db-migrations.yml'];
+const PR_JOB_KEYS = ['name', 'if', 'runs-on', 'timeout-minutes', 'steps'];
+const REQUIRED_STEP_KEYS = ['name', 'run'];
 
 /** Structural findings about the workflow text. Empty means it satisfies the contract. */
 export function workflowProblems(source) {
   const problems = [];
   const s = readWorkflowStructure(source);
+  const doc = parseWorkflowYaml(source);
+  for (const key of Object.keys(doc)) {
+    if (!WORKFLOW_KEYS.includes(key)) problems.push(`the workflow has a top-level setting that is not on the approved list: ${key}`);
+  }
+  // The replay proves nothing on a pull request it never runs on.
+  const trigger = doc.on?.pull_request;
+  const sameSet = (a, b) => [...a].sort().join('\n') === [...b].sort().join('\n');
+  if (!trigger || Object.keys(trigger).join() !== 'paths' || !Array.isArray(trigger.paths) || !sameSet(trigger.paths, PR_TRIGGER_PATHS)) {
+    problems.push(`the pull_request trigger must be these paths and nothing else: ${PR_TRIGGER_PATHS.join(', ')}`);
+  }
   for (const job of s.jobs) {
     for (const step of job.steps) {
       if (!step.uses) continue;
@@ -757,13 +774,20 @@ export function workflowProblems(source) {
   }
   // The lint reads SQL as text, so it is an early warning only. The proof that the history applies to an
   // empty database is the replay itself, so the job must run both, every time, and stop when either fails.
-  if (pr.raw['continue-on-error'] !== undefined) problems.push('pr-dry-run must not continue on error');
+  for (const key of Object.keys(pr.raw)) {
+    if (!PR_JOB_KEYS.includes(key)) problems.push(`pr-dry-run has a setting that is not on the approved list: ${key}`);
+  }
   for (const command of PR_REQUIRED_COMMANDS) {
     const at = pr.steps.findIndex((st) => st.run !== null && st.run.split('\n').some((line) => line.trim() === command));
     if (at === -1) {
       problems.push(`pr-dry-run must run: ${command}`);
-    } else if (pr.raw.steps[at].if !== undefined || pr.raw.steps[at]['continue-on-error'] !== undefined) {
-      problems.push(`pr-dry-run must run this step every time and stop when it fails: ${command}`);
+      continue;
+    }
+    // A step of its own with nothing but a name and the command: no condition, no continue-on-error, no
+    // other shell, and no second command whose exit code could replace this one's.
+    const step = pr.raw.steps[at];
+    if (pr.steps[at].run.trim() !== command || Object.keys(step).some((key) => !REQUIRED_STEP_KEYS.includes(key))) {
+      problems.push(`pr-dry-run must run this as a step of its own, with only a name and the command: ${command}`);
     }
   }
 
@@ -856,13 +880,24 @@ test('the pull-request job must keep its lint and its empty-database replay (neg
   const START = '      - name: Start a throwaway local stack (applies every migration in order)\n        run: supabase start --workdir apps/web\n';
   const LINT = '      - name: Lint migration file names and the ledger map\n        run: node scripts/db/migration-drift.mjs --lint\n';
   const PR_STEPS = "    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n";
+  const PR_PATHS = '  pull_request:\n    paths:\n      - "apps/web/supabase/migrations/**"\n';
+  const OWN_STEP = 'pr-dry-run must run this as a step of its own, with only a name and the command: ';
+  const TRIGGER = 'the pull_request trigger must be these paths and nothing else: apps/web/supabase/migrations/**, scripts/db/**, .github/workflows/db-migrations.yml';
   const mutations = {
     'no replay step': [(t) => t.replace(START, ''), 'pr-dry-run must run: supabase start --workdir apps/web'],
-    'a replay that is allowed to fail': [(t) => t.replace(START, `${START}        continue-on-error: true\n`), 'pr-dry-run must run this step every time and stop when it fails: supabase start --workdir apps/web'],
-    'a replay that can be skipped': [(t) => t.replace(START, `${START}        if: \${{ false }}\n`), 'pr-dry-run must run this step every time and stop when it fails: supabase start --workdir apps/web'],
+    'a replay that is allowed to fail': [(t) => t.replace(START, `${START}        continue-on-error: true\n`), `${OWN_STEP}supabase start --workdir apps/web`],
+    'a replay that can be skipped': [(t) => t.replace(START, `${START}        if: \${{ false }}\n`), `${OWN_STEP}supabase start --workdir apps/web`],
+    'a replay under another shell': [(t) => t.replace(START, `${START}        shell: sh\n`), `${OWN_STEP}supabase start --workdir apps/web`],
+    'a replay followed by another command in the same step': [(t) => t.replace(START, '      - name: Start a throwaway local stack (applies every migration in order)\n        run: |\n          supabase start --workdir apps/web\n          supabase stop --no-backup --workdir apps/web\n'), `${OWN_STEP}supabase start --workdir apps/web`],
     'no lint step': [(t) => t.replace(LINT, ''), 'pr-dry-run must run: node scripts/db/migration-drift.mjs --lint'],
-    'a lint that is allowed to fail': [(t) => t.replace(LINT, `${LINT}        continue-on-error: true\n`), 'pr-dry-run must run this step every time and stop when it fails: node scripts/db/migration-drift.mjs --lint'],
-    'a job that is allowed to fail': [(t) => t.replace(PR_STEPS, `${PR_STEPS}    continue-on-error: true\n`), 'pr-dry-run must not continue on error'],
+    'a lint that is allowed to fail': [(t) => t.replace(LINT, `${LINT}        continue-on-error: true\n`), `${OWN_STEP}node scripts/db/migration-drift.mjs --lint`],
+    'a job that is allowed to fail': [(t) => t.replace(PR_STEPS, `${PR_STEPS}    continue-on-error: true\n`), 'pr-dry-run has a setting that is not on the approved list: continue-on-error'],
+    'a job with its own default shell': [(t) => t.replace(PR_STEPS, `${PR_STEPS}    defaults:\n      run:\n        shell: sh\n`), 'pr-dry-run has a setting that is not on the approved list: defaults'],
+    'a workflow with its own default shell': [(t) => t.replace('\npermissions:\n', '\ndefaults:\n  run:\n    shell: sh\n\npermissions:\n'), 'the workflow has a top-level setting that is not on the approved list: defaults'],
+    'a pull request trigger that leaves out the migrations folder': [(t) => t.replace(PR_PATHS, '  pull_request:\n    paths:\n'), TRIGGER],
+    'a pull request trigger with an ignore list': [(t) => t.replace(PR_PATHS, `  pull_request:\n    paths-ignore:\n      - "apps/web/supabase/migrations/2026*"\n    paths:\n      - "apps/web/supabase/migrations/**"\n`), TRIGGER],
+    'a pull request trigger limited to one branch': [(t) => t.replace(PR_PATHS, `  pull_request:\n    branches:\n      - release\n    paths:\n      - "apps/web/supabase/migrations/**"\n`), TRIGGER],
+    'no pull request trigger': [(t) => t.replace('  pull_request:\n    paths:\n      - "apps/web/supabase/migrations/**"\n      - "scripts/db/**"\n      - ".github/workflows/db-migrations.yml"\n', ''), TRIGGER],
   };
   for (const [label, [mutate, expected]] of Object.entries(mutations)) {
     const mutated = mutate(good);
