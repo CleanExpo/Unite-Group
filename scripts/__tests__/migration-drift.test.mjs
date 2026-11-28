@@ -14,6 +14,7 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -903,5 +904,34 @@ test('the pull-request job must keep its lint and its empty-database replay (neg
     const mutated = mutate(good);
     assert.notEqual(mutated, good, `mutation "${label}" did not change the workflow`);
     assert.deepEqual(workflowProblems(mutated), [expected], label);
+  }
+});
+
+// Byte for byte. The contract above names the ways to weaken the workflow that someone thought of. It cannot
+// name the rest: an input to an action, a value in `env`, a reordered step. So no change to the workflow
+// file passes on its own. An intended change updates this digest in the same reviewed change, next to the
+// contract it has to satisfy.
+const WORKFLOW_SHA256 = '5fa81a892175ee5ac1c81682866a47add2b4eefc3b59023ea7d89e05d12dddaa';
+const workflowDigest = (source) => createHash('sha256').update(source).digest('hex');
+
+test('the workflow file is pinned byte for byte: no change to it passes without a reviewed change here', () => {
+  const good = readFileSync(WORKFLOW, 'utf8');
+  assert.equal(
+    workflowDigest(good),
+    WORKFLOW_SHA256,
+    'the workflow changed: check the change against the contract in this file, then update WORKFLOW_SHA256 in the same change',
+  );
+  // Changes the structural contract accepts, which is why the digest exists. The first would replay nothing:
+  // the checkout would leave the migrations folder out.
+  const accepted = {
+    'a checkout that leaves the migrations folder out': (t) => t.replace('          persist-credentials: false\n', '          persist-credentials: false\n          sparse-checkout: scripts\n'),
+    'a new value in the shared env block': (t) => t.replace('  NODE_VERSION: "24"\n', '  NODE_VERSION: "24"\n  EXTRA_SETTING: "1"\n'),
+    'another Supabase CLI version': (t) => t.replace('SUPABASE_CLI_VERSION: "2.122.0"', 'SUPABASE_CLI_VERSION: "1.0.0"'),
+  };
+  for (const [label, mutate] of Object.entries(accepted)) {
+    const mutated = mutate(good);
+    assert.notEqual(mutated, good, `mutation "${label}" did not change the workflow`);
+    assert.deepEqual(workflowProblems(mutated), [], `${label}: the structural contract accepts this`);
+    assert.notEqual(workflowDigest(mutated), WORKFLOW_SHA256, label);
   }
 });

@@ -85,8 +85,9 @@ approve the `production-db` deployment. The two files not yet in production
   replay in the pull-request job, which applies every migration in order to an empty database and fails on the
   first one that aborts. A test in `scripts/__tests__/migration-drift.test.mjs` fails if that step, or the lint
   step, is removed, made skippable or allowed to fail, or if the pull-request trigger stops covering the
-  migrations folder. The same test runs in the general CI job (`npm run verify:readiness`), so it does not
-  depend on the workflow it checks.
+  migrations folder. The workflow file is also pinned byte for byte in that test, so any change to it fails
+  until the pinned digest is updated in the same reviewed change. The same test runs in the general CI job
+  (`npm run verify:readiness`), so it does not depend on the workflow it checks.
 - `supabase db push` has no per-file exclude. A file that must not be applied has to be recorded as applied
   (repair) or fixed first.
 - Project rule: validate each migration on a Supabase database branch before production. This workflow replays
