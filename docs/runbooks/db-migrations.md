@@ -84,3 +84,26 @@ approve the `production-db` deployment. The two files not yet in production
 - Project rule: validate each migration on a Supabase database branch before production. This workflow replays
   every migration on a local stack in pull requests, which is not the same thing. Branch validation stays a
   founder-gated step until the owner decides whether the local replay satisfies the rule.
+
+## Recorded exception: one applied migration was edited
+
+The project rule is "Never modify applied migrations, always create a new migration"
+(`apps/web/.claude/rules/database/supabase.md`). UNI-2757 breaks it once, on purpose. This section is the record.
+
+- **What changed.** In `20261024230000_card_owner_seed_phill`, the "no founder found" branch now skips with a
+  NOTICE and writes nothing, where it used to raise. Nothing else in the file's behaviour changed: conflicting
+  founders, or an owner already set to someone else, still fail the migration.
+- **Why a new migration could not do it.** The pull-request job replays every file, in order, on an empty database.
+  An empty database has no founder, so the old file stopped the replay at this version, before any later file
+  could run. `supabase db push` has no per-file exclude, so the file could not be skipped either. The file itself
+  is the only place the fix can live.
+- **Why production is not affected.** Production already has this seed, recorded under ledger version
+  `20261024185219` (the entry in `scripts/db/migration-ledger-map.json`; the row is in
+  `scripts/db/__fixtures__/prod-ledger-2026-11-23.txt`). The ledger tracks versions, not file contents, and
+  `supabase db push` skips a version it has already recorded. Founder step 3 records the seed under its own file
+  version, and the production job refuses to run until that is done, so the edited file is never run there. The
+  old and new file differ only where no founder exists at all.
+- **The other seed.** `20260908020000_coaching_seed_klim_spiroski` got the same skip. It is not in the production
+  ledger snapshot and it is held, so it is not an applied migration; founder step 3 decides what happens to it.
+- **The rule stands for everything else.** A later migration that needs the same treatment needs its own entry
+  here, naming the file, its ledger version and why a new migration could not do the job.

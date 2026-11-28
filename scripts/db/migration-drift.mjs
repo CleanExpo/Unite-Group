@@ -104,8 +104,15 @@ export function listMigrationFiles(dir) {
 const DO_BLOCK_RE = /\bdo\s+(\$[A-Za-z_]*\$)([\s\S]*?)\1/gi;
 // Single-quoted strings and comments, blanked before scanning (newlines kept so line numbers hold).
 const NOISE_RE = /'(?:[^']|'')*'|--[^\n]*|\/\*[\s\S]*?\*\//g;
-// Every relation a statement reads or touches: FROM x, JOIN x (a function call such as unnest( is not a relation).
-const RELATION_RE = /\b(?:from|join)\s+((?:"?[A-Za-z_][\w$]*"?\s*\.\s*)?"?[A-Za-z_][\w$]*"?)(?!\s*\()/gi;
+// Tokens of a DO body: quoted identifiers, words, := and single punctuation marks.
+const TOKEN_RE = /"(?:[^"]|"")*"|[A-Za-z_][\w$]*|:=|\S/g;
+const IDENT_RE = /^(?:"|[A-Za-z_])/;
+// A FROM inside parentheses names a table only when those parentheses hold a query of their own.
+const QUERY_WORDS = new Set(['select', 'delete', 'update']);
+// Where a PL/pgSQL statement starts: after one of these, the next word is the statement's first word.
+const STATEMENT_BREAKS = new Set([';', 'then', 'else', 'loop', 'begin']);
+// Statements whose FROM names a role, cursor, file, server or setting, never a table.
+const FROM_IS_NOT_A_TABLE = new Set(['revoke', 'fetch', 'move', 'copy', 'import', 'alter']);
 // RAISE at any level that aborts: EXCEPTION, the bare-message form (defaults to EXCEPTION), SQLSTATE, USING, or a re-raise.
 const ABORTING_RAISE_RE = /\braise\b(?!\s+(?:debug|log|info|notice|warning)\b)/i;
 // The empty-database skip: a non-aborting RAISE followed directly by RETURN.
@@ -116,6 +123,78 @@ function isCatalog(relation) {
   const schema = parts.length > 1 ? parts[0] : null;
   if (schema === 'pg_catalog' || schema === 'information_schema') return true;
   return schema === null && parts[0].startsWith('pg_');
+}
+
+/** The relation named at tokens[i], or null when what follows FROM or JOIN is a subquery or a function call. */
+function relationAt(tokens, lower, start) {
+  let i = start;
+  if (lower[i] === 'only') i += 1;
+  if (lower[i] === 'lateral') i += 1;
+  if (!IDENT_RE.test(tokens[i] ?? '')) return null;
+  const parts = [tokens[i]];
+  while (tokens[i + 1] === '.' && IDENT_RE.test(tokens[i + 2] ?? '')) {
+    parts.push(tokens[i + 2]);
+    i += 2;
+  }
+  return tokens[i + 1] === '(' ? null : parts.join('.');
+}
+
+/**
+ * Every relation a DO body reads or touches through FROM x or JOIN x.
+ *
+ * The word FROM also appears where no table follows, so it is read in context instead of by pattern:
+ *  - inside parentheses it names a table only when those parentheses hold their own SELECT, DELETE or
+ *    UPDATE. That leaves out extract(epoch from now()), substring(x from 2), trim(both from x) and any
+ *    other function written with FROM, without naming them, while a subquery inside one still counts;
+ *  - at statement level it names a table (PL/pgSQL allows FROM after any expression, as in
+ *    `v := count(*) from t`), except after IS [NOT] DISTINCT and in the statements listed in
+ *    FROM_IS_NOT_A_TABLE;
+ *  - what follows must be a name, optionally after ONLY or LATERAL, that is not a function call.
+ *
+ * A FROM this cannot place is counted as a read, which can only make the lint stricter (for example
+ * `set search_path from current` in a CREATE FUNCTION reads as a table named current).
+ *
+ * Known misses (the pull-request replay on an empty database is the check that catches these): a second
+ * table in a comma list (`from a, b`), a table inside a parenthesised join (`from (a join b ...)` misses
+ * a), a table named only in USING or MERGE, SQL built as a string for EXECUTE, and a FROM in a statement
+ * whose CASE branch starts with a column named like one of the FROM_IS_NOT_A_TABLE words.
+ */
+function relationReads(body) {
+  const tokens = body.match(TOKEN_RE) ?? [];
+  const lower = tokens.map((t) => t.toLowerCase());
+  const reads = [];
+  const groups = [{ query: false }]; // one entry per open parenthesis; groups[0] is statement level
+  let first = null; // first word of the current statement
+  let atStart = true;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const t = lower[i];
+    const topLevel = groups.length === 1;
+    if (t === '(') {
+      groups.push({ query: false });
+    } else if (t === ')') {
+      if (!topLevel) groups.pop();
+    } else if (topLevel && STATEMENT_BREAKS.has(t)) {
+      atStart = true;
+      first = null;
+      continue;
+    } else if (QUERY_WORDS.has(t)) {
+      groups[groups.length - 1].query = true;
+    }
+    if (topLevel && atStart && t !== '(') {
+      first = t;
+      atStart = false;
+    }
+    let names = t === 'join';
+    if (t === 'from') {
+      const distinct = lower[i - 1] === 'distinct' && (lower[i - 2] === 'is' || (lower[i - 2] === 'not' && lower[i - 3] === 'is'));
+      names = !distinct && (topLevel ? !FROM_IS_NOT_A_TABLE.has(first) : groups[groups.length - 1].query);
+    }
+    if (names) {
+      const relation = relationAt(tokens, lower, i + 1);
+      if (relation) reads.push(relation);
+    }
+  }
+  return reads;
 }
 
 /**
@@ -132,7 +211,7 @@ export function replayBlockers(sql) {
   const problems = [];
   for (const m of text.matchAll(DO_BLOCK_RE)) {
     const body = m[2];
-    const reads = [...body.matchAll(RELATION_RE)].map((r) => r[1]).filter((r) => !isCatalog(r));
+    const reads = relationReads(body).filter((r) => !isCatalog(r));
     const abort = body.search(ABORTING_RAISE_RE);
     const skip = body.search(SKIP_RE);
     if (reads.length && abort !== -1 && (skip === -1 || skip > abort)) {

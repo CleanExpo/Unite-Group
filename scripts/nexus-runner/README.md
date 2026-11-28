@@ -68,7 +68,9 @@ The `bin/rm` shim blocks recursive delete outside the scratch dir. Both hold eve
    `production-db` environment, not by hand. One-time founder setup, exactly: (a) create the GitHub
    environment `production-db` with required reviewers; (b) add secrets `SUPABASE_ACCESS_TOKEN` and
    `SUPABASE_DB_PASSWORD` to it; (c) run `scripts/db/repair-plan.sh <ledger-file>` once and run the
-   printed ledger repairs; (d) set `"armed": true` in `scripts/db/production-apply.json` and merge it. Full steps: `docs/runbooks/db-migrations.md`.
+   printed ledger repairs; (d) in `scripts/db/production-apply.json` set `"armed": true` and list every
+   migration file the apply may run in `"approvedFiles"` (file names without `.sql`), then merge it. The
+   apply refuses any pending file that is not listed. Full steps: `docs/runbooks/db-migrations.md`.
 3. `vercel env add AGENT_EVENTS_SECRET` (generate: `openssl rand -hex 32`) + redeploy
    (UNCHECK build cache).
 4. Create `~/.claude/nexus-runner.env`:
