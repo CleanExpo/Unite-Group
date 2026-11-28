@@ -1,6 +1,6 @@
 // Shared helpers for the client website-build tool. Node standard library only.
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -194,18 +194,6 @@ export function readProject(ws) {
   }
   if (!HOSTS.includes(project.host)) throw new ToolError(`project.json in ${ws} has unknown host "${project.host}"`);
   return project;
-}
-
-// Write via a sibling temp file and rename, so a crash never leaves a half-written file.
-export function writeFileAtomic(path, data) {
-  mkdirSync(dirname(path), { recursive: true });
-  const tmp = `${path}.tmp-${process.pid}`;
-  writeFileSync(tmp, data);
-  renameSync(tmp, path);
-}
-
-export function writeJsonAtomic(path, value) {
-  writeFileAtomic(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 
 export function isoDate(now) {

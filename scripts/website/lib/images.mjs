@@ -1,12 +1,13 @@
 // Client image intake. Only images the operator names are copied into the public site source,
 // with location and camera metadata stripped, keyed by content hash, under a size cap.
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, appendFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative, sep } from 'node:path';
 
 import {
-  INCOMING_RESERVED, MAX_ASSET_BYTES, ToolError, APPROVER_ROLES, approverRole, freeName, isoDate, requireWorkspace, writeFileAtomic, writeJsonAtomic,
+  INCOMING_RESERVED, MAX_ASSET_BYTES, ToolError, APPROVER_ROLES, approverRole, freeName, isoDate, requireWorkspace,
 } from './common.mjs';
+import { privateRoot, publicRoot } from './safe-write.mjs';
 
 const JPEG = new Set(['.jpg', '.jpeg']);
 const PNG = new Set(['.png']);
@@ -217,6 +218,11 @@ export function ingest(ctx, { slug, select = null, approvedBy = null, now = new 
   const assetDir = join(site, 'src', 'assets', 'client');
   const ingested = [];
   const skipped = [];
+  const pub = publicRoot(ctx.sitesDir);
+  const priv = privateRoot(ctx.clientRoot);
+  // The private folder the originals are filed in is made (and checked) before anything is published.
+  const day = isoDate(now);
+  const doneDir = priv.dir(join(incoming, 'done', day));
 
   // 1. copy the cleaned files (each written atomically)
   for (const p of prepared) {
@@ -224,10 +230,9 @@ export function ingest(ctx, { slug, select = null, approvedBy = null, now = new 
       skipped.push(p.rel);
       continue;
     }
-    writeFileAtomic(join(assetDir, p.file), p.clean);
+    pub.writeAtomic(join(assetDir, p.file), p.clean);
   }
   // 2. record provenance (atomic); no original filename, no path, no sender
-  const day = isoDate(now);
   for (const p of prepared) {
     if (known.has(p.hash)) continue;
     known.add(p.hash);
@@ -236,18 +241,16 @@ export function ingest(ctx, { slug, select = null, approvedBy = null, now = new 
     });
     ingested.push({ from: p.rel, file: p.file });
   }
-  writeJsonAtomic(mPath, manifest);
+  pub.writeJson(mPath, manifest);
   // 3. file the originals privately, with a private log of the name mapping
-  const doneDir = join(incoming, 'done', day);
-  mkdirSync(doneDir, { recursive: true });
   for (const p of prepared) {
     const src = join(incoming, p.rel);
     if (!existsSync(src)) continue;
     const ext = extname(p.rel);
     const base = p.rel.slice(0, -ext.length).split('/').join('__');
     const dest = freeName(doneDir, base, ext);
-    renameSync(src, dest);
-    appendFileSync(join(doneDir, 'INGEST-LOG.md'), `- ${p.rel} -> sites/${slug}/src/assets/client/${p.file}\n`);
+    priv.rename(src, dest);
+    priv.append(join(doneDir, 'INGEST-LOG.md'), `- ${p.rel} -> sites/${slug}/src/assets/client/${p.file}\n`);
   }
   return { listed: candidates, ingested, skipped };
 }

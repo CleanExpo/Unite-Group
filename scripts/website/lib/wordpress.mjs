@@ -8,10 +8,11 @@
 // get_items and ::check_read_permission, read 16/11/2026). On wordpress.org/news that is 37 of
 // 1,735. Media is a reference list, never site content, so a shortfall there is recorded as
 // "visible-only" with the hidden count and printed as a warning; it never stops the export.
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { ToolError, readProject, requireWorkspace, writeJsonAtomic } from './common.mjs';
+import { ToolError, readProject, requireWorkspace } from './common.mjs';
+import { privateRoot, publicRoot } from './safe-write.mjs';
 
 // Vercel's limit on the vercel.json redirects array (verified live 16/11/2026,
 // https://vercel.com/docs/routing/redirects/configuration-redirects).
@@ -173,23 +174,23 @@ export async function wpExport(ctx, { slug, url, fetchImpl = globalThis.fetch, t
     throw new ToolError('WordPress export stopped, nothing written: the site reports 0 pages. Pass --allow-empty only if that is true.');
   }
   const { redirects, manual } = buildRedirects(results.pages, results.posts);
-  const root = join(ws, 'incoming', 'wordpress');
-  mkdirSync(root, { recursive: true });
+  const priv = privateRoot(ctx.clientRoot);
+  const root = priv.dir(join(ws, 'incoming', 'wordpress'));
   const finalDir = join(root, stamp(now));
   if (existsSync(finalDir)) throw new ToolError(`${finalDir} already exists; wait a minute and run again`);
   const tmp = join(root, `.tmp-${process.pid}`);
-  rmSync(tmp, { recursive: true, force: true });
-  mkdirSync(tmp);
+  priv.remove(tmp);
+  priv.dir(tmp);
   try {
-    for (const name of Object.keys(ENDPOINTS)) writeFileSync(join(tmp, `${name}.json`), `${JSON.stringify(results[name], null, 2)}\n`);
-    writeFileSync(join(tmp, 'redirects.json'), `${JSON.stringify({ redirects, manual }, null, 2)}\n`);
-    writeFileSync(join(tmp, 'export-summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
+    for (const name of Object.keys(ENDPOINTS)) priv.writeNew(join(tmp, `${name}.json`), `${JSON.stringify(results[name], null, 2)}\n`);
+    priv.writeNew(join(tmp, 'redirects.json'), `${JSON.stringify({ redirects, manual }, null, 2)}\n`);
+    priv.writeNew(join(tmp, 'export-summary.json'), `${JSON.stringify(summary, null, 2)}\n`);
     const index = ['# WordPress export', '', `Source: ${base}`, '', '## Pages', ...results.pages.map((p) => `- ${p.title?.rendered ?? p.slug} (${p.link})`),
       '', '## Posts', ...results.posts.map((p) => `- ${p.title?.rendered ?? p.slug} (${p.link})`), ''];
-    writeFileSync(join(tmp, 'INDEX.md'), index.join('\n'));
-    renameSync(tmp, finalDir);
+    priv.writeNew(join(tmp, 'INDEX.md'), index.join('\n'));
+    priv.rename(tmp, finalDir);
   } catch (err) {
-    rmSync(tmp, { recursive: true, force: true });
+    priv.remove(tmp);
     throw err;
   }
   return { dir: finalDir, summary, redirects: redirects.length, manual: manual.length };
@@ -224,7 +225,7 @@ export function applyRedirects(ctx, { slug }) {
     throw new ToolError(`the redirect map has ${merged.length} entries; Vercel accepts at most ${VERCEL_MAX_REDIRECTS} in vercel.json. Nothing written. Use Vercel Bulk Redirects for a map this size.`);
   }
   config.redirects = merged;
-  writeJsonAtomic(path, config);
+  publicRoot(ctx.sitesDir).writeJson(path, config);
   return { applied: redirects.length, manual };
 }
 

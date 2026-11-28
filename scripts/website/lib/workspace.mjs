@@ -1,15 +1,14 @@
 // Client project workspace (private, outside the repo) and site scaffold (public, sites/<slug>).
 import { execFileSync } from 'node:child_process';
-import {
-  appendFileSync, cpSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync,
-} from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
 import {
   CLOUDFLARE_BLOCKER, HOSTS, INCOMING_RESERVED, REPO_ROOT, TEMPLATE_DIR, ToolError, auDateTime, freeName, isoDate,
-  readProject, requireWorkspace, validateDomain, validateSlug, workspacePath, writeJsonAtomic,
+  readProject, requireWorkspace, validateDomain, validateSlug, workspacePath,
 } from './common.mjs';
 import { auditClientAssets } from './images.mjs';
+import { ensurePrivateRoot, privateRoot, publicRoot } from './safe-write.mjs';
 import { missingRedirects } from './wordpress.mjs';
 
 export const TEMPLATE_VERSION = '2026-11-16';
@@ -41,16 +40,14 @@ export function renderTokens(text, fileName, { name, domain, slug }) {
   });
 }
 
-function fillTokens(dir, values) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) fillTokens(full, values);
-    else if (TEXT_EXT.test(entry.name)) {
-      const text = readFileSync(full, 'utf8');
-      const out = renderTokens(text, entry.name, values);
-      if (out !== text) writeFileSync(full, out);
-    }
-  }
+// Fills the template's tokens as each file is copied; a file without tokens keeps its exact bytes.
+function tokenFiller(values) {
+  return (name, bytes) => {
+    if (!TEXT_EXT.test(name)) return bytes;
+    const text = bytes.toString('utf8');
+    const out = renderTokens(text, name, values);
+    return out === text ? bytes : out;
+  };
 }
 
 function notesHeader(project) {
@@ -83,23 +80,23 @@ export function newProject(ctx, { slug, name, domain, host = 'vercel', contactNa
     template_version: TEMPLATE_VERSION, created_at: now.toISOString(), client_status: 'active', offboarded_at: null,
     site_path: `sites/${slug}`,
   };
-  mkdirSync(ctx.clientRoot, { recursive: true });
+  const priv = ensurePrivateRoot(ctx.clientRoot);
+  const pub = publicRoot(ctx.sitesDir);
   const tmpWs = join(ctx.clientRoot, `.${slug}.tmp-${process.pid}`);
   const tmpSite = join(ctx.sitesDir, `.${slug}.tmp-${process.pid}`);
   let wsPlaced = false;
   try {
-    for (const d of ['incoming/reference', 'incoming/changes', 'incoming/done', 'outgoing/emails/sent']) mkdirSync(join(tmpWs, d), { recursive: true });
-    writeFileSync(join(tmpWs, 'project.json'), `${JSON.stringify(project, null, 2)}\n`);
-    writeFileSync(join(tmpWs, 'NOTES.md'), notesHeader(project));
-    cpSync(TEMPLATE_DIR, tmpSite, { recursive: true, filter: (src) => !SKIP_DIRS.has(src.split(sep).pop()) });
-    fillTokens(tmpSite, { name: project.name, domain, slug });
-    renameSync(tmpWs, ws);
+    for (const d of ['incoming/reference', 'incoming/changes', 'incoming/done', 'outgoing/emails/sent']) priv.dir(join(tmpWs, d));
+    priv.writeNew(join(tmpWs, 'project.json'), `${JSON.stringify(project, null, 2)}\n`);
+    priv.writeNew(join(tmpWs, 'NOTES.md'), notesHeader(project));
+    pub.copyTree(TEMPLATE_DIR, tmpSite, { skip: SKIP_DIRS, transform: tokenFiller({ name: project.name, domain, slug }) });
+    priv.rename(tmpWs, ws);
     wsPlaced = true;
-    renameSync(tmpSite, site);
+    pub.rename(tmpSite, site);
   } catch (err) {
-    rmSync(tmpWs, { recursive: true, force: true });
-    rmSync(tmpSite, { recursive: true, force: true });
-    if (wsPlaced) rmSync(ws, { recursive: true, force: true });
+    priv.remove(tmpWs);
+    pub.remove(tmpSite);
+    if (wsPlaced) priv.remove(ws);
     throw new ToolError(`new stopped, nothing kept: ${err.message}`);
   }
   return { workspace: ws, site, project };
@@ -108,7 +105,7 @@ export function newProject(ctx, { slug, name, domain, host = 'vercel', contactNa
 export function note(ctx, { slug, done, next, now = new Date() }) {
   const ws = requireWorkspace(ctx, slug);
   if (!done || !done.trim() || !next || !next.trim()) throw new ToolError('give both --done and --next', 2);
-  appendFileSync(join(ws, 'NOTES.md'), `\n## ${auDateTime(now)}\n\n- Done: ${done.trim()}\n- Next: ${next.trim()}\n`);
+  privateRoot(ctx.clientRoot).append(join(ws, 'NOTES.md'), `\n## ${auDateTime(now)}\n\n- Done: ${done.trim()}\n- Next: ${next.trim()}\n`);
   return { file: join(ws, 'NOTES.md') };
 }
 
@@ -174,7 +171,7 @@ export function offboard(ctx, { slug, now = new Date() }) {
   const project = readProject(ws);
   project.client_status = 'offboarded';
   project.offboarded_at = now.toISOString();
-  writeJsonAtomic(join(ws, 'project.json'), project);
+  privateRoot(ctx.clientRoot).writeJson(join(ws, 'project.json'), project);
   return { workspace: ws, project };
 }
 
@@ -224,10 +221,10 @@ export function draftEmail(ctx, { slug, kind, summary, url = '', now = new Date(
     'Kind regards,',
     '',
   ].join('\n');
-  const dir = join(ws, 'outgoing', 'emails');
-  mkdirSync(dir, { recursive: true });
+  const priv = privateRoot(ctx.clientRoot);
+  const dir = priv.dir(join(ws, 'outgoing', 'emails'));
   const file = freeName(dir, `${isoDate(now)}-${kind}`, '.md');
-  writeFileSync(file, text, { flag: 'wx' });
+  priv.writeNew(file, text);
   return { file };
 }
 
@@ -282,7 +279,7 @@ export async function liveCheck(ctx, { slug, fetchImpl = globalThis.fetch, git =
   const record = { checked_at: now.toISOString(), ok: problems.length === 0, deployed_sha: deployed, expected_sha: expected, problems };
   const checks = readLiveChecks(ws);
   checks.push(record);
-  writeJsonAtomic(join(ws, 'live-checks.json'), checks.slice(-50));
+  privateRoot(ctx.clientRoot).writeJson(join(ws, 'live-checks.json'), checks.slice(-50));
   return record;
 }
 
