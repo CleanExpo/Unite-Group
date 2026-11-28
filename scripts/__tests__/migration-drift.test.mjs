@@ -14,10 +14,10 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { executedCommands, readWorkflowStructure } from '../lib/workflow-yaml.mjs';
@@ -32,7 +32,7 @@ import {
   compareDbLint,
   listMigrationFiles,
   loadMap,
-  main,
+  main as cliMain,
   checkArmed,
   parseLedger,
   repairPlan,
@@ -70,6 +70,23 @@ function frozenFiles(all) {
 
 // Every test that compares files with the frozen ledger (or a ledger derived from it) reads this.
 const snapshot = frozenFiles(files);
+
+// The same snapshot as a folder, for runs of the command line tool. The tool reads a folder, so a
+// ledger run that read the live folder would change the day main gained a migration.
+const FROZEN_DIR = mkdtempSync(join(tmpdir(), 'frozen-migrations-'));
+for (const f of snapshot) writeFileSync(join(FROZEN_DIR, `${f.file}.sql`), f.sql);
+after(() => rmSync(FROZEN_DIR, { recursive: true, force: true }));
+
+/** Arguments for the tool: a ledger run with no folder named reads the frozen folder. */
+function withFrozenDir(argv) {
+  return argv.includes('--ledger') && !argv.includes('--dir') ? [...argv, '--dir', FROZEN_DIR] : argv;
+}
+
+/**
+ * The tool's entry point as every test here calls it. Each ledger in these tests is the frozen one
+ * or is derived from it, so a ledger run is given the frozen folder unless the test names another.
+ */
+const main = (argv, out) => cliMain(withFrozenDir(argv), out);
 
 function capture() {
   const lines = [];
@@ -163,6 +180,36 @@ test('frozen-ledger tests use the frozen file list: a later-dated and a backdate
   // control: read straight from the grown folder, the same two files do change the result
   const unfrozen = computeDrift({ files: grown, ledger: todayLedger, map }).unapplied;
   assert.ok(unfrozen.includes(later.file) && unfrozen.includes(backdated.file));
+});
+
+test('command line ledger runs read the frozen folder, so a migration added later changes nothing', () => {
+  assert.deepEqual(listMigrationFiles(FROZEN_DIR).map((f) => f.file), snapshot.map((f) => f.file));
+  assert.deepEqual(withFrozenDir(['--ledger', 'x', '--mode', 'report']), ['--ledger', 'x', '--mode', 'report', '--dir', FROZEN_DIR]);
+  assert.deepEqual(withFrozenDir(['--ledger', 'x', '--dir', 'elsewhere']), ['--ledger', 'x', '--dir', 'elsewhere'], 'a named folder is kept');
+  assert.deepEqual(withFrozenDir(['--lint']), ['--lint'], 'a run with no ledger still reads the live folder');
+
+  const dir = mkdtempSync(join(tmpdir(), 'grown-'));
+  try {
+    const ledgerFile = join(dir, 'ledger.txt');
+    writeFileSync(ledgerFile, toText(repairedLedger().filter((e) => !MISSING.some((f) => f.slice(0, 14) === e.version))));
+    const armedFile = join(dir, 'armed.json');
+    writeFileSync(armedFile, JSON.stringify({ armed: true, projectRef: map.prodProjectRef, approvedFiles: MISSING }));
+    const argv = ['--ledger', ledgerFile, '--mode', 'pre-push', '--armed-file', armedFile];
+    const out = capture();
+    assert.equal(main(argv, out), 0, out.lines.join('\n'));
+    assert.match(out.lines.join('\n'), new RegExp(`^files ${FROZEN.size}:`, 'm'));
+
+    // control: the same run against a folder holding one later migration is refused, so the folder matters
+    const grown = join(dir, 'migrations');
+    mkdirSync(grown);
+    for (const f of snapshot) writeFileSync(join(grown, `${f.file}.sql`), f.sql);
+    writeFileSync(join(grown, '20991231235959_added_after_the_snapshot.sql'), 'select 1;\n');
+    const refused = capture();
+    assert.equal(cliMain([...argv, '--dir', grown], refused), 1);
+    assert.match(refused.lines.join('\n'), /20991231235959_added_after_the_snapshot is not listed in production-apply\.json approvedFiles/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('every file in the frozen list still exists, so the snapshot cannot silently shrink', () => {
