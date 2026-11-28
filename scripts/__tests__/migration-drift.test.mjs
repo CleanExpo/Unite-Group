@@ -702,6 +702,11 @@ export function workflowProblems(source) {
   // Production job: exact condition, gated environment, secrets only on steps, never on the job.
   if (prod.raw.if !== PROD_IF) problems.push(`apply-production condition must be exactly: ${PROD_IF}`);
   if (prod.raw.environment !== 'production-db') problems.push('apply-production must run in the production-db environment');
+  // One apply at a time, and a started apply is never cancelled half way through.
+  // The workflow reader keeps every scalar as text, so the value to match is the string 'false'.
+  if (prod.raw.concurrency?.group !== 'db-migrations-production' || prod.raw.concurrency?.['cancel-in-progress'] !== 'false') {
+    problems.push('apply-production must hold the db-migrations-production concurrency group with cancel-in-progress: false');
+  }
   const mapRef = JSON.parse(readFileSync(MAP_PATH, 'utf8')).prodProjectRef;
   if (prod.raw.env?.PROD_PROJECT_REF !== mapRef) problems.push('PROD_PROJECT_REF must equal prodProjectRef in the ledger map');
   if (/secrets\./.test(JSON.stringify(prod.raw.env ?? {}))) problems.push('secrets must be given to steps, not to the job');
@@ -753,6 +758,9 @@ test('the workflow contract FAILS on planted defects (negative controls)', () =>
     'an unpinned action': (t) => t.replace(/supabase\/setup-cli@[0-9a-f]{40}/, 'supabase/setup-cli@v1'),
     'an unapproved action': (t) => t.replace(/actions\/setup-node@[0-9a-f]{40}/, 'evil/setup-node@' + 'a'.repeat(40)),
     'no environment gate': (t) => t.replace('environment: production-db\n', ''),
+    'no concurrency guard': (t) => t.replace('    concurrency:\n      group: db-migrations-production\n      cancel-in-progress: false\n', ''),
+    'an apply that can be cancelled part way': (t) => t.replace('cancel-in-progress: false', 'cancel-in-progress: true'),
+    'another concurrency group': (t) => t.replace('group: db-migrations-production', 'group: db-migrations-${{ github.sha }}'),
     'a wrong project ref': (t) => t.replace('PROD_PROJECT_REF: lksfwktwtmyznckodsau', 'PROD_PROJECT_REF: xgqwfwqumliuguzhshwv'),
     'a secret on the PR job': (t) => t.replace('timeout-minutes: 30\n    steps:\n      - uses: actions/checkout', 'timeout-minutes: 30\n    env:\n      X: ${{ secrets.SUPABASE_DB_PASSWORD }}\n    steps:\n      - uses: actions/checkout'),
     'a secret on the production job': (t) => t.replace('PROD_PROJECT_REF: lksfwktwtmyznckodsau', 'PROD_PROJECT_REF: lksfwktwtmyznckodsau\n      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}'),
