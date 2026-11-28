@@ -249,6 +249,24 @@ test('an empty or unparseable ledger is an input error (exit 2), never "no drift
   }
 });
 
+test('bad arguments and an empty migrations folder are input errors, never a pass', () => {
+  const input = (re) => (e) => e instanceof DriftInputError && re.test(e.message);
+  assert.throws(() => cliMain(['--no-such-flag'], capture()), input(/unknown argument --no-such-flag/));
+  assert.throws(() => cliMain(['--ledger', FIXTURE, '--mode', 'apply'], capture()), input(/unknown mode apply/));
+  assert.throws(() => cliMain(['--ledger'], capture()), input(/--ledger needs a value/));
+  assert.throws(() => cliMain([], capture()), input(/--ledger <file> is required/));
+  const dir = mkdtempSync(join(tmpdir(), 'empty-migrations-'));
+  try {
+    assert.throws(() => cliMain(['--lint', '--dir', dir], capture()), input(/no migration files found/));
+    assert.throws(() => cliMain(['--ledger', FIXTURE, '--dir', dir], capture()), input(/no migration files found/));
+    // the command itself turns an input error into exit 2, not 0 or 1
+    const run = spawnSync(process.execPath, [join(ROOT, 'scripts/db/migration-drift.mjs'), '--lint', '--dir', dir], { encoding: 'utf8' });
+    assert.equal(run.status, 2, run.stdout + run.stderr);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('parseLedger reads the CLI table, JSON and name lines to the same versions', () => {
   const table = [
     '   Local          | Remote         | Time (UTC)          ',
