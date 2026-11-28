@@ -113,6 +113,14 @@ const QUERY_WORDS = new Set(['select', 'delete', 'update']);
 const STATEMENT_BREAKS = new Set([';', 'then', 'else', 'loop', 'begin']);
 // Statements whose FROM names a role, cursor, file, server or setting, never a table.
 const FROM_IS_NOT_A_TABLE = new Set(['revoke', 'fetch', 'move', 'copy', 'import', 'alter']);
+// Statements whose USING starts a list of tables that are read (everywhere else USING holds columns, values or an expression).
+const USING_NAMES_TABLES = new Set(['delete', 'merge']);
+// A parenthesis after FROM or JOIN that opens with one of these holds a query; anything else is a parenthesised join.
+const SUBQUERY_STARTS = new Set(['select', 'values', 'with']);
+// Clause words that end a table list at the depth it started, so a comma after one is not another table.
+const TABLE_LIST_ENDS = new Set(['where', 'group', 'having', 'order', 'limit', 'offset', 'fetch', 'for', 'union', 'intersect', 'except', 'window', 'returning', 'into', 'set', 'values', 'conflict', 'when']);
+// What the problem line names when an item in a table list is neither a name, a function call nor a query.
+const UNREADABLE_ITEM = 'a table list item this check cannot read';
 // RAISE at any level that aborts: EXCEPTION, the bare-message form (defaults to EXCEPTION), SQLSTATE, USING, or a re-raise.
 const ABORTING_RAISE_RE = /\braise\b(?!\s+(?:debug|log|info|notice|warning)\b)/i;
 // The empty-database skip: a non-aborting RAISE followed directly by RETURN.
@@ -125,22 +133,34 @@ function isCatalog(relation) {
   return schema === null && parts[0].startsWith('pg_');
 }
 
-/** The relation named at tokens[i], or null when what follows FROM or JOIN is a subquery or a function call. */
-function relationAt(tokens, lower, start) {
+/**
+ * The table items that start at tokens[start], the token after FROM, JOIN, USING or a comma in a table list.
+ * Only two shapes are known to name no table here: a function call, and a parenthesis that opens a query
+ * (its own FROMs are read when the scan reaches them). A plain name is a table. A parenthesis that opens
+ * anything else is a parenthesised join, so its first item is read the same way. Whatever is left cannot
+ * be classified and is counted as a read, so a shape this check does not know makes the lint stricter.
+ */
+function tableItems(tokens, lower, start) {
   let i = start;
-  if (lower[i] === 'only') i += 1;
-  if (lower[i] === 'lateral') i += 1;
-  if (!IDENT_RE.test(tokens[i] ?? '')) return null;
+  for (;;) {
+    if (lower[i] === 'only') i += 1;
+    if (lower[i] === 'lateral') i += 1;
+    if (tokens[i] !== '(') break;
+    if (SUBQUERY_STARTS.has(lower[i + 1])) return [];
+    i += 1;
+  }
+  if (!IDENT_RE.test(tokens[i] ?? '')) return [UNREADABLE_ITEM];
   const parts = [tokens[i]];
   while (tokens[i + 1] === '.' && IDENT_RE.test(tokens[i + 2] ?? '')) {
     parts.push(tokens[i + 2]);
     i += 2;
   }
-  return tokens[i + 1] === '(' ? null : parts.join('.');
+  return tokens[i + 1] === '(' ? [] : [parts.join('.')];
 }
 
 /**
- * Every relation a DO body reads or touches through FROM x or JOIN x.
+ * Every relation a DO body reads through a table list: FROM a, b; a JOIN b; DELETE ... USING a, b;
+ * MERGE ... USING a.
  *
  * The word FROM also appears where no table follows, so it is read in context instead of by pattern:
  *  - inside parentheses it names a table only when those parentheses hold their own SELECT, DELETE or
@@ -148,34 +168,42 @@ function relationAt(tokens, lower, start) {
  *    other function written with FROM, without naming them, while a subquery inside one still counts;
  *  - at statement level it names a table (PL/pgSQL allows FROM after any expression, as in
  *    `v := count(*) from t`), except after IS [NOT] DISTINCT and in the statements listed in
- *    FROM_IS_NOT_A_TABLE;
- *  - what follows must be a name, optionally after ONLY or LATERAL, that is not a function call.
+ *    FROM_IS_NOT_A_TABLE.
  *
- * A FROM this cannot place is counted as a read, which can only make the lint stricter (for example
- * `set search_path from current` in a CREATE FUNCTION reads as a table named current).
+ * A table list runs from its FROM or USING to the next clause word, statement break or closing
+ * parenthesis at the same depth. Every comma at that depth inside it starts another item, and every item
+ * is read by tableItems, which counts anything it cannot classify as a read.
  *
- * Known misses (the pull-request replay on an empty database is the check that catches these): a second
- * table in a comma list (`from a, b`), a table inside a parenthesised join (`from (a join b ...)` misses
- * a), a table named only in USING or MERGE, SQL built as a string for EXECUTE, and a FROM in a statement
- * whose CASE branch starts with a column named like one of the FROM_IS_NOT_A_TABLE words.
+ * A FROM or an item this cannot place is counted as a read, which can only make the lint stricter (for
+ * example `set search_path from current` in a CREATE FUNCTION reads as a table named current).
+ *
+ * This reads SQL as text and does not run it, so it is an early warning and not the proof. Reads it
+ * cannot see: SQL built as a string for EXECUTE, a table reached only through a function or a view, a
+ * DELETE or MERGE whose statement starts with WITH, and a FROM in a statement whose CASE branch starts
+ * with a column named like one of the FROM_IS_NOT_A_TABLE words. The pull-request job replays every
+ * migration on an empty database, and that replay is the check that catches those.
  */
 function relationReads(body) {
   const tokens = body.match(TOKEN_RE) ?? [];
   const lower = tokens.map((t) => t.toLowerCase());
   const reads = [];
-  const groups = [{ query: false }]; // one entry per open parenthesis; groups[0] is statement level
+  // One entry per open parenthesis or square bracket (an array holds commas that are not tables); groups[0] is statement level.
+  const groups = [{ query: false, list: false }];
   let first = null; // first word of the current statement
   let atStart = true;
+  let joinOpen = false; // a statement-level JOIN is waiting for its ON or USING (col, ...)
   for (let i = 0; i < tokens.length; i += 1) {
     const t = lower[i];
     const topLevel = groups.length === 1;
-    if (t === '(') {
-      groups.push({ query: false });
-    } else if (t === ')') {
+    if (t === '(' || t === '[') {
+      groups.push({ query: false, list: false });
+    } else if (t === ')' || t === ']') {
       if (!topLevel) groups.pop();
     } else if (topLevel && STATEMENT_BREAKS.has(t)) {
       atStart = true;
       first = null;
+      joinOpen = false;
+      groups[0].list = false;
       continue;
     } else if (QUERY_WORDS.has(t)) {
       groups[groups.length - 1].query = true;
@@ -184,15 +212,23 @@ function relationReads(body) {
       first = t;
       atStart = false;
     }
-    let names = t === 'join';
+    const group = groups[groups.length - 1];
+    let names = t === 'join' || (t === ',' && group.list);
     if (t === 'from') {
       const distinct = lower[i - 1] === 'distinct' && (lower[i - 2] === 'is' || (lower[i - 2] === 'not' && lower[i - 3] === 'is'));
-      names = !distinct && (topLevel ? !FROM_IS_NOT_A_TABLE.has(first) : groups[groups.length - 1].query);
+      names = !distinct && (topLevel ? !FROM_IS_NOT_A_TABLE.has(first) : group.query);
+      if (names) group.list = true;
+    } else if (t === 'using' && topLevel) {
+      // After a JOIN, USING holds column names. In DELETE and MERGE it starts the list of tables read.
+      names = !joinOpen && USING_NAMES_TABLES.has(first);
+      if (names) group.list = true;
+      joinOpen = false;
+    } else if (TABLE_LIST_ENDS.has(t)) {
+      group.list = false;
     }
-    if (names) {
-      const relation = relationAt(tokens, lower, i + 1);
-      if (relation) reads.push(relation);
-    }
+    if (topLevel && t === 'join') joinOpen = true;
+    if (topLevel && t === 'on') joinOpen = false;
+    if (names) reads.push(...tableItems(tokens, lower, i + 1));
   }
   return reads;
 }
@@ -204,6 +240,14 @@ function relationReads(body) {
  * return BEFORE any aborting RAISE. An aborting RAISE after that skip only runs on a populated
  * database (a conflict guard) and is allowed. Schema guards that read only the catalog (pg_* or information_schema) and
  * RAISE inside function bodies (run later, at call time) are not affected.
+ *
+ * What this does and does not establish. It reads the SQL as text and never runs it, so it catches the
+ * common mistake early and names the file and line. It cannot decide whether a block is safe: it does not
+ * follow control flow, so it checks only that a NOTICE-and-RETURN is written before the first aborting
+ * RAISE, not that an empty database reaches it (`if false then raise notice ...; return; end if;` passes
+ * here). The proof is the replay: the pull-request job starts a local stack, which applies every migration
+ * in order to an empty database and fails on the first block that aborts. A test holds that step in the
+ * workflow, so this rule is never the only check.
  * Returns a list of problems for one file's SQL.
  */
 export function replayBlockers(sql) {

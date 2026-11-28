@@ -79,6 +79,12 @@ approve the `production-db` deployment. The two files not yet in production
   skips with a NOTICE when they are missing (`migration-drift.mjs --lint` refuses one that can abort). On a database
   built from empty, such a seed is recorded as applied with nothing written, and adding the founder later does not
   re-run it. Seed that data again by hand, under the usual approval, on any rebuilt environment that needs it.
+- The lint is an early warning, not the proof. It reads the SQL as text and never runs it, so it cannot follow
+  control flow: it checks that a NOTICE-and-RETURN is written before the first aborting RAISE, not that an empty
+  database reaches it, and it cannot see a table read through `EXECUTE`, a function or a view. The proof is the
+  replay in the pull-request job, which applies every migration in order to an empty database and fails on the
+  first one that aborts. A test in `scripts/__tests__/migration-drift.test.mjs` fails if that step, or the lint
+  step, is removed, made skippable or allowed to fail.
 - `supabase db push` has no per-file exclude. A file that must not be applied has to be recorded as applied
   (repair) or fixed first.
 - Project rule: validate each migration on a Supabase database branch before production. This workflow replays

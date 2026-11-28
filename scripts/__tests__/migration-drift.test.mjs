@@ -412,6 +412,49 @@ test('replay rule: a real table read is still a blocker next to expression FROMs
   assert.ok(replayBlockers(aborting)[0].includes('reads public.crm_leads and'));
 });
 
+test('replay rule: every table in a FROM list is read, not only the first', () => {
+  for (const [stmt, table] of [
+    ['select count(*) into v from pg_catalog.pg_class, public.crm_leads;', 'public.crm_leads'],
+    ['select count(*) into v from pg_class c, pg_namespace n, crm_leads l where c.oid = n.oid;', 'crm_leads'],
+    ['select count(*) into v from unnest(array[1, 2]) u, public.crm_leads;', 'public.crm_leads'],
+    ['select count(*) into v from (select 1) s, public.crm_leads l;', 'public.crm_leads'],
+    ['select count(*) into v from pg_class c join pg_namespace n on c.relnamespace in (1, 2), public.crm_leads;', 'public.crm_leads'],
+    ['if exists (select 1 from pg_class, public.crm_leads) then v := 1; end if;', 'public.crm_leads'],
+    ['v := count(*) from pg_class, public.crm_leads;', 'public.crm_leads'],
+    ['update pg_temp.scratch set n = 1, m = 2 from pg_class c, public.crm_leads l;', 'public.crm_leads'],
+    // a parenthesised join: the first table inside the parentheses is a table too
+    ['select count(*) into v from (public.crm_contacts c join pg_class k on true);', 'public.crm_contacts'],
+    ['select count(*) into v from ((public.crm_contacts c cross join pg_class k) cross join pg_namespace n);', 'public.crm_contacts'],
+    ['select count(*) into v from pg_class c join (public.crm_leads l join pg_type t on true) on true;', 'public.crm_leads'],
+    // DELETE and MERGE name the tables they read after USING
+    ['delete from pg_catalog.pg_description using public.crm_leads l where false;', 'public.crm_leads'],
+    ['delete from pg_catalog.pg_description using pg_class c, public.crm_leads l where false;', 'public.crm_leads'],
+    ['merge into pg_catalog.pg_description d using public.crm_leads l on false when matched then do nothing;', 'public.crm_leads'],
+  ]) {
+    const problems = replayBlockers(abortsAfter(stmt));
+    assert.equal(problems.length, 1, stmt);
+    assert.ok(problems[0].includes(`reads ${table} and`), `${stmt} -> ${problems[0]}`);
+  }
+  // the other commas in a statement are not table lists, and a list of catalog tables is still a schema guard
+  for (const stmt of [
+    'select count(*) into v from pg_class c, pg_namespace n;',
+    'select count(*) into v from pg_class c, information_schema.tables t, unnest(array[1]) u;',
+    'select c.oid, n.oid into v, w from pg_class c, pg_namespace n;',
+    'select count(*), max(oid) into v, w from pg_class group by relkind, relname order by relkind, relname limit 1;',
+    'select count(*) into v from pg_class where relkind in (t, t) and relname in (t, t);',
+    'select count(*) into v from pg_class c join pg_namespace n using (oid);',
+    "select count(*) into v from pg_class c join pg_namespace n on c.reloptions && array['a', 'b'];",
+    'select count(*) into v from pg_class c join (pg_namespace n join pg_type t on true) on true;',
+    'select oid from pg_class into v, w;',
+    'insert into public.audit_log (a, b) select 1, 2 from pg_class on conflict (a) do update set a = 1, b = 2;',
+    'delete from pg_catalog.pg_description d using pg_class c join pg_namespace n using (oid) where false;',
+    'execute t using v, w;',
+    'for r in select c.oid from pg_class c, pg_namespace n loop v := 1; end loop;',
+  ]) {
+    assert.deepEqual(replayBlockers(abortsAfter(stmt)), [], stmt);
+  }
+});
+
 test('every committed migration file was read, so the replay rule saw real SQL', () => {
   assert.ok(files.length > 100);
   assert.ok(files.every((f) => typeof f.sql === 'string' && f.sql.length > 0));
@@ -614,21 +657,33 @@ test('the committed arming file carries an approvedFiles list', () => {
   assert.ok(Array.isArray(armed.approvedFiles));
 });
 
-test('every arming instruction names approvedFiles as well as armed', () => {
-  // Arming with an empty approvedFiles list approves nothing, so a step that only says "set armed" leaves the apply refusing.
-  const ARMING = /"armed"`?:?\s*(?:to\s*)?`?true/;
-  const instructions = (text) => text.split(/\n\s*\n|\n(?=\s*(?:\d+\.|[-*])\s)/).filter((block) => ARMING.test(block));
-  for (const doc of ['scripts/nexus-runner/README.md', 'docs/runbooks/db-migrations.md']) {
-    const found = instructions(readFileSync(join(ROOT, doc), 'utf8'));
-    assert.ok(found.length >= 1, `${doc}: no arming instruction found, so this check would prove nothing`);
-    for (const block of found) {
-      assert.ok(block.includes('approvedFiles'), `${doc}: an arming instruction does not name approvedFiles: ${block.trim().slice(0, 160)}`);
-    }
+// Arming with an empty approvedFiles list approves nothing, so a step that only says "set armed" leaves the apply refusing.
+// The check is on the instruction sentence itself: the sentence that tells the reader to set armed must also tell
+// them to list the files in "approvedFiles". A mention of approvedFiles in a later, explanatory sentence does not count.
+const ARMING = /"armed"`?:?\s*(?:to\s*)?`?true/;
+const LISTS_FILES = /\blist\b[^.;]*`"approvedFiles"`/;
+const sentences = (text) => text.replace(/\s*\n\s*/g, ' ').split(/;\s+|\.(?:\*\*)?\s+(?=[A-Z(])/);
+const armingInstructions = (text) => sentences(text).filter((s) => ARMING.test(s));
+const armingProblems = (text) => armingInstructions(text).filter((s) => !LISTS_FILES.test(s)).map((s) => `an arming instruction does not tell the reader to list the files in "approvedFiles": ${s.trim().slice(0, 200)}`);
+
+test('every arming instruction tells the reader to list the files in approvedFiles', () => {
+  const docs = ['scripts/nexus-runner/README.md', 'docs/runbooks/db-migrations.md'].map((doc) => [doc, readFileSync(join(ROOT, doc), 'utf8')]);
+  for (const [doc, text] of docs) {
+    assert.ok(armingInstructions(text).length >= 1, `${doc}: no arming instruction found, so this check would prove nothing`);
+    assert.deepEqual(armingProblems(text), [], doc);
   }
-  // controls: the check sees an instruction that leaves the list out, and accepts one that names it
-  assert.equal(instructions('1. Set `"armed": true` in the file and merge it.\n\n2. Unrelated step.').length, 1);
-  assert.equal(instructions('Change `"armed"` to `true`, and list the files in `"approvedFiles"`.')[0].includes('approvedFiles'), true);
-  assert.equal(instructions('While `armed` is false the job stops.').length, 0);
+  // planted defects on the real files: the instruction loses its approvedFiles step while a later sentence still mentions the list
+  for (const [doc, text] of docs) {
+    const weakened = text.replace(/(\blist\s+every\s+(?:migration\s+)?file\s+the\s+apply\s+may\s+run\s+in\s+)`"approvedFiles"`/, '$1the arming list');
+    assert.notEqual(weakened, text, `${doc}: the planted defect did not change the file`);
+    const explained = `${weakened}\n\nEach later migration needs its own reviewed change to \`approvedFiles\`.\n`;
+    assert.equal(armingProblems(explained).length, 1, `${doc}: an instruction without its approvedFiles step must be rejected`);
+  }
+  // controls on small samples: found and rejected, found and accepted, not an instruction at all
+  assert.equal(armingProblems('1. Set `"armed": true` in the file and merge it.\n\n2. Unrelated step.').length, 1);
+  assert.equal(armingProblems('Set `"armed": true` and merge it. The plan step refuses a file that `"approvedFiles"` does not list.').length, 1);
+  assert.deepEqual(armingProblems('Change `"armed"` to `true`, and list the files in `"approvedFiles"`.'), []);
+  assert.equal(armingInstructions('While `armed` is false the job stops.').length, 0);
 });
 
 test('lint refuses a file mapped twice (the later entry would silently win)', () => {
@@ -675,6 +730,8 @@ const PR_ALLOWED_COMMANDS = [
   'node scripts/db/migration-drift.mjs --ledger local-ledger.txt --mode report',
   'supabase stop --no-backup --workdir apps/web',
 ];
+// The text lint, then the replay: `supabase start` applies every migration, in order, to an empty database.
+const PR_REQUIRED_COMMANDS = ['node scripts/db/migration-drift.mjs --lint', 'supabase start --workdir apps/web'];
 
 /** Structural findings about the workflow text. Empty means it satisfies the contract. */
 export function workflowProblems(source) {
@@ -697,6 +754,17 @@ export function workflowProblems(source) {
   if (/secrets\./.test(JSON.stringify(pr.raw))) problems.push('pr-dry-run must not reference secrets');
   for (const command of executedCommands(pr)) {
     if (!PR_ALLOWED_COMMANDS.includes(command)) problems.push(`pr-dry-run runs a command that is not on the approved local list: ${command}`);
+  }
+  // The lint reads SQL as text, so it is an early warning only. The proof that the history applies to an
+  // empty database is the replay itself, so the job must run both, every time, and stop when either fails.
+  if (pr.raw['continue-on-error'] !== undefined) problems.push('pr-dry-run must not continue on error');
+  for (const command of PR_REQUIRED_COMMANDS) {
+    const at = pr.steps.findIndex((st) => st.run !== null && st.run.split('\n').some((line) => line.trim() === command));
+    if (at === -1) {
+      problems.push(`pr-dry-run must run: ${command}`);
+    } else if (pr.raw.steps[at].if !== undefined || pr.raw.steps[at]['continue-on-error'] !== undefined) {
+      problems.push(`pr-dry-run must run this step every time and stop when it fails: ${command}`);
+    }
   }
 
   // Production job: exact condition, gated environment, secrets only on steps, never on the job.
@@ -778,5 +846,27 @@ test('the workflow contract FAILS on planted defects (negative controls)', () =>
     const mutated = mutate(good);
     assert.notEqual(mutated, good, `mutation "${label}" did not change the workflow`);
     assert.ok(workflowProblems(mutated).length > 0, `a workflow with ${label} must be rejected`);
+  }
+});
+
+test('the pull-request job must keep its lint and its empty-database replay (negative controls)', () => {
+  // The replay is what proves a migration applies to an empty database; the text lint cannot. Each planted
+  // defect leaves every remaining command on the approved list, so only the required-step check can catch it.
+  const good = readFileSync(WORKFLOW, 'utf8');
+  const START = '      - name: Start a throwaway local stack (applies every migration in order)\n        run: supabase start --workdir apps/web\n';
+  const LINT = '      - name: Lint migration file names and the ledger map\n        run: node scripts/db/migration-drift.mjs --lint\n';
+  const PR_STEPS = "    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n";
+  const mutations = {
+    'no replay step': [(t) => t.replace(START, ''), 'pr-dry-run must run: supabase start --workdir apps/web'],
+    'a replay that is allowed to fail': [(t) => t.replace(START, `${START}        continue-on-error: true\n`), 'pr-dry-run must run this step every time and stop when it fails: supabase start --workdir apps/web'],
+    'a replay that can be skipped': [(t) => t.replace(START, `${START}        if: \${{ false }}\n`), 'pr-dry-run must run this step every time and stop when it fails: supabase start --workdir apps/web'],
+    'no lint step': [(t) => t.replace(LINT, ''), 'pr-dry-run must run: node scripts/db/migration-drift.mjs --lint'],
+    'a lint that is allowed to fail': [(t) => t.replace(LINT, `${LINT}        continue-on-error: true\n`), 'pr-dry-run must run this step every time and stop when it fails: node scripts/db/migration-drift.mjs --lint'],
+    'a job that is allowed to fail': [(t) => t.replace(PR_STEPS, `${PR_STEPS}    continue-on-error: true\n`), 'pr-dry-run must not continue on error'],
+  };
+  for (const [label, [mutate, expected]] of Object.entries(mutations)) {
+    const mutated = mutate(good);
+    assert.notEqual(mutated, good, `mutation "${label}" did not change the workflow`);
+    assert.deepEqual(workflowProblems(mutated), [expected], label);
   }
 });
