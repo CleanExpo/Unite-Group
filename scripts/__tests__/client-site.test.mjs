@@ -13,6 +13,9 @@ import {
   ToolError, ensureEncryptedRoot, resolveClientRoot, systemEncryptionProbe,
 } from '../website/lib/common.mjs';
 import { findMetadata, ingest, stripMetadata } from '../website/lib/images.mjs';
+import {
+  PRIVATE, jpegSegment, pngChunk, tinyJpeg, tinyPng, withSegmentsAfterSoi,
+} from './helpers/test-images.mjs';
 import { VERCEL_MAX_REDIRECTS, applyRedirects, wpExport } from '../website/lib/wordpress.mjs';
 import {
   checkProject, draftEmail, jsStringLiteral, liveCheck, newProject, note, offboard, renderTokens, scriptSafeJson, status,
@@ -36,28 +39,27 @@ function scaffold(ctx, slug = 'sample-cafe') {
   return newProject(ctx, { slug, name: 'Sample Cafe', domain: 'samplecafe.com.au', host: 'vercel', contactName: 'Alex', now: NOW });
 }
 
-// A minimal JPEG: SOI, APP1 "Exif" (the metadata to strip), DQT, SOS with two data bytes, EOI.
+// Real (decodable) images with private metadata in them. The seed sets the picture, so two seeds are
+// two different photos and the same seed twice is the same photo. Image rebuild tests:
+// image-rebuild.test.mjs.
 function jpegWithExif(seed = 0x11) {
-  return Buffer.from([
-    0xff, 0xd8,
-    0xff, 0xe1, 0x00, 0x0c, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, 0x47, 0x50, 0x53, 0x21,
-    0xff, 0xdb, 0x00, 0x04, 0x01, 0x02,
-    0xff, 0xda, 0x00, 0x04, 0x03, 0x04, seed, 0x22,
-    0xff, 0xd9,
-  ]);
+  return tinyJpeg({ dcs: [seed, -seed], width: 16, height: 8, afterSoi: [jpegSegment(0xe1, Buffer.from('Exif\0\0GPS!'))] });
 }
 
-function chunk(type, data = Buffer.alloc(0)) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length);
-  return Buffer.concat([len, Buffer.from(type, 'latin1'), data, Buffer.alloc(4)]);
-}
+const chunk = pngChunk;
 
 function pngWithText() {
-  return Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', Buffer.alloc(13)), chunk('tEXt', Buffer.from('Author\0Jane')), chunk('IDAT', Buffer.from([1, 2, 3])), chunk('IEND'),
-  ]);
+  return tinyPng({ beforeIdat: [pngChunk('tEXt', Buffer.from('Author\0Jane'))] });
+}
+
+// About 1.1 MB of noise, which no compressor can shrink below the 1 MB cap.
+function bigNoisePng() {
+  let s = 12345;
+  const next = () => {
+    s = (Math.imul(s, 1103515245) + 12345) >>> 0;
+    return s >>> 24;
+  };
+  return tinyPng({ width: 640, height: 600, pixel: () => [next(), next(), next()] });
 }
 
 // WordPress REST responses shaped like core's: X-WP-Total, X-WP-TotalPages, JSON content type.
@@ -363,98 +365,14 @@ test('redirects writes the map into vercel.json and check fails until it does', 
 
 // ---------- images ----------
 
-test('metadata stripping removes JPEG APP1 and PNG text chunks and keeps the image data', () => {
-  const jpeg = jpegWithExif();
-  assert.deepEqual(findMetadata(jpeg, '.jpg'), ['JPEG segment 0xe1']);
-  const clean = stripMetadata(jpeg, '.jpg');
-  assert.deepEqual(findMetadata(clean, '.jpg'), []);
-  assert.equal(clean.indexOf(Buffer.from('Exif')), -1);
-  assert.ok(clean.includes(Buffer.from([0x11, 0x22, 0xff, 0xd9])));
-  const png = stripMetadata(pngWithText(), '.png');
-  assert.deepEqual(findMetadata(png, '.png'), []);
-  assert.equal(png.indexOf(Buffer.from('Jane')), -1);
-  assert.ok(png.includes(Buffer.from('IDAT')));
-});
-
-// Kind: "private client bytes reach the published image". Seen twice (UNI-3433 review rounds 1 and 3):
-// a fullwidth `@` past the approver deny-list, then APP2 (ICC profile) past the JPEG marker deny-list.
-// Design: what a published image may contain is an ALLOW-LIST of pixel-structure segments and chunks,
-// and stripping and inspecting both read that one list, so a segment type nobody named is dropped.
-const PRIVATE = Buffer.from('PRIVATE-CLIENT-MATERIAL');
-
-function jpegSegment(marker, payload) {
-  const len = Buffer.alloc(2);
-  len.writeUInt16BE(payload.length + 2);
-  return Buffer.concat([Buffer.from([0xff, marker]), len, payload]);
-}
-
-function jpegWith(marker, payload, tail = Buffer.alloc(0)) {
-  return Buffer.concat([
-    Buffer.from([0xff, 0xd8]),
-    jpegSegment(marker, payload),
-    jpegSegment(0xdb, Buffer.from([0x01, 0x02])),
-    jpegSegment(0xda, Buffer.from([0x03, 0x04])),
-    Buffer.from([0x11, 0xff, 0x00, 0x22, 0xff, 0xd9]),
-    tail,
-  ]);
-}
-
-test('JPEG: every segment outside the pixel-structure allow-list is dropped, whatever its marker', () => {
-  const markers = [];
-  for (let m = 0xe1; m <= 0xef; m += 1) markers.push(m); // APP1 to APP15 (APP2 is the ICC profile)
-  markers.push(0xfe, 0xf0, 0xf5, 0xfd, 0xc8, 0xdc, 0xdf); // COM, JPGn, JPG, DNL, EXP
-  for (const marker of markers) {
-    const dirty = jpegWith(marker, Buffer.concat([Buffer.from('ICC_PROFILE\0'), PRIVATE]));
-    assert.notDeepEqual(findMetadata(dirty, '.jpg'), [], `marker 0x${marker.toString(16)} must be reported`);
-    const clean = stripMetadata(dirty, '.jpg');
-    assert.equal(clean.indexOf(PRIVATE), -1, `marker 0x${marker.toString(16)} bytes survived stripping`);
-    assert.deepEqual(findMetadata(clean, '.jpg'), [], `marker 0x${marker.toString(16)}: clean output still reported`);
-    assert.ok(clean.includes(Buffer.from([0x11, 0xff, 0x00, 0x22, 0xff, 0xd9])), 'pixel data kept');
-  }
-});
-
-test('JPEG: APP0 JFIF and APP14 Adobe are kept only in their fixed, thumbnail-free form', () => {
-  const jfif = Buffer.concat([Buffer.from('JFIF\0'), Buffer.from([1, 1, 0, 0, 1, 0, 1, 0, 0])]);
-  assert.deepEqual(findMetadata(jpegWith(0xe0, jfif), '.jpg'), []);
-  const withThumb = Buffer.concat([jfif.subarray(0, 12), Buffer.from([2, 2]), PRIVATE]);
-  assert.notDeepEqual(findMetadata(jpegWith(0xe0, withThumb), '.jpg'), []);
-  assert.equal(stripMetadata(jpegWith(0xe0, withThumb), '.jpg').indexOf(PRIVATE), -1);
-  const adobe = Buffer.concat([Buffer.from('Adobe'), Buffer.from([0, 100, 0, 0, 0, 0, 1])]);
-  assert.deepEqual(findMetadata(jpegWith(0xee, adobe), '.jpg'), []);
-  assert.notDeepEqual(findMetadata(jpegWith(0xee, Buffer.concat([Buffer.from('Adobe'), PRIVATE])), '.jpg'), []);
-});
-
-test('JPEG: bytes after the end-of-image marker are reported and removed', () => {
-  const dirty = jpegWith(0xdb, Buffer.from([0x01, 0x02]), PRIVATE);
-  assert.notDeepEqual(findMetadata(dirty, '.jpg'), []);
-  const clean = stripMetadata(dirty, '.jpg');
-  assert.equal(clean.indexOf(PRIVATE), -1);
-  assert.deepEqual(findMetadata(clean, '.jpg'), []);
-});
-
-test('PNG: only critical chunks, tRNS, sRGB and gAMA survive; unknown chunks and trailing bytes do not', () => {
-  const head = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  for (const type of ['iCCP', 'eXIf', 'prVt', 'zzZz', 'bKGD', 'sPLT', 'pHYs', 'tEXt']) {
-    const dirty = Buffer.concat([head, chunk('IHDR', Buffer.alloc(13)), chunk(type, PRIVATE), chunk('IDAT', Buffer.from([1, 2, 3])), chunk('IEND')]);
-    assert.notDeepEqual(findMetadata(dirty, '.png'), [], `chunk ${type} must be reported`);
-    const clean = stripMetadata(dirty, '.png');
-    assert.equal(clean.indexOf(PRIVATE), -1, `chunk ${type} bytes survived stripping`);
-    assert.deepEqual(findMetadata(clean, '.png'), []);
-  }
-  const kept = Buffer.concat([head, chunk('IHDR', Buffer.alloc(13)), chunk('gAMA', Buffer.alloc(4)), chunk('sRGB', Buffer.alloc(1)), chunk('IDAT', Buffer.from([1])), chunk('IEND')]);
-  assert.deepEqual(findMetadata(kept, '.png'), []);
-  const trailing = Buffer.concat([kept, PRIVATE]);
-  assert.notDeepEqual(findMetadata(trailing, '.png'), []);
-  assert.equal(stripMetadata(trailing, '.png').indexOf(PRIVATE), -1);
-  const wide = Buffer.concat([head, chunk('IHDR', Buffer.alloc(13)), chunk('gAMA', PRIVATE), chunk('IDAT', Buffer.from([1])), chunk('IEND')]);
-  assert.notDeepEqual(findMetadata(wide, '.png'), [], 'a gAMA chunk of the wrong size can carry bytes');
-});
+// The image rebuild itself (planted bytes in every place a JPEG or PNG can hold them, real encoder
+// output, refusals) is tested in image-rebuild.test.mjs. These tests cover ingest and check around it.
 
 test('ingest publishes a JPEG with a private APP2 segment clean, and the project check agrees', () => {
   const { ctx, cleanup } = sandbox();
   try {
     const { workspace, site } = scaffold(ctx);
-    writeFileSync(join(workspace, 'incoming', 'logo.jpg'), jpegWith(0xe2, Buffer.concat([Buffer.from('ICC_PROFILE\0'), PRIVATE])));
+    writeFileSync(join(workspace, 'incoming', 'logo.jpg'), withSegmentsAfterSoi(tinyJpeg({ dcs: [40] }), [jpegSegment(0xe2, Buffer.concat([Buffer.from('ICC_PROFILE\0'), PRIVATE]))]));
     const r = ingest(ctx, { slug: 'sample-cafe', select: ['logo.jpg'], approvedBy: 'operator', now: NOW });
     const published = readFileSync(join(site, 'src', 'assets', 'client', r.ingested[0].file));
     assert.equal(published.indexOf(PRIVATE), -1);
@@ -553,11 +471,10 @@ test('ingest refuses formats it cannot inspect and images over 1 MB', () => {
     const { workspace } = scaffold(ctx);
     const incoming = join(workspace, 'incoming');
     writeFileSync(join(incoming, 'photo.heic'), Buffer.from('heic'));
-    const big = Buffer.concat([jpegWithExif().subarray(0, 30), Buffer.alloc(1024 * 1024 + 10, 0x55), Buffer.from([0xff, 0xd9])]);
-    writeFileSync(join(incoming, 'big.jpg'), big);
+    writeFileSync(join(incoming, 'big.png'), bigNoisePng());
     assert.throws(() => ingest(ctx, { slug: 'sample-cafe', select: ['photo.heic'], approvedBy: 'operator' }), /export it as JPEG or PNG/);
-    assert.throws(() => ingest(ctx, { slug: 'sample-cafe', select: ['big.jpg'], approvedBy: 'operator' }), /under 1 MB/);
-    assert.ok(existsSync(join(incoming, 'big.jpg')));
+    assert.throws(() => ingest(ctx, { slug: 'sample-cafe', select: ['big.png'], approvedBy: 'operator' }), /under 1 MB/);
+    assert.ok(existsSync(join(incoming, 'big.png')));
   } finally {
     cleanup();
   }
