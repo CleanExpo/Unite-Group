@@ -13,6 +13,12 @@
  * - the last step turns the run red when any page failed, which also fires "Notify Telegram on failure".
  * The step order and the keys of the two owned steps are checked against an allow-list, because a step-level
  * `if:` or `continue-on-error:` would change what the run blocks mean.
+ *
+ * UNI-3517. Every weekly run on main was red because GitHub refuses to let Actions open a pull request while the
+ * repository setting "Allow GitHub Actions to create and approve pull requests" is off, so `gh pr create` exited 1
+ * after the proposal branch had already been pushed. The proposal step's real run block now runs here with
+ * stand-in git and gh: on that exact refusal it keeps the branch, writes the compare link to the job summary with
+ * a warning, and passes; on any other pull request error it stays red; an open pull request is still updated.
  */
 
 import assert from 'node:assert/strict'
@@ -196,21 +202,44 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "            gh pr edit \"${existing}\" --body \"$(printf '%b' \"${body}\")\"",
   "            url=$(gh pr view \"${existing}\" --json url --jq '.url')",
   "          else",
-  "            url=$(gh pr create \\",
+  "            # GitHub refuses to let Actions open a pull request while the repository setting \"Allow GitHub",
+  "            # Actions to create and approve pull requests\" is off (UNI-3517). That one refusal keeps the pushed",
+  "            # branch, leaves the compare link in the job summary and a warning, and passes: once someone opens",
+  "            # the pull request from that link, later runs update it above. Any other failure stays red.",
+  "            # scripts/__tests__/nexus-docs-automation.test.mjs runs this block.",
+  "            err=$(mktemp)",
+  "            if ! url=$(gh pr create \\",
   "              --base main \\",
   "              --head \"${AUTOMATION_BRANCH}\" \\",
   "              --title \"chore(nexus-docs): weekly vendor-intelligence proposals\" \\",
-  "              --body \"$(printf '%b' \"${body}\")\")",
+  "              --body \"$(printf '%b' \"${body}\")\" 2>\"${err}\"); then",
+  "              cat \"${err}\" >&2",
+  "              if ! grep -q 'GitHub Actions is not permitted to create or approve pull requests' \"${err}\"; then",
+  "                exit 1",
+  "              fi",
+  "              compare=\"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${AUTOMATION_BRANCH}?expand=1\"",
+  "              echo \"::warning::GitHub Actions may not open pull requests in this repository, so the ${material} proposed change(s) are on branch ${AUTOMATION_BRANCH} with no pull request. Open one from ${compare}; later runs then update it.\"",
+  "              {",
+  "                echo \"### Vendor-intelligence proposal is waiting for a pull request\"",
+  "                echo \"\"",
+  "                echo \"${material} material change(s) were pushed to \\`${AUTOMATION_BRANCH}\\`. GitHub Actions may not open pull requests in this repository, so open one from ${compare}. Later runs then update it.\"",
+  "              } >> \"$GITHUB_STEP_SUMMARY\"",
+  "              echo \"created=false\" >> \"$GITHUB_OUTPUT\"",
+  "              echo \"branch_only=true\" >> \"$GITHUB_OUTPUT\"",
+  "              echo \"url=${compare}\" >> \"$GITHUB_OUTPUT\"",
+  "              exit 0",
+  "            fi",
   "          fi",
   "          echo \"created=true\" >> \"$GITHUB_OUTPUT\"",
   "          echo \"url=${url}\" >> \"$GITHUB_OUTPUT\"",
   "",
   "      - name: Notify Telegram (summary and PR link only)",
-  "        if: steps.pr.outputs.created == 'true'",
+  "        if: steps.pr.outputs.created == 'true' || steps.pr.outputs.branch_only == 'true'",
   "        env:",
   "          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}",
   "          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}",
   "          PR_URL: ${{ steps.pr.outputs.url }}",
+  "          BRANCH_ONLY: ${{ steps.pr.outputs.branch_only }}",
   "          MATERIAL: ${{ steps.review.outputs.material }}",
   "        run: |",
   "          set -euo pipefail",
@@ -219,6 +248,9 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "            exit 0",
   "          fi",
   "          text=\"Nexus docs automation: ${MATERIAL} material change(s) proposed. Review: ${PR_URL}\"",
+  "          if [ \"${BRANCH_ONLY}\" = \"true\" ]; then",
+  "            text=\"Nexus docs automation: ${MATERIAL} material change(s) proposed on a branch with no pull request yet. Open one: ${PR_URL}\"",
+  "          fi",
   "          curl --silent --show-error --fail --retry 3 --retry-delay 5 --max-time 30 \\",
   "            -X POST \"https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage\" \\",
   "            --data-urlencode \"chat_id=${TELEGRAM_CHAT_ID}\" \\",
@@ -360,6 +392,78 @@ function finalStep(env) {
   }
 }
 
+const PROPOSE = 'Open or update the proposal pull request'
+const MATERIAL_EXPR = '${{ steps.review.outputs.material }}'
+// The exact line `gh pr create` printed on run 46169684738 (29 Nov 2026) while the repository setting
+// "Allow GitHub Actions to create and approve pull requests" is off.
+const REFUSED = 'pull request create failed: GraphQL: GitHub Actions is not permitted to create or approve pull requests (createPullRequest)'
+const COMPARE = 'https://github.com/CleanExpo/Unite-Group/compare/main...automation/nexus-docs-intelligence?expand=1'
+
+// Stand-ins on PATH. git records its calls and reports staged changes; gh answers as FAKE_GH tells it.
+const FAKE_GIT = [
+  '#!/usr/bin/env bash',
+  'echo "git $*" >> "$CALLS"',
+  'if [ "$1" = commit ]; then cat > /dev/null; fi',
+  'if [ "$1" = diff ]; then exit 1; fi',
+  'exit 0',
+  '',
+].join('\n')
+const FAKE_GH = [
+  '#!/usr/bin/env bash',
+  'echo "gh $*" >> "$CALLS"',
+  'case "$1 $2" in',
+  '  "pr list") printf "%s\\n" "${FAKE_GH_EXISTING:-}" ;;',
+  '  "pr edit") exit 0 ;;',
+  '  "pr view") echo "https://github.com/CleanExpo/Unite-Group/pull/${FAKE_GH_EXISTING}" ;;',
+  '  "pr create")',
+  '    if [ -n "${FAKE_GH_CREATE_ERROR:-}" ]; then echo "${FAKE_GH_CREATE_ERROR}" >&2; exit 1; fi',
+  '    echo "https://github.com/CleanExpo/Unite-Group/pull/77" ;;',
+  '  *) echo "unexpected gh call: $*" >&2; exit 64 ;;',
+  'esac',
+  '',
+].join('\n')
+
+/** Runs the proposal step's real run block with stand-in git and gh. */
+function propose(env, text = APPROVED_AUTOMATION_WORKFLOW) {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'nexus-docs-automation-propose-'))
+  try {
+    const bin = path.join(root, 'bin')
+    mkdirSync(bin)
+    writeFileSync(path.join(bin, 'git'), FAKE_GIT, { mode: 0o755 })
+    writeFileSync(path.join(bin, 'gh'), FAKE_GH, { mode: 0o755 })
+    mkdirSync(path.join(root, '.artifacts/nexus-docs-review'), { recursive: true })
+    writeFileSync(path.join(root, '.artifacts/nexus-docs-review/review.md'), '# review\n')
+    mkdirSync(path.join(root, 'docs/vendor-intelligence'), { recursive: true })
+    const block = runBlock(text, PROPOSE)
+    assert.ok(block.includes(MATERIAL_EXPR), 'the proposal step reads the review material count')
+    const script = block.split(MATERIAL_EXPR).join('36')
+    assert.doesNotMatch(script, /\$\{\{/, 'the proposal step uses a GitHub expression this test does not model')
+    const calls = path.join(root, 'calls.txt')
+    const summary = path.join(root, 'summary.md')
+    writeFileSync(calls, '')
+    const result = runStep(root, script, {
+      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+      CALLS: calls,
+      GITHUB_STEP_SUMMARY: summary,
+      GITHUB_SERVER_URL: 'https://github.com',
+      GITHUB_REPOSITORY: 'CleanExpo/Unite-Group',
+      GITHUB_RUN_ID: '1234567890',
+      AUTOMATION_BRANCH: 'automation/nexus-docs-intelligence',
+      REVIEW_DIR: '.artifacts/nexus-docs-review',
+      CONTENT_DIR: 'content',
+      SNAPSHOT_DIR: 'docs/vendor-intelligence/.snapshots',
+      ...env,
+    })
+    return {
+      ...result,
+      calls: readFileSync(calls, 'utf8'),
+      summary: existsSync(summary) ? readFileSync(summary, 'utf8') : '',
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+}
+
 test('the automation workflow matches the approved text byte for byte', () => {
   assert.equal(readFileSync(WORKFLOW, 'utf8'), APPROVED_AUTOMATION_WORKFLOW)
 })
@@ -379,6 +483,8 @@ test('the failed-page step runs last before the failure alert, and the owned ste
   assert.equal(at('Notify Telegram on failure'), names.length - 1)
 
   assert.deepEqual(list[at(COLLECT)].keys, ['name', 'id', 'run'])
+  // A `continue-on-error:` here would turn every pull request failure green, not only GitHub's refusal.
+  assert.deepEqual(list[at(PROPOSE)].keys, ['name', 'id', 'if', 'env', 'run'])
   assert.deepEqual(list[at(FINAL)].keys, ['name', 'env', 'run'])
   assert.deepEqual(list[at(FINAL)].lines.filter((l) => /^ {10}[A-Z_]+:/.test(l)).map((l) => l.trim()), [
     'FAILED_COUNT: ${{ steps.collect.outputs.failed_count }}',
@@ -423,4 +529,43 @@ test('the last step turns the run red when any page failed, and when the count i
 
   const missing = finalStep({ FAILED_COUNT: '', FAILED_IDS: '' })
   assert.notEqual(missing.status, 0, 'an empty count is not a clean run')
+})
+
+test('when GitHub refuses to let Actions open the pull request, the step keeps the branch, leaves the compare link and passes', () => {
+  const refused = propose({ FAKE_GH_CREATE_ERROR: REFUSED })
+  assert.equal(refused.status, 0, refused.log)
+  assert.match(refused.calls, /^git push --force-with-lease origin automation\/nexus-docs-intelligence$/m, 'the branch is pushed first')
+  assert.match(refused.calls, /^gh pr create /m)
+  assert.equal(refused.outputs.created, 'false', 'no pull request exists, so none is claimed')
+  assert.equal(refused.outputs.branch_only, 'true')
+  assert.equal(refused.outputs.url, COMPARE)
+  assert.ok(refused.summary.includes(COMPARE), `the job summary carries the compare link\n${refused.summary}`)
+  assert.match(refused.log, /::warning::/, 'the run carries a visible warning')
+  assert.ok(refused.log.includes(REFUSED), 'the refusal itself stays in the log')
+})
+
+test('any other pull request failure still turns the step red', () => {
+  for (const error of ['HTTP 502: Bad Gateway (https://api.github.com/graphql)', 'GraphQL: Resource not accessible by integration (createPullRequest)']) {
+    const failed = propose({ FAKE_GH_CREATE_ERROR: error })
+    assert.notEqual(failed.status, 0, `${error} must stop the run\n${failed.log}`)
+    assert.equal(failed.outputs.created, undefined)
+    assert.equal(failed.outputs.branch_only, undefined)
+    assert.ok(failed.log.includes(error), 'the error stays in the log')
+  }
+})
+
+test('an open proposal pull request is updated, and a new one is opened when GitHub allows it', () => {
+  const updated = propose({ FAKE_GH_EXISTING: '42' })
+  assert.equal(updated.status, 0, updated.log)
+  assert.match(updated.calls, /^gh pr edit 42 /m)
+  assert.doesNotMatch(updated.calls, /^gh pr create /m)
+  assert.equal(updated.outputs.created, 'true')
+  assert.equal(updated.outputs.url, 'https://github.com/CleanExpo/Unite-Group/pull/42')
+  assert.equal(updated.outputs.branch_only, undefined)
+
+  const opened = propose({})
+  assert.equal(opened.status, 0, opened.log)
+  assert.equal(opened.outputs.created, 'true')
+  assert.equal(opened.outputs.url, 'https://github.com/CleanExpo/Unite-Group/pull/77')
+  assert.equal(opened.outputs.branch_only, undefined)
 })
