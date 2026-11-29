@@ -166,21 +166,44 @@ jobs:
             gh pr edit "${existing}" --body "$(printf '%b' "${body}")"
             url=$(gh pr view "${existing}" --json url --jq '.url')
           else
-            url=$(gh pr create \
+            # GitHub refuses to let Actions open a pull request while the repository setting "Allow GitHub
+            # Actions to create and approve pull requests" is off (UNI-3517). That one refusal keeps the pushed
+            # branch, leaves the compare link in the job summary and a warning, and passes: once someone opens
+            # the pull request from that link, later runs update it above. Any other failure stays red.
+            # scripts/__tests__/nexus-docs-automation.test.mjs runs this block.
+            err=$(mktemp)
+            if ! url=$(gh pr create \
               --base main \
               --head "${AUTOMATION_BRANCH}" \
               --title "chore(nexus-docs): weekly vendor-intelligence proposals" \
-              --body "$(printf '%b' "${body}")")
+              --body "$(printf '%b' "${body}")" 2>"${err}"); then
+              cat "${err}" >&2
+              if ! grep -q 'GitHub Actions is not permitted to create or approve pull requests' "${err}"; then
+                exit 1
+              fi
+              compare="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${AUTOMATION_BRANCH}?expand=1"
+              echo "::warning::GitHub Actions may not open pull requests in this repository, so the ${material} proposed change(s) are on branch ${AUTOMATION_BRANCH} with no pull request. Open one from ${compare}; later runs then update it."
+              {
+                echo "### Vendor-intelligence proposal is waiting for a pull request"
+                echo ""
+                echo "${material} material change(s) were pushed to \`${AUTOMATION_BRANCH}\`. GitHub Actions may not open pull requests in this repository, so open one from ${compare}. Later runs then update it."
+              } >> "$GITHUB_STEP_SUMMARY"
+              echo "created=false" >> "$GITHUB_OUTPUT"
+              echo "branch_only=true" >> "$GITHUB_OUTPUT"
+              echo "url=${compare}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
           echo "created=true" >> "$GITHUB_OUTPUT"
           echo "url=${url}" >> "$GITHUB_OUTPUT"
 
       - name: Notify Telegram (summary and PR link only)
-        if: steps.pr.outputs.created == 'true'
+        if: steps.pr.outputs.created == 'true' || steps.pr.outputs.branch_only == 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PR_URL: ${{ steps.pr.outputs.url }}
+          BRANCH_ONLY: ${{ steps.pr.outputs.branch_only }}
           MATERIAL: ${{ steps.review.outputs.material }}
         run: |
           set -euo pipefail
@@ -189,6 +212,9 @@ jobs:
             exit 0
           fi
           text="Nexus docs automation: ${MATERIAL} material change(s) proposed. Review: ${PR_URL}"
+          if [ "${BRANCH_ONLY}" = "true" ]; then
+            text="Nexus docs automation: ${MATERIAL} material change(s) proposed on a branch with no pull request yet. Open one: ${PR_URL}"
+          fi
           curl --silent --show-error --fail --retry 3 --retry-delay 5 --max-time 30 \
             -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
