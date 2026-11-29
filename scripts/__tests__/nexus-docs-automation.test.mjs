@@ -19,6 +19,10 @@
  * after the proposal branch had already been pushed. The proposal step's real run block now runs here with
  * stand-in git and gh: on that exact refusal it keeps the branch, writes the compare link to the job summary with
  * a warning, and passes; on any other pull request error it stays red; an open pull request is still updated.
+ *
+ * UNI-3644. The refusal used to be found by searching all of gh's error output for the phrase, so an error that
+ * printed a real failure (a 502) beside the phrase passed. Now only GitHub's exact refusal line, blank lines
+ * ignored, passes; a mixed error is red.
  */
 
 import assert from 'node:assert/strict'
@@ -214,7 +218,11 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "              --title \"chore(nexus-docs): weekly vendor-intelligence proposals\" \\",
   "              --body \"$(printf '%b' \"${body}\")\" 2>\"${err}\"); then",
   "              cat \"${err}\" >&2",
-  "              if ! grep -q 'GitHub Actions is not permitted to create or approve pull requests' \"${err}\"; then",
+  "              # Only GitHub's exact refusal line counts, blank lines ignored. Any other text, even printed beside",
+  "              # the refusal, is a real failure and stays red (UNI-3644). An unreadable error file reads as empty.",
+  "              refusal='pull request create failed: GraphQL: GitHub Actions is not permitted to create or approve pull requests (createPullRequest)'",
+  "              printed=$(grep -v '^[[:space:]]*$' \"${err}\" || true)",
+  "              if [ \"${printed}\" != \"${refusal}\" ]; then",
   "                exit 1",
   "              fi",
   "              compare=\"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${AUTOMATION_BRANCH}?expand=1\"",
@@ -224,9 +232,11 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "                echo \"\"",
   "                echo \"${material} material change(s) were pushed to \\`${AUTOMATION_BRANCH}\\`. GitHub Actions may not open pull requests in this repository, so open one from ${compare}. Later runs then update it.\"",
   "              } >> \"$GITHUB_STEP_SUMMARY\"",
-  "              echo \"created=false\" >> \"$GITHUB_OUTPUT\"",
-  "              echo \"branch_only=true\" >> \"$GITHUB_OUTPUT\"",
-  "              echo \"url=${compare}\" >> \"$GITHUB_OUTPUT\"",
+  "              {",
+  "                echo \"created=false\"",
+  "                echo \"branch_only=true\"",
+  "                echo \"url=${compare}\"",
+  "              } >> \"$GITHUB_OUTPUT\"",
   "              exit 0",
   "            fi",
   "          fi",
@@ -542,6 +552,25 @@ test('when GitHub refuses to let Actions open the pull request, the step keeps t
   assert.ok(refused.summary.includes(COMPARE), `the job summary carries the compare link\n${refused.summary}`)
   assert.match(refused.log, /::warning::/, 'the run carries a visible warning')
   assert.ok(refused.log.includes(REFUSED), 'the refusal itself stays in the log')
+
+  const padded = propose({ FAKE_GH_CREATE_ERROR: `\n${REFUSED}\n\n` })
+  assert.equal(padded.status, 0, `blank lines around the refusal are ignored\n${padded.log}`)
+  assert.equal(padded.outputs.branch_only, 'true')
+})
+
+test('a real error printed together with the refusal phrase still turns the step red (UNI-3644)', () => {
+  const mixed = [
+    ['a 502 printed before the refusal line', `HTTP 502: Bad Gateway (https://api.github.com/graphql)\n${REFUSED}`],
+    ['a 502 printed after the refusal line', `${REFUSED}\nHTTP 502: Bad Gateway (https://api.github.com/graphql)`],
+    ['the refusal phrase inside a longer line', `${REFUSED}; HTTP 502: Bad Gateway`],
+    ['an error that prints only blank lines', ' \n\n'],
+  ]
+  for (const [label, error] of mixed) {
+    const failed = propose({ FAKE_GH_CREATE_ERROR: error })
+    assert.notEqual(failed.status, 0, `${label} must stop the run\n${failed.log}`)
+    assert.equal(failed.outputs.created, undefined, label)
+    assert.equal(failed.outputs.branch_only, undefined, label)
+  }
 })
 
 test('any other pull request failure still turns the step red', () => {
