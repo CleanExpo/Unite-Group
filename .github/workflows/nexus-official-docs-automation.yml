@@ -115,13 +115,14 @@ jobs:
           git config user.name 'nexus-docs-bot'
           git config user.email 'nexus-docs-bot@users.noreply.github.com'
 
-          # Each run proposes from a branch named for that run, because the release gate refuses a receipt for a
-          # branch an earlier pull request used, and main requires that receipt (UNI-3657). An open proposal pull
-          # request keeps its branch, so later runs push to it and update that pull request instead of opening
-          # another. A failed lookup stops the step here, before anything is pushed.
-          # scripts/__tests__/nexus-docs-automation.test.mjs runs this block.
-          open_prs=$(gh pr list --state open --limit 1000 --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"')
-          branch="${AUTOMATION_BRANCH_PREFIX}-${GITHUB_RUN_ID}"
+          # Each run proposes from a branch named for that run and attempt, because the release gate refuses a
+          # receipt for a branch an earlier pull request used, and main requires that receipt (UNI-3657). An open
+          # proposal pull request keeps its branch, so later runs push to it and update that pull request instead
+          # of opening another. A proposal is into main and from this repository; a branch name alone does not
+          # make one, so a fork's pull request is never taken over. A failed lookup stops the step here, before
+          # anything is pushed. scripts/__tests__/nexus-docs-automation.test.mjs runs this block.
+          open_prs=$(gh pr list --state open --limit 1000 --json number,headRefName,baseRefName,isCrossRepository --jq '.[] | select(.baseRefName == "main" and .isCrossRepository == false) | "\(.number) \(.headRefName)"')
+          branch="${AUTOMATION_BRANCH_PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           existing=""
           while read -r number head; do
             case "${head}" in

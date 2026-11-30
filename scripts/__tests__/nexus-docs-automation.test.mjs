@@ -28,6 +28,12 @@
  * receipt for a branch an earlier pull request used, and main requires that receipt, so no proposal from it could
  * merge. Now each run proposes from a branch named for that run; an open proposal pull request keeps its branch,
  * and later runs push to it and update it. A failed lookup of open pull requests is red before anything is pushed.
+ * A proposal is identified by more than its branch name: it must be into main and from this repository, so a fork's
+ * pull request or one into another base with a matching branch name is never taken over, and the run attempt is
+ * part of the new branch name, so a rerun never reuses the branch of a proposal that already merged.
+ *
+ * PREREQUISITES. bash and jq on PATH. The stand-in gh applies the step's own --jq expression with the real jq, so
+ * the selection is tested rather than assumed; without jq the proposal tests stop with a message saying so.
  */
 
 import assert from 'node:assert/strict'
@@ -160,13 +166,14 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "          git config user.name 'nexus-docs-bot'",
   "          git config user.email 'nexus-docs-bot@users.noreply.github.com'",
   "",
-  "          # Each run proposes from a branch named for that run, because the release gate refuses a receipt for a",
-  "          # branch an earlier pull request used, and main requires that receipt (UNI-3657). An open proposal pull",
-  "          # request keeps its branch, so later runs push to it and update that pull request instead of opening",
-  "          # another. A failed lookup stops the step here, before anything is pushed.",
-  "          # scripts/__tests__/nexus-docs-automation.test.mjs runs this block.",
-  "          open_prs=$(gh pr list --state open --limit 1000 --json number,headRefName --jq '.[] | \"\\(.number) \\(.headRefName)\"')",
-  "          branch=\"${AUTOMATION_BRANCH_PREFIX}-${GITHUB_RUN_ID}\"",
+  "          # Each run proposes from a branch named for that run and attempt, because the release gate refuses a",
+  "          # receipt for a branch an earlier pull request used, and main requires that receipt (UNI-3657). An open",
+  "          # proposal pull request keeps its branch, so later runs push to it and update that pull request instead",
+  "          # of opening another. A proposal is into main and from this repository; a branch name alone does not",
+  "          # make one, so a fork's pull request is never taken over. A failed lookup stops the step here, before",
+  "          # anything is pushed. scripts/__tests__/nexus-docs-automation.test.mjs runs this block.",
+  "          open_prs=$(gh pr list --state open --limit 1000 --json number,headRefName,baseRefName,isCrossRepository --jq '.[] | select(.baseRefName == \"main\" and .isCrossRepository == false) | \"\\(.number) \\(.headRefName)\"')",
+  "          branch=\"${AUTOMATION_BRANCH_PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}\"",
   "          existing=\"\"",
   "          while read -r number head; do",
   "            case \"${head}\" in",
@@ -432,13 +439,23 @@ const REFUSED = 'pull request create failed: GraphQL: GitHub Actions is not perm
 // UNI-3657: each run proposes from a branch named for that run (GITHUB_RUN_ID below), never the bare prefix,
 // because the release gate refuses a receipt for a branch an earlier pull request used.
 const PREFIX = 'automation/nexus-docs-intelligence'
-const RUN_BRANCH = `${PREFIX}-1234567890`
+// The branch carries the run id and the run attempt (GITHUB_RUN_ATTEMPT below), so a rerun gets a fresh branch.
+const RUN_BRANCH = `${PREFIX}-1234567890-1`
 const COMPARE = `https://github.com/CleanExpo/Unite-Group/compare/main...${RUN_BRANCH}?expand=1`
+/** An open pull request as `gh pr list --json` returns it: into main and from this repository unless told. */
+const openPr = (number, headRefName, extra = {}) => ({ number, headRefName, baseRefName: 'main', isCrossRepository: false, ...extra })
+// None of these is a proposal: another branch, the old fixed branch, a lookalike prefix, a fork's pull request and
+// a pull request into another base. The last two have a matching branch name, which alone is not enough.
+const FORK_PR = openPr(8, `${PREFIX}-555`, { isCrossRepository: true })
+const OTHER_BASE_PR = openPr(9, `${PREFIX}-666`, { baseRefName: 'develop' })
 const OTHER_OPEN_PRS = [
-  { number: 7, headRefName: 'feature/unrelated' },
-  { number: 5, headRefName: PREFIX },
-  { number: 6, headRefName: `${PREFIX}x-lookalike` },
+  openPr(7, 'feature/unrelated'),
+  openPr(5, PREFIX),
+  openPr(6, `${PREFIX}x-lookalike`),
+  FORK_PR,
+  OTHER_BASE_PR,
 ]
+const JQ = spawnSync('jq', ['--version'], { encoding: 'utf8' })
 
 // Stand-ins on PATH. git records its calls and reports staged changes; gh answers as FAKE_GH tells it.
 // `gh pr list` runs the step's own --jq expression through the real jq over FAKE_GH_OPEN_PRS (JSON), so the
@@ -474,6 +491,7 @@ const FAKE_GH = [
 
 /** Runs the proposal step's real run block with stand-in git and gh. */
 function propose(env, text = APPROVED_AUTOMATION_WORKFLOW) {
+  assert.equal(JQ.status, 0, `these tests need jq on PATH: the stand-in gh applies the step's --jq expression with it (${JQ.error?.message ?? JQ.stderr})`)
   const root = mkdtempSync(path.join(os.tmpdir(), 'nexus-docs-automation-propose-'))
   try {
     const bin = path.join(root, 'bin')
@@ -497,6 +515,7 @@ function propose(env, text = APPROVED_AUTOMATION_WORKFLOW) {
       GITHUB_SERVER_URL: 'https://github.com',
       GITHUB_REPOSITORY: 'CleanExpo/Unite-Group',
       GITHUB_RUN_ID: '1234567890',
+      GITHUB_RUN_ATTEMPT: '1',
       AUTOMATION_BRANCH_PREFIX: PREFIX,
       REVIEW_DIR: '.artifacts/nexus-docs-review',
       CONTENT_DIR: 'content',
@@ -624,7 +643,7 @@ test('any other pull request failure still turns the step red', () => {
 
 test('an open proposal pull request is updated on its own branch, and a new one is opened when GitHub allows it', () => {
   const openBranch = `${PREFIX}-999`
-  const updated = propose({ FAKE_GH_OPEN_PRS: JSON.stringify([...OTHER_OPEN_PRS, { number: 42, headRefName: openBranch }]) })
+  const updated = propose({ FAKE_GH_OPEN_PRS: JSON.stringify([...OTHER_OPEN_PRS, openPr(42, openBranch)]) })
   assert.equal(updated.status, 0, updated.log)
   const calls = updated.calls.split('\n')
   assert.ok(calls.includes(`git checkout -B ${openBranch}`), `the open pull request's branch is checked out\n${updated.calls}`)
@@ -657,6 +676,28 @@ test('each run proposes from a branch no merged pull request used, never the old
   }
   // The lookup asks for open pull requests only, and enough of them that a busy repository does not hide one.
   assert.match(fresh.calls, /^gh pr list .*--state open .*--limit 1000 /m, fresh.calls)
+})
+
+test("a fork's pull request or one into another base is never taken over, even with a matching branch name (UNI-3657)", () => {
+  for (const [label, other] of [['a fork', FORK_PR], ['another base', OTHER_BASE_PR]]) {
+    const run = propose({ FAKE_GH_OPEN_PRS: JSON.stringify([other]) })
+    assert.equal(run.status, 0, `${label}\n${run.log}`)
+    assert.doesNotMatch(run.calls, /^gh pr edit /m, `${label}: its pull request is not edited\n${run.calls}`)
+    assert.ok(!run.calls.split('\n').includes(`git push --force-with-lease origin ${other.headRefName}`), `${label}: its branch is not pushed\n${run.calls}`)
+    assert.match(run.calls, new RegExp(`^gh pr create .*--head ${RUN_BRANCH} `, 'm'), `${label}: the run opens its own proposal\n${run.calls}`)
+  }
+  // The lookup asks GitHub for the base and the head repository; a branch name alone does not identify a proposal.
+  const run = propose({})
+  assert.match(run.calls, /^gh pr list .*--json \S*baseRefName\S* /m, run.calls)
+  assert.match(run.calls, /^gh pr list .*--json \S*isCrossRepository\S* /m, run.calls)
+})
+
+test('a rerun of the same run proposes from a fresh branch, never the branch of an earlier attempt (UNI-3657)', () => {
+  const rerun = propose({ GITHUB_RUN_ATTEMPT: '2' })
+  assert.equal(rerun.status, 0, rerun.log)
+  const calls = rerun.calls.split('\n')
+  assert.ok(calls.includes(`git push --force-with-lease origin ${PREFIX}-1234567890-2`), rerun.calls)
+  assert.ok(!calls.includes(`git push --force-with-lease origin ${RUN_BRANCH}`), `the first attempt's branch is not reused\n${rerun.calls}`)
 })
 
 test('a failed lookup of open pull requests turns the step red before anything is pushed (UNI-3657)', () => {
