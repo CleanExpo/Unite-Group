@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AUTOMATION_BRANCH: automation/nexus-docs-intelligence
+  AUTOMATION_BRANCH_PREFIX: automation/nexus-docs-intelligence
   REVIEW_DIR: .artifacts/nexus-docs-review
   WATCH_DIR: .artifacts/nexus-official-docs
   CONTENT_DIR: content
@@ -115,21 +115,39 @@ jobs:
           git config user.name 'nexus-docs-bot'
           git config user.email 'nexus-docs-bot@users.noreply.github.com'
 
+          # Each run proposes from a branch named for that run, because the release gate refuses a receipt for a
+          # branch an earlier pull request used, and main requires that receipt (UNI-3657). An open proposal pull
+          # request keeps its branch, so later runs push to it and update that pull request instead of opening
+          # another. A failed lookup stops the step here, before anything is pushed.
+          # scripts/__tests__/nexus-docs-automation.test.mjs runs this block.
+          open_prs=$(gh pr list --state open --limit 1000 --json number,headRefName --jq '.[] | "\(.number) \(.headRefName)"')
+          branch="${AUTOMATION_BRANCH_PREFIX}-${GITHUB_RUN_ID}"
+          existing=""
+          while read -r number head; do
+            case "${head}" in
+              "${AUTOMATION_BRANCH_PREFIX}"-*)
+                existing="${number}"
+                branch="${head}"
+                break
+                ;;
+            esac
+          done <<< "${open_prs}"
+
           # Register + fetch any existing remote branch so --force-with-lease below
           # has a real tracked remote-tracking ref to compare against. checkout only
           # fetched main (single-branch); a plain `git fetch origin <branch>` alone
           # writes FETCH_HEAD but does not register the ref as a tracked remote
           # branch under this single-branch clone's restricted fetch refspec, and
           # --force-with-lease silently ignores an untracked ref (verified empirically).
-          git remote set-branches --add origin "${AUTOMATION_BRANCH}"
-          git fetch origin "${AUTOMATION_BRANCH}" || true
+          git remote set-branches --add origin "${branch}"
+          git fetch origin "${branch}" || true
 
           # Refresh the proposed snapshot baseline and stage the review report.
           mkdir -p "${SNAPSHOT_DIR}"
           cp -f "${CONTENT_DIR}"/*.txt "${SNAPSHOT_DIR}/" 2>/dev/null || true
           cp -f "${REVIEW_DIR}/review.md" docs/vendor-intelligence/REVIEW.md
 
-          git checkout -B "${AUTOMATION_BRANCH}"
+          git checkout -B "${branch}"
           git add "${SNAPSHOT_DIR}" docs/vendor-intelligence/REVIEW.md
           if git diff --cached --quiet; then
             echo "No snapshot changes to propose."
@@ -157,10 +175,9 @@ jobs:
           run on this commit; a human reviews this pull request before merge.
           Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
           COMMIT_MSG
-          git push --force-with-lease origin "${AUTOMATION_BRANCH}"
+          git push --force-with-lease origin "${branch}"
 
-          # Dedup: reuse an existing open PR for this branch instead of opening another.
-          existing=$(gh pr list --head "${AUTOMATION_BRANCH}" --state open --json number --jq '.[0].number' || true)
+          # Dedup: the open proposal pull request found above is updated instead of opening another.
           body="Automated weekly vendor-intelligence review proposes ${material} material documentation change(s).\n\nReview the snapshot diffs under \`${SNAPSHOT_DIR}\` and \`docs/vendor-intelligence/REVIEW.md\`. This PR never mutates \`main\`; merge only after human review."
           if [ -n "${existing}" ]; then
             gh pr edit "${existing}" --body "$(printf '%b' "${body}")"
@@ -174,7 +191,7 @@ jobs:
             err=$(mktemp)
             if ! url=$(gh pr create \
               --base main \
-              --head "${AUTOMATION_BRANCH}" \
+              --head "${branch}" \
               --title "chore(nexus-docs): weekly vendor-intelligence proposals" \
               --body "$(printf '%b' "${body}")" 2>"${err}"); then
               cat "${err}" >&2
@@ -185,12 +202,12 @@ jobs:
               if [ "${printed}" != "${refusal}" ]; then
                 exit 1
               fi
-              compare="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${AUTOMATION_BRANCH}?expand=1"
-              echo "::warning::GitHub Actions may not open pull requests in this repository, so the ${material} proposed change(s) are on branch ${AUTOMATION_BRANCH} with no pull request. Open one from ${compare}; later runs then update it."
+              compare="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1"
+              echo "::warning::GitHub Actions may not open pull requests in this repository, so the ${material} proposed change(s) are on branch ${branch} with no pull request. Open one from ${compare}; later runs then update it."
               {
                 echo "### Vendor-intelligence proposal is waiting for a pull request"
                 echo ""
-                echo "${material} material change(s) were pushed to \`${AUTOMATION_BRANCH}\`. GitHub Actions may not open pull requests in this repository, so open one from ${compare}. Later runs then update it."
+                echo "${material} material change(s) were pushed to \`${branch}\`. GitHub Actions may not open pull requests in this repository, so open one from ${compare}. Later runs then update it."
               } >> "$GITHUB_STEP_SUMMARY"
               {
                 echo "created=false"

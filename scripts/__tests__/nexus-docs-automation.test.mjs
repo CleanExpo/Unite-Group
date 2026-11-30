@@ -23,6 +23,11 @@
  * UNI-3644. The refusal used to be found by searching all of gh's error output for the phrase, so an error that
  * printed a real failure (a 502) beside the phrase passed. Now only GitHub's exact refusal line, blank lines
  * ignored, passes; a mixed error is red.
+ *
+ * UNI-3657. Every run pushed to one fixed branch, automation/nexus-docs-intelligence. The release gate refuses a
+ * receipt for a branch an earlier pull request used, and main requires that receipt, so no proposal from it could
+ * merge. Now each run proposes from a branch named for that run; an open proposal pull request keeps its branch,
+ * and later runs push to it and update it. A failed lookup of open pull requests is red before anything is pushed.
  */
 
 import assert from 'node:assert/strict'
@@ -63,7 +68,7 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "  cancel-in-progress: false",
   "",
   "env:",
-  "  AUTOMATION_BRANCH: automation/nexus-docs-intelligence",
+  "  AUTOMATION_BRANCH_PREFIX: automation/nexus-docs-intelligence",
   "  REVIEW_DIR: .artifacts/nexus-docs-review",
   "  WATCH_DIR: .artifacts/nexus-official-docs",
   "  CONTENT_DIR: content",
@@ -155,21 +160,39 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "          git config user.name 'nexus-docs-bot'",
   "          git config user.email 'nexus-docs-bot@users.noreply.github.com'",
   "",
+  "          # Each run proposes from a branch named for that run, because the release gate refuses a receipt for a",
+  "          # branch an earlier pull request used, and main requires that receipt (UNI-3657). An open proposal pull",
+  "          # request keeps its branch, so later runs push to it and update that pull request instead of opening",
+  "          # another. A failed lookup stops the step here, before anything is pushed.",
+  "          # scripts/__tests__/nexus-docs-automation.test.mjs runs this block.",
+  "          open_prs=$(gh pr list --state open --limit 1000 --json number,headRefName --jq '.[] | \"\\(.number) \\(.headRefName)\"')",
+  "          branch=\"${AUTOMATION_BRANCH_PREFIX}-${GITHUB_RUN_ID}\"",
+  "          existing=\"\"",
+  "          while read -r number head; do",
+  "            case \"${head}\" in",
+  "              \"${AUTOMATION_BRANCH_PREFIX}\"-*)",
+  "                existing=\"${number}\"",
+  "                branch=\"${head}\"",
+  "                break",
+  "                ;;",
+  "            esac",
+  "          done <<< \"${open_prs}\"",
+  "",
   "          # Register + fetch any existing remote branch so --force-with-lease below",
   "          # has a real tracked remote-tracking ref to compare against. checkout only",
   "          # fetched main (single-branch); a plain `git fetch origin <branch>` alone",
   "          # writes FETCH_HEAD but does not register the ref as a tracked remote",
   "          # branch under this single-branch clone's restricted fetch refspec, and",
   "          # --force-with-lease silently ignores an untracked ref (verified empirically).",
-  "          git remote set-branches --add origin \"${AUTOMATION_BRANCH}\"",
-  "          git fetch origin \"${AUTOMATION_BRANCH}\" || true",
+  "          git remote set-branches --add origin \"${branch}\"",
+  "          git fetch origin \"${branch}\" || true",
   "",
   "          # Refresh the proposed snapshot baseline and stage the review report.",
   "          mkdir -p \"${SNAPSHOT_DIR}\"",
   "          cp -f \"${CONTENT_DIR}\"/*.txt \"${SNAPSHOT_DIR}/\" 2>/dev/null || true",
   "          cp -f \"${REVIEW_DIR}/review.md\" docs/vendor-intelligence/REVIEW.md",
   "",
-  "          git checkout -B \"${AUTOMATION_BRANCH}\"",
+  "          git checkout -B \"${branch}\"",
   "          git add \"${SNAPSHOT_DIR}\" docs/vendor-intelligence/REVIEW.md",
   "          if git diff --cached --quiet; then",
   "            echo \"No snapshot changes to propose.\"",
@@ -197,10 +220,9 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "          run on this commit; a human reviews this pull request before merge.",
   "          Run: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
   "          COMMIT_MSG",
-  "          git push --force-with-lease origin \"${AUTOMATION_BRANCH}\"",
+  "          git push --force-with-lease origin \"${branch}\"",
   "",
-  "          # Dedup: reuse an existing open PR for this branch instead of opening another.",
-  "          existing=$(gh pr list --head \"${AUTOMATION_BRANCH}\" --state open --json number --jq '.[0].number' || true)",
+  "          # Dedup: the open proposal pull request found above is updated instead of opening another.",
   "          body=\"Automated weekly vendor-intelligence review proposes ${material} material documentation change(s).\\n\\nReview the snapshot diffs under \\`${SNAPSHOT_DIR}\\` and \\`docs/vendor-intelligence/REVIEW.md\\`. This PR never mutates \\`main\\`; merge only after human review.\"",
   "          if [ -n \"${existing}\" ]; then",
   "            gh pr edit \"${existing}\" --body \"$(printf '%b' \"${body}\")\"",
@@ -214,7 +236,7 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "            err=$(mktemp)",
   "            if ! url=$(gh pr create \\",
   "              --base main \\",
-  "              --head \"${AUTOMATION_BRANCH}\" \\",
+  "              --head \"${branch}\" \\",
   "              --title \"chore(nexus-docs): weekly vendor-intelligence proposals\" \\",
   "              --body \"$(printf '%b' \"${body}\")\" 2>\"${err}\"); then",
   "              cat \"${err}\" >&2",
@@ -225,12 +247,12 @@ const APPROVED_AUTOMATION_WORKFLOW = [
   "              if [ \"${printed}\" != \"${refusal}\" ]; then",
   "                exit 1",
   "              fi",
-  "              compare=\"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${AUTOMATION_BRANCH}?expand=1\"",
-  "              echo \"::warning::GitHub Actions may not open pull requests in this repository, so the ${material} proposed change(s) are on branch ${AUTOMATION_BRANCH} with no pull request. Open one from ${compare}; later runs then update it.\"",
+  "              compare=\"${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/main...${branch}?expand=1\"",
+  "              echo \"::warning::GitHub Actions may not open pull requests in this repository, so the ${material} proposed change(s) are on branch ${branch} with no pull request. Open one from ${compare}; later runs then update it.\"",
   "              {",
   "                echo \"### Vendor-intelligence proposal is waiting for a pull request\"",
   "                echo \"\"",
-  "                echo \"${material} material change(s) were pushed to \\`${AUTOMATION_BRANCH}\\`. GitHub Actions may not open pull requests in this repository, so open one from ${compare}. Later runs then update it.\"",
+  "                echo \"${material} material change(s) were pushed to \\`${branch}\\`. GitHub Actions may not open pull requests in this repository, so open one from ${compare}. Later runs then update it.\"",
   "              } >> \"$GITHUB_STEP_SUMMARY\"",
   "              {",
   "                echo \"created=false\"",
@@ -407,9 +429,20 @@ const MATERIAL_EXPR = '${{ steps.review.outputs.material }}'
 // The exact line `gh pr create` printed on run 46169684738 (29 Nov 2026) while the repository setting
 // "Allow GitHub Actions to create and approve pull requests" is off.
 const REFUSED = 'pull request create failed: GraphQL: GitHub Actions is not permitted to create or approve pull requests (createPullRequest)'
-const COMPARE = 'https://github.com/CleanExpo/Unite-Group/compare/main...automation/nexus-docs-intelligence?expand=1'
+// UNI-3657: each run proposes from a branch named for that run (GITHUB_RUN_ID below), never the bare prefix,
+// because the release gate refuses a receipt for a branch an earlier pull request used.
+const PREFIX = 'automation/nexus-docs-intelligence'
+const RUN_BRANCH = `${PREFIX}-1234567890`
+const COMPARE = `https://github.com/CleanExpo/Unite-Group/compare/main...${RUN_BRANCH}?expand=1`
+const OTHER_OPEN_PRS = [
+  { number: 7, headRefName: 'feature/unrelated' },
+  { number: 5, headRefName: PREFIX },
+  { number: 6, headRefName: `${PREFIX}x-lookalike` },
+]
 
 // Stand-ins on PATH. git records its calls and reports staged changes; gh answers as FAKE_GH tells it.
+// `gh pr list` runs the step's own --jq expression through the real jq over FAKE_GH_OPEN_PRS (JSON), so the
+// selection of the open proposal pull request is tested, not assumed.
 const FAKE_GIT = [
   '#!/usr/bin/env bash',
   'echo "git $*" >> "$CALLS"',
@@ -422,9 +455,15 @@ const FAKE_GH = [
   '#!/usr/bin/env bash',
   'echo "gh $*" >> "$CALLS"',
   'case "$1 $2" in',
-  '  "pr list") printf "%s\\n" "${FAKE_GH_EXISTING:-}" ;;',
+  '  "pr list")',
+  '    if [ -n "${FAKE_GH_LIST_ERROR:-}" ]; then echo "${FAKE_GH_LIST_ERROR}" >&2; exit 1; fi',
+  '    expr=""; prev=""',
+  '    for arg in "$@"; do if [ "${prev}" = "--jq" ]; then expr="${arg}"; fi; prev="${arg}"; done',
+  // gh prints nothing for a null result (run 46317269782 had no open pull request and took the create path);
+  // plain `jq -r` prints "null", so null results are dropped here to match gh.
+  '    printf "%s" "${FAKE_GH_OPEN_PRS:-[]}" | jq -r "${expr:-.} | select(. != null)" ;;',
   '  "pr edit") exit 0 ;;',
-  '  "pr view") echo "https://github.com/CleanExpo/Unite-Group/pull/${FAKE_GH_EXISTING}" ;;',
+  '  "pr view") echo "https://github.com/CleanExpo/Unite-Group/pull/$3" ;;',
   '  "pr create")',
   '    if [ -n "${FAKE_GH_CREATE_ERROR:-}" ]; then echo "${FAKE_GH_CREATE_ERROR}" >&2; exit 1; fi',
   '    echo "https://github.com/CleanExpo/Unite-Group/pull/77" ;;',
@@ -458,7 +497,7 @@ function propose(env, text = APPROVED_AUTOMATION_WORKFLOW) {
       GITHUB_SERVER_URL: 'https://github.com',
       GITHUB_REPOSITORY: 'CleanExpo/Unite-Group',
       GITHUB_RUN_ID: '1234567890',
-      AUTOMATION_BRANCH: 'automation/nexus-docs-intelligence',
+      AUTOMATION_BRANCH_PREFIX: PREFIX,
       REVIEW_DIR: '.artifacts/nexus-docs-review',
       CONTENT_DIR: 'content',
       SNAPSHOT_DIR: 'docs/vendor-intelligence/.snapshots',
@@ -544,7 +583,7 @@ test('the last step turns the run red when any page failed, and when the count i
 test('when GitHub refuses to let Actions open the pull request, the step keeps the branch, leaves the compare link and passes', () => {
   const refused = propose({ FAKE_GH_CREATE_ERROR: REFUSED })
   assert.equal(refused.status, 0, refused.log)
-  assert.match(refused.calls, /^git push --force-with-lease origin automation\/nexus-docs-intelligence$/m, 'the branch is pushed first')
+  assert.ok(refused.calls.split('\n').includes(`git push --force-with-lease origin ${RUN_BRANCH}`), `the run's own branch is pushed first\n${refused.calls}`)
   assert.match(refused.calls, /^gh pr create /m)
   assert.equal(refused.outputs.created, 'false', 'no pull request exists, so none is claimed')
   assert.equal(refused.outputs.branch_only, 'true')
@@ -583,9 +622,13 @@ test('any other pull request failure still turns the step red', () => {
   }
 })
 
-test('an open proposal pull request is updated, and a new one is opened when GitHub allows it', () => {
-  const updated = propose({ FAKE_GH_EXISTING: '42' })
+test('an open proposal pull request is updated on its own branch, and a new one is opened when GitHub allows it', () => {
+  const openBranch = `${PREFIX}-999`
+  const updated = propose({ FAKE_GH_OPEN_PRS: JSON.stringify([...OTHER_OPEN_PRS, { number: 42, headRefName: openBranch }]) })
   assert.equal(updated.status, 0, updated.log)
+  const calls = updated.calls.split('\n')
+  assert.ok(calls.includes(`git checkout -B ${openBranch}`), `the open pull request's branch is checked out\n${updated.calls}`)
+  assert.ok(calls.includes(`git push --force-with-lease origin ${openBranch}`), `the open pull request's branch is pushed\n${updated.calls}`)
   assert.match(updated.calls, /^gh pr edit 42 /m)
   assert.doesNotMatch(updated.calls, /^gh pr create /m)
   assert.equal(updated.outputs.created, 'true')
@@ -594,7 +637,33 @@ test('an open proposal pull request is updated, and a new one is opened when Git
 
   const opened = propose({})
   assert.equal(opened.status, 0, opened.log)
+  assert.match(opened.calls, new RegExp(`^gh pr create .*--head ${RUN_BRANCH} `, 'm'), opened.calls)
   assert.equal(opened.outputs.created, 'true')
   assert.equal(opened.outputs.url, 'https://github.com/CleanExpo/Unite-Group/pull/77')
   assert.equal(opened.outputs.branch_only, undefined)
+})
+
+test('each run proposes from a branch no merged pull request used, never the old fixed branch (UNI-3657)', () => {
+  // Open pull requests on other branches, on the old fixed branch and on a lookalike prefix are not proposals.
+  const fresh = propose({ FAKE_GH_OPEN_PRS: JSON.stringify(OTHER_OPEN_PRS) })
+  assert.equal(fresh.status, 0, fresh.log)
+  const calls = fresh.calls.split('\n')
+  assert.ok(calls.includes(`git remote set-branches --add origin ${RUN_BRANCH}`), fresh.calls)
+  assert.ok(calls.includes(`git checkout -B ${RUN_BRANCH}`), fresh.calls)
+  assert.ok(calls.includes(`git push --force-with-lease origin ${RUN_BRANCH}`), fresh.calls)
+  assert.doesNotMatch(fresh.calls, /^gh pr edit /m, 'no open proposal pull request, so none is edited')
+  for (const line of calls) {
+    assert.ok(!/ (origin )?automation\/nexus-docs-intelligence$/.test(line), `the old fixed branch is never used: ${line}`)
+  }
+  // The lookup asks for open pull requests only, and enough of them that a busy repository does not hide one.
+  assert.match(fresh.calls, /^gh pr list .*--state open .*--limit 1000 /m, fresh.calls)
+})
+
+test('a failed lookup of open pull requests turns the step red before anything is pushed (UNI-3657)', () => {
+  const failed = propose({ FAKE_GH_LIST_ERROR: 'HTTP 502: Bad Gateway (https://api.github.com/graphql)' })
+  assert.notEqual(failed.status, 0, failed.log)
+  assert.doesNotMatch(failed.calls, /^git push /m, `nothing is pushed when the lookup failed\n${failed.calls}`)
+  assert.doesNotMatch(failed.calls, /^gh pr create /m)
+  assert.equal(failed.outputs.created, undefined)
+  assert.equal(failed.outputs.branch_only, undefined)
 })
