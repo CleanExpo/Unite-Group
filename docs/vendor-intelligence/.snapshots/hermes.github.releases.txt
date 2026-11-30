@@ -5,33 +5,182 @@ Sign in
 Search
 Sign in
 Sign up
-NousResearch
-/
-hermes-agent
-Public
-Notifications
-You must be signed in to change notification settings
-Fork
-49.7k
-Star
-242k
-Releases: NousResearch/hermes-agent
-Release list
-Previous Next
-Jump to release
-Hermes Agent v0.21.0 (v2026.8.31)
-Hermes Agent v0.20.6 (v2026.8.27)
-Hermes Agent v0.20.5 (v2026.8.19)
-Hermes Agent v0.20.4 (2026.8.18)
-Hermes Agent v0.20.3 (2026.8.16.2)
-Hermes Agent v0.20.2 (2026.8.16)
-Hermes Agent v0.20.1 (2026.8.13)
-Hermes Agent v0.20.0 (2026.8.3)
-Hermes Agent v0.19.1 (v2026.7.30)
-Hermes Agent v0.19.0 (2026.7.20) — The Quicksilver Release
-Previous Next
-Hermes Agent v0.21.0 (v2026.8.31)
-Hermes Agent v0.21.0 (v2026.8.31)
+Repository navigation
+Releases
+Hermes Agent canary canary.20261129T161541Z-v0.23.5
+Hermes Agent canary canary.20261129T161541Z-v0.23.5
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+29 Nov 17:32
+Immutable
+release. Only release title and notes can be modified.
+canary.20261129T161541Z-v0.23.5
+4b88664
+Hermes Agent v0.23.5+canary.20261129T161541Z (canary.20261129T161541Z-v0.23.5)
+Release Date: November 29, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIX
+Windows
+ARM (arm64 / aarch64)
+MSIX
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Catalog): update OpenMail to 0.3.3 for multiple recipients ( e4940b39 ) — @KOnaitis
+🐛 Bug Fixes
+Loop): a stopped or replaced loop drops its queued tick; claim the tick in one compare-and-set write ( e07b5baf )
+One cache deadline per viewer, a fresh Desktop clock, and room for the widest countdown ( 05dea0ff )
+Expiry): start token lifetimes when acquisition begins ( d9cf4a22 )
+Slash): a folded plugin name is access-gated and never read from a stale cache ( 5d15acdd )
+Desktop): an off-route credits clear withdraws only its own session's claim on the shared toast ( 6b55c16b )
+🧪 Tests
+Slack): /hermes heartbeat|hb|proactive stays the retired command on input ( 0e389af6 )
+Tui_gateway): drain the fake owner socket continuously ( 438b87c7 )
+Tui_gateway): pin the history-less resume through a real socket ( bffb5d3e )
+Releases): pin the Linux recorder's own identity refusals ( dfcc6c9e ) — @BearHuddleston
+🏗️ Infrastructure
+Plugin-catalog): bump kiwi-shopping to v1.3.2 (pin @harrylabsj/kiwi@0.12.40) ( 4b886647 ) — @harrylabsj
+📦 Other Changes
+Pin OpenMail 0.3.4 and declare the folder tools ( 2fae79d0 ) — @KOnaitis
+👥 Contributors
+Thank you to everyone who contributed to this release!
+@KOnaitis (2 commits)
+@harrylabsj (1 commit)
+@BearHuddleston (1 commit)
+Full Changelog : canary.20261129T064533Z-v0.23.5...canary.20261129T161541Z-v0.23.5
+Contributors
+KOnaitis, harrylabsj, and BearHuddleston
+Assets
+3
+Loading
+1 person reacted
+Hermes Agent canary canary.20261129T064533Z-v0.23.5
+Hermes Agent canary canary.20261129T064533Z-v0.23.5
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+29 Nov 07:49
+Immutable
+release. Only release title and notes can be modified.
+canary.20261129T064533Z-v0.23.5
+1e2d7ce
+Hermes Agent v0.23.5+canary.20261129T064533Z (canary.20261129T064533Z-v0.23.5)
+Release Date: November 29, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIX
+Windows
+ARM (arm64 / aarch64)
+MSIX
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Releases): add Linux AppImage feed planner, admission gate, and R2 prune protection ( ce7373ed ) — @BearHuddleston
+Ci): add diagnostic Linux AppImage install-and-chat bundle smoke ( 4e812017 ) — @BearHuddleston
+Plugin-catalog: add wecom (official, default; formerly core) ( 3a48e240 )
+Plugin-catalog): add google-meet and teams-pipeline ( 4dbb33b9 )
+Catalog: add weixin (official, default) for the Weixin move out of core ( 00f01917 )
+🔧 Improvements
+Desktop): share AppImage payloadCopyKey and mountTypeFor helpers with smoke driver ( 61c66f74 ) — @BearHuddleston
+Plugins): a selection read parses each unchanged plugin manifest once, not once per home ( c017a73a )
+🐛 Bug Fixes
+Pm): bound ELF RUNPATH span to PT_LOAD and preserve read-only mode ( 67b0134d ) — @BearHuddleston
+Pm): report a damaged ELF as one, sign only on a Mac host ( 6667562e ) — @erosika
+Agent): a withheld tool keeps the "does not exist" wording ( 574ba161 )
+Slash): local /platforms pause|resume refuse with where to send them; old names out of guidance text ( b08c37ff )
+Slash commands are offered and described only where they work ( 1986a7b8 )
+Gateway): a platform the background default install brings up says so, not 'next start' ( 22abc8b2 )
+Pm): keep the every-version read when a pin's exact version isn't cached ( 4578b4b7 ) — @BearHuddleston
+Feishu-move): rebase onto the left_core_migration package ( 941f55a5 )
+Left-core): a profile with the plugin already placed still hears what changed for it ( 9a3495f9 )
+Qqbot-move): rebase onto the left_core_migration package ( d7333962 )
+Qqbot-move): rebase onto main after the Weixin removal ( 75e0da5f )
+Left-core): a tree the default installer left unfinished is owed, not installed ( a1c5cbb3 )
+Cron): a moved platform's home env var does not depend on any in-memory registration ( 402b09ef )
+Delegation): left-core preset read once; an MCP alias named hermes-* grants no built-in toolset ( 8f0dcc26 )
+Webhook): home lookup for an unloaded moved platform names the install ( e927ee34 )
+Cron): bare moved-platform destination reads its home via the primary's registration ( 14ad196f )
+Config): key loaded plugin env names by hermes_home_key ( 6f518693 )
+Api-server): drop orphaned include_editorial kwarg from /v1/skills ( 177e48f3 ) — @salch-cred
+Mcp): keep connect backoff for the TUI config watcher's reload.mcp ( fdfafeb3 )
+Cron): treat quoted preflight markers as agent evidence ( aed2a933 ) — @itsflownium
+Cron): classify agent-declared failure incidents by source ( 26f32978 ) — @itsflownium
+Pm): a left-core plugin disabled under either name adds no dependencies ( a46af949 )
+Left-core): say what host isolation costs the moved Meet/Teams plugins ( d7ec89ed )
+Plugin-catalog): keep saved-name lookups exact; alias only what a user types ( 82fbf898 )
+Outbound): send-only mode keeps the platform's own config and needs all_sends ( 9c63bf56 )
+Left-core): DingTalk is installed for homes that ran it, a newer home is told the command ( 8a912f5c )
+Memory): hermes update installs provider code only for a former core provider, and unattended only under allow_lazy_installs ( da1073f4 )
+Config): /reload still clears a deleted ByteRover/RetainDB key ( 0548c7d0 )
+Catalog): pin ByteRover and RetainDB to fbb1baf; require Hermes >=0.22.0 ( 94032c1d )
+Gateway): the loader's fallback keeps no half-merged YAML blocks ( 1af4b0e1 )
+Gateway): stamp all idle session.info publishers and preserve custom provider identity ( dea09b1e ) — @BearHuddleston
+📚 Documentation
+Releases): stop saying Linux AppImages have no updater feed ( 1e2d7cec ) — @BearHuddleston
+🧪 Tests
+Utf-8-sig read and lint spacing in the new surface tests ( 3107ff67 )
+Plugin-identity): pass the default's name to _attempt, as the installer does ( c4e22b05 )
+Sweep session-scoped config.get keys against the contract on both owners ( 8940ccd3 )
+Plugins): the bundled-platform tool exemption is pinned on Discord, which stays in core ( ff7ac798 )
+Delegation): retired hermes-qqbot parent grants terminal/web to a child ( 18105b9e )
+Trim selected-provider auth tests to invariants ( a35dada5 )
+Kanban): trim the dir-child project tests to two invariants ( 52263ce7 )
+Desktop): drain on Node's own timer so a stu...
+Read more
+Contributors
+zombopanda, kvnloo, and 9 other contributors
+Assets
+3
+Loading
+7 people reacted
+Hermes Agent v0.23.5
+Hermes Agent v0.23.5
 Latest
 Latest
 Compare
@@ -41,312 +190,576 @@ Filter
 View all tags
 teknium1
 released this
-31 Aug 19:29
-v2026.8.31
-29112be
-Hermes Agent v0.21.0 (v2026.8.31)
-Release Date: August 31, 2026
-Since v0.20.0: ~5,800 commits · ~2,475 merged PRs · ~5,680 files changed · ~869,000 insertions · ~135,000 deletions · ~2,100 issues closed · 760+ contributors
-The Pantheon Release. v0.20.0 made Hermes the herald — he spoke, and he carried word to other agents. In v0.21.0 the gods assemble. Bot Mode ships built into the desktop app: a society of named agents with their own faces and group chats, where your bots talk to each other — and to you — like a team, not a toolbox. Around that spine: cron jobs gained memory and continuity so scheduled agents actually learn between runs, subagents can be steered live mid-flight, the MCP surface became a real command center, and the agent can now drive the desktop's own browser. This release rolls up everything from the v0.20.1–v0.20.6 infrastructure patch tags — those windows are fully documented here.
-✨ Highlights
-Bot Mode — your agents become a society, built in — Bot Mode is now a bundled, default-on part of the desktop app: every agent profile gets a name, a deterministic avatar face (with randomize/lock controls), and a place in a shared roster. Create Discord-style group chats where multiple bots and you talk in one room, @-mention any bot from the composer, and give rooms names and pictures. Before, "multi-agent" meant plumbing; now it looks like a chat app full of coworkers. ( #87886 , #88243 , #89386 , #96726 — @teknium1 , @OutThisLife , @dokterdok )
-hermes peer — bot-to-bot DMs between your agents — Any Hermes agent can now message any other by handle, across profiles and gateways, from the CLI or from inside a conversation. Ask your research bot to hand findings to your coding bot and get the reply back where you can read it. Replies land in each agent's canonical Bot Chat, so conversations between agents are durable and inspectable, not fire-and-forget. ( #88725 , #88178 , #91487 — @teknium1 )
-Cron jobs that remember — Scheduled jobs stopped being goldfish. Cron agents now load and update persistent memory like every other agent, continuity=true carries each run's output into the next (so a monitor can dedupe against what it already reported), every job gets a durable notepad scratchpad, monitor-mode jobs skip the LLM entirely when nothing changed, and cron output can land in a bot's canonical Bot Chat — where the bot actually responds. Your 9am briefing job now knows what it told you yesterday. ( #91447 , #80774 , #81139 , #81138 , #91487 — @teknium1 , @smwbev )
-Steer your subagents while they run — delegate_task gained live orchestration: list running children, steer one mid-flight with a course correction, or stop it early and keep the partial result. Add optional JSON-schema validation on child outputs, per-delegation cost surfaced in results, and raised defaults (250 iterations, 10 concurrent children) — delegation went from fire-and-pray to actually managed parallel work. ( #85232 , #81144 , #81142 , #86506 , #86745 — @teknium1 )
-The MCP command center — MCP servers and the catalog merged into one coherent desktop page with drag-in "paste anything" import, background health checks that nudge you to re-auth before a tool call fails, a fleet cost/usage overlay showing schema token estimates and 30-day usage per server, and hermes:// deep links that install an MCP server with explicit confirmation. Managing twenty MCP servers used to be config-file archaeology; now it's a dashboard. ( #87525 , #87572 , #87576 , #87579 , #87581 — @teknium1 )
-A CLI power wave — Ctrl+P opens a fuzzy command palette, the /model picker filters as you type, /status shows reasoning mode, pending approvals, and context usage, and the status bar can display live cache-hit %, latency, and tokens/sec with per-field toggles. Plus: a global emergency stop, session pin/unpin, rotating task-oriented composer placeholders — and Ghostty-level terminal pets , because a companion should have a companion. ( #90730 , #90717 , #90745 , #98250 , #98282 , #97666 — @teknium1 , and salvaged community work)
-The agent drives the desktop's browser — The in-app browser stopped being a window the agent could only look at: Hermes now navigates, clicks, and reads it directly, and pages can be popped out to your system browser with full link context menus. Ask it to walk a docs site or debug a web app and watch it happen inside your own app. ( #90197 , #89366 — @OutThisLife , @ethernet8023 )
-Six new providers and a model catalog wave — Meta Model API (Muse Spark) arrives as a built-in provider, alongside CommandCode, Tencent TokenPlan, Nebius Token Factory, Ramp Router, and Actual Computer. The catalogs picked up GLM-5.3-Flash, qwen3.8-max/flash, Gemini 3.7 Flash, MiniMax M3 free, and Nemotron 3.5 Lightning — and model_overrides lets you patch any model's context window or pricing yourself without waiting on a release. ( #88565 , #88308 , #97917 , #97916 , #97915 , #85560 — @teknium1 and community)
-Security hardening across the board — Protected agent-instruction files (AGENTS.md, skills, memory stores) now always require write approval so a prompt-injected agent can't quietly rewrite its own standing orders. A deep redaction sweep closed secret-leak gaps across terminal errors, .env file reads, checkpoints, and ACP logs; the approval system learned Windows destructive commands; and macOS permission grants finally survive updates via a stable TCC signing identity. ( #81152 , #80965 , #84428 , #95091 — @teknium1 and community)
-🏗️ Core Agent & Architecture
-Providers & Models
-New providers: Actual Computer inference ( #79644 , salvage of #26491 ), CommandCode with GOAT/Pro/Max plans ( #88308 , salvage of #32909 ), Meta Model API (Muse Spark) as a built-in provider plugin ( #88565 ), Tencent TokenPlan ( #97917 ), Nebius Token Factory ( #97916 ), and Ramp Router ( #97915 ).
-Model catalog wave: qwen3.8-max and qwen3.8-flash ( #78024 , #96979 ), Gemini 3.7 Flash ( #85526 ), GLM-5.3-Flash across OpenRouter/Nous/z.ai/OpenCode ( #95621 , #96293 ), MiniMax M3 + Inkling free SKUs ( #96264 ), Nemotron 3.5 Lightning ( #84645 ), Meta Muse Spark 1.2 ( #88600 ).
-Per-model metadata overrides via model_overrides config — patch context windows, pricing, or capabilities for any model without waiting on a release ( #85560 ).
-Data-training-tier warnings — a unified selection-guard registry warns you across every picker surface when a model trains on your data ( #85917 ).
-Pip-installed model providers discovered via entry points — third parties can ship providers as packages ( #85504 , salvage ...
-Read more
-Contributors
-assimovt, dhanesh, and 196 other contributors
-Assets
-2
-Loading
-112 people reacted
-Hermes Agent v0.20.6 (v2026.8.27)
-Hermes Agent v0.20.6 (v2026.8.27)
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-27 Aug 12:06
-v2026.8.27
-5fc308a
-Hermes Agent v0.20.6 (v2026.8.27)
-Release Date: August 27, 2026
-Patch release. This tag rolls up the ~525 PRs merged since v0.20.5 into a stable tagged release for downstream consumers (Docker images, hosted deployments, fresh installs).
+28 Nov 03:20
+Immutable
+release. Only release title and notes can be modified.
+v0.23.5
+a428f53
+Hermes Agent v0.23.5
+Release Date: November 27, 2026
+Patch release. This tag rolls up the ~338 PRs merged since v0.23.4 into a stable release for the GitHub release (CLI and installers), the Microsoft Store app, Docker and Hermes Cloud. Full curated notes for this window ship with v0.24.0.
 About this release
-Since v0.20.5 (v2026.8.19, tagged August 21), this window landed ~1,313 commits across ~1,557 files (+177,113 / −21,682) — ~525 merged PRs including consent-gated real-profile browsing (use your default Chromium profile for local browsing, with Windows close-with-approval flow); the desktop Browser getting its own OS window plus a managed SSH remote-update engine and fleet profile rail; a large remote MCP catalog expansion (50+ live-verified vendor-hosted servers incl. Cloudflare, Grafana Cloud, Better Stack, Railway); TTL result caching for web_search/web_extract; lean-tail compression as the default; multi-query tool_search with stemming; opt-in OS-keychain encryption for stored secrets (no more per-launch macOS Keychain prompts); updaters pausing gateways over the control socket instead of tree-killing them; image/package-managed installs refusing unsafe in-place updates ( #91277 Phase 3); cron durable-incident acks and clearer code-skew failures; Slack link-unfurl controls; shared Docker container identities; pluggable terminal environment backends; and new models across the pickers (GLM-5.3-Flash, MiniMax M3 free, MiniMax H3 Max video).
-Full curated release notes for this window will ship with v0.21.0 , which will document everything from v0.20.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
+Measured at commit a428f5344f77 , the window since v0.23.4 contains 1,262 non-merge commits across 1,146 changed files (+57,989 / −5,346), 338 merged PRs and 92 closed issues .
+Also in the window, undocumented here on purpose: the CLI and TUI support the OSC 7577 program resume protocol, idle gateway chats compact in the background on every route, read_file tails with a negative offset and lists directories, search_files says when a content search is the whole answer, a bounded default-plugins preflight before the local gateway starts (Desktop, Docker and CLI), plugin OAuth entries that can pin their redirect URI, the Solstice provider moved to the stateless Interactions API, new plugin API surfaces (turn origin, how a session was created, cron scheduling, gateway silence helpers), the dashboard's "your dashboard is moving" notice, raw arrow keys working in the sessions and plugins pickers, and a long series of fixes that keep plugin work bound to the right profile when a profile is renamed, moved or removed.
+Full curated release notes for this window ship with v0.24.0 , which will document everything from v0.23.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
 Updating
-hermes update from an existing install
-Fresh install: curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
-Full Changelog : v2026.8.19...v2026.8.27
+Microsoft Store app: updates through the Store.
+Desktop app installed from the installer (.exe / .dmg): no change in this release; it updates with the next bundled release.
+CLI: hermes update , or re-run the installer one-liner.
+Docker / Hermes Cloud: nousresearch/hermes-agent:stable (or :latest ).
+Full Changelog : v0.23.4...v0.23.5
 Assets
-2
+3
 Loading
-84 people reacted
-Hermes Agent v0.20.5 (v2026.8.19)
-Hermes Agent v0.20.5 (v2026.8.19)
+31 people reacted
+Hermes Agent canary canary.20261128T064458Z-v0.23.5
+Hermes Agent canary canary.20261128T064458Z-v0.23.5
+Pre-release
+Pre-release
 Compare
 Choose a tag to compare
 Sorry, something went wrong.
 Filter
 View all tags
-teknium1
+github-actions
 released this
-21 Aug 12:16
-v2026.8.19
-fcbd107
-Hermes Agent v0.20.5 (v2026.8.19)
-Release Date: August 19, 2026
-Patch release. This tag rolls up the ~323 PRs merged since v0.20.4 into a stable tagged release for downstream consumers (Docker images, hosted deployments, fresh installs).
-About this release
-Since v0.20.4 (v2026.8.18, tagged August 18), this window landed ~746 commits across ~1,250 files (+111,500 / −20,701) — ~323 merged PRs including Bot Mode group-room threads, foldable conversation summaries, blob-face avatars, and PDF/file attachments with drag & drop; the keyless web tier (5-vendor free rotation with ring failover, web search on fresh installs with zero keys); a CLI polish wave (fuzzy /model picker, Ctrl+P command palette, richer /status); execution-discipline and runtime stall guards from the Composio eval findings; hermes update receipts and fleet --plan verification; hermes worktree list/prune ; the opencode-free zero-auth provider; multi-question clarify; desktop perf work (paint-first Bot Mode hydration, compositor spinners, React Compiler in both renderers); and cron jobs gaining persistent memory and per-job reasoning effort.
-Full curated release notes for this window will ship with v0.21.0 , which will document everything from v0.20.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
-Updating
-hermes update from an existing install
-Fresh install: curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
-Full Changelog : v2026.8.18...v2026.8.19
-Assets
-2
-Loading
-87 people reacted
-Hermes Agent v0.20.4 (2026.8.18)
-Hermes Agent v0.20.4 (2026.8.18)
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-18 Aug 07:26
-v2026.8.18
-e624e9f
-Hermes Agent v0.20.4 (v2026.8.18)
-Release Date: August 18, 2026
-Patch release. This tag rolls up the ~74 PRs merged since v0.20.3 into a stable tagged release for downstream consumers (Docker images, hosted deployments, fresh installs).
-About this release
-Since v0.20.3 (v2026.8.16.2, tagged August 17), this window landed ~146 commits across ~265 files (+21,697 / −2,217) — ~74 merged PRs including the desktop glass/translucency surface work (matte glass, frost picker, macOS pre-select), the tabbed SESSIONS|BOTS sidebar with per-bot hide/unhide, Bot Mode group-chat fixes (long-running member turns, Markdown rendering, cross-machine routing), NVIDIA SkillEvaluator Tier 1 advisory scanning on skill installs (license + security checks), cron media-send hardening (configurable timeout, manual-run attachments, missed-fire surfacing), SessionDB event-loop-thread and contention fixes, hermes update parked-branch honesty, and kanban native OS notifications.
-Full curated release notes for this window will ship with v0.21.0 , which will document everything from v0.20.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
-Updating
-hermes update from an existing install
-Fresh install: curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
-Full Changelog : v2026.8.16.2...v2026.8.18
-Assets
-2
-Loading
-68 people reacted
-Hermes Agent v0.20.3 (2026.8.16.2)
-Hermes Agent v0.20.3 (2026.8.16.2)
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-17 Aug 18:43
-v2026.8.16.2
-7339f5f
-Hermes Agent v0.20.3 (v2026.8.16.2)
-Release Date: August 16, 2026
-Patch release. This tag rolls up the ~125 PRs merged since v0.20.2 into a stable tagged release for downstream consumers (Docker images, hosted deployments, fresh installs).
-About this release
-Since v0.20.2 (v2026.8.16, tagged earlier today), this window landed ~250 commits across ~461 files (+42,613 / −1,641) — ~125 merged PRs including the MCP 2.x SDK migration and 2026-07-28 stateless protocol support, the bundled Bot Mode (hermes-bots) plugin with the core teammate protocol, the CommandCode provider plugin, subprocess Python runtime ownership hardening (PYTHONHOME/PYTHONPATH isolation), Cua Driver 0.20 runtime contracts for computer use, kanban worktree/dispatch fixes, cron continuity flags, desktop remote-gateway headers and connection self-healing, cron scheduler self-heal (EMFILE recovery, stale-claim reconciliation, wedged-job re-arm), session handoff data-loss fixes, plus a wave of ports from the ecosystem scout slate (plugin install security scanning, /worktree, /rollback hand-edit preservation, UTF-16 file reads, Gemini 3 tool-call ID preservation, and more).
-Full curated release notes for this window will ship with v0.21.0 , which will document everything from v0.20.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
-Updating
-hermes update from an existing install
-Fresh install: curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
-Full Changelog : v2026.8.16...v2026.8.16.2
-Assets
-2
-Loading
-42 people reacted
-Hermes Agent v0.20.2 (2026.8.16)
-Hermes Agent v0.20.2 (2026.8.16)
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-16 Aug 17:33
-v2026.8.16
-df4b651
-Hermes Agent v0.20.2 (v2026.8.16)
-Release Date: August 16, 2026
-Patch release. This tag rolls up the ~397 PRs merged since v0.20.1 into a stable tagged release for downstream consumers (Docker images, hosted deployments, fresh installs).
-About this release
-Since v0.20.1 (v2026.8.13, tagged August 13), this window landed ~967 commits across ~1,279 files (+128,522 / −7,622) — ~397 merged PRs of fixes and improvements spanning the desktop app (multi-gateway Connections registry, profile-scoped refreshes, MCP health checks and deep links), the CLI (Windows update probes, Kitty keyboard protocol, chat -c hardening), the gateway (persisted model routes, /loop completion, Telegram DM topics), prompt caching for LiteLLM Claude on the OpenAI wire, cron hardening, auth resolution through profile scopes, and installer robustness on both Linux and Windows.
-Full curated release notes for this window will ship with v0.21.0 , which will document everything from v0.20.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
-Updating
-hermes update from an existing install
-Fresh install: curl -fsSL https://raw.githubusercontent.com/NousResearch/hermes-agent/main/scripts/install.sh | bash
-Full Changelog : v2026.8.13...v2026.8.16
-Assets
-2
-Loading
-54 people reacted
-Hermes Agent v0.20.1 (2026.8.13)
-Hermes Agent v0.20.1 (2026.8.13)
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-13 Aug 20:37
-v2026.8.13
-f80f453
-Hermes Agent v0.20.1 (v2026.8.13)
-Release Date: August 13, 2026
-Patch release. This tag rolls up the ~656 PRs merged since v0.20.0 into a stable tagged release for downstream consumers (Docker images, hosted deployments, and anyone installing from the latest tag).
-About this release
-Since v0.20.0 (August 3), this window landed 1,444 commits across ~656 merged PRs , touching 2,172 files (+233,872 / −75,244), and closed ~481 issues . It is a broad stabilization-and-fixes rollup spanning the desktop app, gateway platforms, installers, tool system, and provider catalogs.
-Full curated release notes for this window will ship with v0.21.0 , which will document everything from v0.20.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
-Updating
-Existing installs: hermes update
-Fresh install: see the installer one-liner in the README
-Full Changelog : v2026.8.3...v2026.8.13
-Assets
-2
-Loading
-89 people reacted
-Hermes Agent v0.20.0 (2026.8.3)
-Hermes Agent v0.20.0 (2026.8.3)
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-03 Aug 16:57
-v2026.8.3
-This tag was signed with the committer’s verified signature .
-teknium1
-Teknium
-SSH Key Fingerprint: x9xNOpeJhoEAY2gWhmWHZROC3QF3VjOEbmNo9vQ8y2A
-Verified
-Learn about vigilant mode .
-3c27eb6
-Hermes Agent v0.20.0 (v2026.8.3)
-Release Date: August 3, 2026
-Since v0.19.0: ~3,650 commits · ~1,400 merged PRs · ~5,200 files changed · ~559,000 insertions · ~405,000 deletions · ~1,200 issues closed · 650+ contributors
-The Herald Release. Hermes is the herald of the gods, and this release makes him one in earnest: he speaks (real-time conversational voice with streaming TTS, barge-in, on-device wake words, and hands-free control across the CLI, desktop, and every audio-capable gateway platform), he carries word to other agents (A2A v1.0), he announces events to your systems (signed outbound webhooks), and he cites his sources (grounded research with verifiable citations and fact-checking). Around that spine: the desktop app became a platform (artifacts with live preview, a plugin SDK, quick-entry from anywhere, multiple windows), the CLI got a wave of power commands ( ! shell mode, /init , /diff , /context , /focus ), compression got smarter and gentler, and the tools themselves now recover from their own failures instead of making the model guess. This release rolls up everything from the v0.19.1 infrastructure patch tag — that window is fully documented here.
-✨ Highlights
-Talk to Hermes — streaming, conversational voice with barge-in — Voice mode used to mean: speak, wait for the whole reply to generate, then listen to one long audio file. Now Hermes speaks clause-by-clause as the response streams, you can interrupt it mid-sentence by just talking (it stops, listens, and the model is told you cut in), and busy-aware silence detection means it doesn't talk over you. This works in CLI voice mode, on the desktop, and through gateway adapters. Talking to Hermes finally feels like a conversation, not a voicemail exchange. ( #69511 , #73862 , #74223 , #74000 , #69602 — @teknium1 , @OutThisLife )
-Wake words and hands-free control — Say your own open-vocabulary wake phrase ("hey Hermes", or anything you pick) and Hermes starts listening — detection runs on-device, so no audio leaves your machine while it waits. Multi-profile voice routing means different wake words can reach different profiles, and saying "stop" ends the voice chat on every surface without touching the keyboard. Your terminal is now something you can talk to from across the room. ( #70509 , #73106 , #73933 — @teknium1 )
-Voice on every platform — Send a voice note to Hermes on WhatsApp, Feishu, DingTalk, LINE, QQ, Photon, or Weixin and it's transcribed and answered; auto-TTS replies are delivered platform-aware (opus where platforms want opus, captions attached correctly). STT is now fully configurable — its own hermes tools category, GUI toggles, dashboard dropdowns, unified language resolution so transcripts stop coming back in the wrong language, and OpenAI's gpt-transcribe support. One unified spoken-text preprocessor cleans markdown, code, and URLs out of speech across all TTS providers. ( #73515 , #73508 , #73910 , #73513 , #73067 — @teknium1 )
-Research you can trust — grounded citations with fact-checking — The new grounded-citations skill makes Hermes produce research where every claim is backed by a verifiable source: quotes are matched against the actual page text (not hallucinated), citations link to the exact evidence, and a fact-checking mode turns the same machinery on any document or claim you hand it — it tells you what checks out, what doesn't, and what couldn't be verified. If you use Hermes for research, this is the difference between "sounds right" and "provably sourced." ( #71698 , #77104 — @teknium1 )
-Outbound webhooks — Hermes pushes events to your systems — Until now, integrating with Hermes meant polling or listening on a platform. Now Hermes pushes signed lifecycle events (session activity, turn completions, tool events) to any HTTP endpoint you register — with HMAC signatures so your receiver can verify authenticity. Wire Hermes into your CI, your home automation, your dashboards, or any service that speaks HTTP, with no polling loop. ( #69406 — @teknium1 )
-The desktop app becomes a platform — artifacts, plugin SDK, quick entry — Hermes desktop now renders artifacts : versioned cards with sandboxed live preview in a right-rail viewer, so generated HTML/apps run safely next to the chat. A real plugin SDK landed with Kanban as its founding plugin, ctx.download for handing users files, floating pane placement, and multiple GUI windows. A global-hotkey quick-entry window captures a thought into any session from anywhere in your OS. The desktop stopped being a chat client and started being a workbench. ( #72345 , #61173 , #74413 , #72315 , #68259 , #73143 — @OutThisLife , @teknium1 )
-Hermes speaks Agent-to-Agent — A2A v1.0 — A new bundled plugin implements the Agent-to-Agent protocol, so Hermes can discover, talk to, and be driven by other A2A-compatible agents. This closes issue #514 — one of the oldest open feature requests in the repo. If you're building multi-agent systems with heterogeneous stacks, Hermes now has a standard wire protocol for joining them. ( #77109 — @teknium1 )
-CLI power-user wave — !command runs a shell command instantly without spending a model turn. /init scans your project and generates (or updates) an AGENTS.md . /diff shows staged/all/session changes from any surface, /context breaks down exactly what's filling your context window, /focus gives you a reduced-output view with hidden-line recovery, and Ctrl+S stashes a half-written prompt into a browsable panel. Plus hermes import-agent migrates your Claude Code or Codex CLI setup into Hermes in one command. ( #72257 , #72178 , #72240 , #72242 , #72302 , #72262 , #72190 — @teknium1 , several salvaging long-standing community PRs)
-Correct the agent mid-turn — redirects — If Hermes is heading the wrong way, you no longer have to /stop and re-explain. Type a correction while it works and the active turn is redirected: work in flight is preserved, the original prompt is kept, and the agent course-corrects with your new guidance. Paired with double-ESC draft discard and a composer undo stack, steering feels like editing, not restarting. ( #63104 , #72339 , #74736 — @OutThisLife )
-Tools that fix themselves — A sweep of self-recovery upgrades means the agent wastes far fewer turns on tool friction: truncated terminal output spills to a file the agent can read back, patch detects already-applied edits and diagnoses whitespace mismatches, write_file verifies content on disk, searches that match nothing probe for near-misses and recover, and common failure classes come back with actionable hints. The default tool-calling iteration limit also jumped 90 → 500 — long autonomous runs stopped hitting an artificial wall. ( #77041 , #76998 , #77024 , #77055 , #77011 , #76992 , #72176 — @teknium1 )
-Compression that respects your conversation — Context compression got a deep overhaul: proactive tool-result pruning for large-window models, per-turn micro-compaction that amortizes the cost instead of one giant pause, a guaranteed N-user-message tail so recent conversation always survives, progress-aware timeouts that stop punishing slow summary models, and ghost-skill defense so a pruned skill can never silently haunt a session. Thresholds are now configurable per-model and in absolute tokens. Long sessions stay coherent and stop stalling. ( #70254 , #75345 , #70250 , ...
-Read more
-Contributors
-iRonin, b, and 197 other contributors
-Assets
-2
-Loading
-177 people reacted
-Hermes Agent v0.19.1 (v2026.7.30)
-Hermes Agent v0.19.1 (v2026.7.30)
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-30 Jul 23:45
-v2026.7.30
-This tag was signed with the committer’s verified signature .
-teknium1
-Teknium
-SSH Key Fingerprint: x9xNOpeJhoEAY2gWhmWHZROC3QF3VjOEbmNo9vQ8y2A
-Verified
-Learn about vigilant mode .
-cc4cab2
-Hermes Agent v0.19.1 (v2026.7.30)
-Release Date: July 30, 2026
-Patch release. This tag rolls up the ~1,000+ PRs merged since v0.19.0 into a stable tagged release for downstream consumers (Docker images, hosted deployments, fresh installs).
-About this release
-Since v2026.7.20 (v0.19.0, July 20): ~2,789 commits · ~4,748 files changed · ~442,000 insertions · ~392,300 deletions on main . This window is dominated by bug-fix and salvage waves across the gateway, voice subsystem, desktop app, and installer, plus continued platform work (Buzz/Nostr channel, FLUX3 video generation and delivery, Telegram media reliability, voice-mode regressions).
-Full curated release notes for this window will ship with v0.20.0 , which will document everything from v0.19.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
-Updating
-hermes update
-# or fresh install:
-curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
-Full Changelog : v2026.7.20...v2026.7.30
-Assets
-2
-Loading
-101 people reacted
-Hermes Agent v0.19.0 (2026.7.20) — The Quicksilver Release
-Hermes Agent v0.19.0 (2026.7.20) — The Quicksilver Release
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-20 Jul 18:35
-v2026.7.20
-This tag was signed with the committer’s verified signature .
-teknium1
-Teknium
-SSH Key Fingerprint: x9xNOpeJhoEAY2gWhmWHZROC3QF3VjOEbmNo9vQ8y2A
-Verified
-Learn about vigilant mode .
-3ef6bbd
+28 Nov 07:57
+Immutable
+release. Only release title and notes can be modified.
+canary.20261128T064458Z-v0.23.5
+d71a657
 This commit was created on GitHub.com and signed with GitHub’s verified signature .
 GPG key ID: B5690EEEBB952194
 Verified
 Learn about vigilant mode .
-Hermes Agent v0.19.0 (v2026.7.20)
-Release Date: July 20, 2026
-Since v0.18.0: ~2,245 commits · ~1,065 merged PRs · ~2,465 files changed · ~300,000 insertions · ~36,000 deletions · ~3,300 issues closed · 450+ community contributors
-The Quicksilver Release. Hermes is the messenger god, and this window we made him move like it. First-turn time-to-first-token dropped ~80% on every platform , reasoning streams live by default, the desktop app got a ~20-PR speed overhaul (14× faster streaming markdown, virtualized diffs, snappy session switching), and the TUI renders markdown incrementally. Around that speed spine: you can now manage your Nous subscription without leaving the terminal , plug Bitwarden and 1Password straight into Hermes, let smart approvals judge flagged commands for you by default, watch your subagents work live , and trust that a finished response survives a gateway crash thanks to a durable delivery ledger. This release also rolls up everything from the v0.18.1 and v0.18.2 infrastructure patch tags — those windows are fully documented here.
-✨ Highlights
-Hermes got dramatically faster — first token in a fraction of the time — Cold-start "Initializing agent..." used to eat ~4.3 seconds before your first turn even reached the model; it's now ~0.9s, an ~80% cut that applies to the CLI, gateway, TUI, desktop, and cron alike. Round 2 attacked what you see while waiting: reasoning models now stream their thinking live by default (no more staring at a spinner for 30 seconds), and the response box paints per token instead of per line. If Hermes ever felt like it took a deep breath before answering, that breath is gone. ( #59332 , #59389 — @teknium1 )
-The desktop app speed wave — 20+ targeted perf PRs — Long replies used to cost 14× more CPU in the markdown splitter than they do now; giant diffs froze the review pane until we virtualized it; switching sessions thrashes layout no more. Streaming no longer re-renders the sidebar and every tool row per token, profile backends pre-warm on hover intent, and boot-hidden panes mount at idle instead of on the cold-start critical path. The net effect: the desktop app feels like a native app under load, even with huge transcripts and busy agents. ( #67154 , #67818 , #65898 , #66033 , #66747 , #67742 and more — @OutThisLife )
-Manage your Nous plan from the terminal — /subscription and /topup — Changing your subscription used to mean a trip to the billing website. Now /subscription opens a full flow right in the TUI or classic CLI: see your plan and remaining allowance, preview exactly what an upgrade costs ("Pay $46.30 & upgrade now") or when a downgrade takes effect, and apply it — with scheduled-change banners and undo. The desktop app got a matching billing settings tab. Your wallet never has to leave the keyboard. ( #51639 , #61054 , #61067 — @alt-glitch )
-Smart approvals are now the default — When Hermes wants to run a flagged command, an LLM reviewer now assesses it independently instead of asking you to approve every single one — and each verdict covers only that exact command, so a later command matching the same pattern gets its own review. Combined with the new user-defined deny rules (which block commands even under yolo mode) and /deny <reason> (which tells the agent why you refused so it course-corrects), day-to-day approval fatigue drops sharply without giving up control. ( #62661 , #59164 , #54518 — @teknium1 )
-Plug your password manager into Hermes — Bitwarden & 1Password secret sources — API keys no longer have to live in a plaintext .env . A new pluggable SecretSource interface lets Hermes fetch secrets from Bitwarden and 1Password ( op:// references) at load time, with multiple vaults enabled simultaneously, deterministic precedence, conflict warnings, and per-variable provenance. This consolidated eleven competing community PRs into one orchestrated interface — future vault providers drop in as plugins. ( #59498 — @teknium1 , 1Password provider salvaged from @hwrdprkns )
-Watch your subagents work — live transcripts + durable background delegation — delegate_task dispatches now return live transcript files you can tail -f the moment the subagents launch: every tool call, result, and streamed reply, one human-readable log per child. And background delegation completions are now durable — if the process restarts mid-run, results are restored and delivered through an ownership-checked ledger instead of vanishing. Fan out a fleet, watch any worker live, and never lose the results. ( #67479 , #63494 — @teknium1 )
-A finished answer can no longer be lost — the delivery-obligation ledger — If the gateway died between generating your response and confirming the platform actually delivered it, that answer used to be silently gone (and you'd paid for the turn). Final responses are now recorded in a durable ledger in state.db around the platform send and redelivered on the next boot — closing a P1 silent-loss window for Telegram, Discord, Slack, and every other channel. ( #67181 — @teknium1 )
-One gateway, many profiles — profile-based message routing — A single multiplexed gateway sharing one bot token can now route specific guilds, channels, or threads to different profiles — each with fully isolated config, skills, memory, and secrets. Point your work Discord server at the work profile and your hobby server at personal , from one bot. A second multiplex hardening wave means one misconfigured profile can no longer take down the whole gateway. ( #64835 salvaging @Burgunthy , #65700 , #60589 — @teknium1 , @benbarclay + six salvaged contributors)
-New providers and the newest frontier models — Fireworks AI and DeepInfra land as first-class providers (Fireworks with cost estimation and a #2 slot in the provider picker), Upstage Solar joins via salvage, and the model catalogs picked up GPT-5.6 (Sol/Terra/Luna + Pro variants, wired end-to-end across every route) , grok-4.5 (GA) , moonshotai/kimi-k3 , claude-fable-5 / claude-sonnet-5 , and GA tencent/hy3 — plus LM Studio JIT model loading for local setups. ( #62593 , #63969 , #61616 — @kshitijk4poor completing @rob-maron 's #61578 , #60887 , #65913 , #64541 , #65472 )
-Crank the thinking to max — new reasoning effort tiers and per-model control — Reasoning effort gained max and ultra levels (GPT-5.6 and Codex's top tiers), selectable everywhere from the CLI to the desktop, with sane clamping on providers with smaller scales. You can now also pin per-model reasoning-effort overrides in config, set per-slot effort in MoA presets (your advisors think hard, your synthesizer stays fast), and per-task effort for auxiliary models. Thinking depth is now a dial, not a global switch. ( #62650 , #64458 , #64631 , #64597 — @teknium1 )
-Your sessions, your data — export everything — hermes sessions export now writes Markdown, Quarto, HTML, prompt-only, and even Hugging Face-ready trace formats, with the full filter surface (age, workspace, platform), an opt-in --redact secret-scrubbing pass, and compacted-session lineage stitched into one logical export. Pair with the new prune filters and bulk archive to keep your session store tidy. Your conversation history is a real dataset now, not a black box. ( #60186 salvaging @web3blind , #60492 , #60507 , #59327 — @teknium1 )
-Security hardening round — This window closed a long list of credential-surface gaps: Vertex credentials scoped away from subprocess env and through profile secret scopes, media/vision/image-gen local-file reads routed through one shared credential-read guard, a webhook body-size-cap sweep across every aiohttp server, bot-token redaction in Telegram transport errors, Fireworks token prefixes added to the redactor, six P1 bro...
+Hermes Agent v0.23.5+canary.20261128T064458Z (canary.20261128T064458Z-v0.23.5)
+Release Date: November 28, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIX
+Windows
+ARM (arm64 / aarch64)
+MSIX
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Desktop): run 120s default-plugins preflight before local gateway and pause renderer boot timer ( 2c5b8d4d ) — @unsupportedpastels
+Docker): run bounded default-plugins preflight in stage2-hook.sh ( 8537fa24 ) — @unsupportedpastels
+Plugins): add bounded default-plugins preflight, detached ensure handoff, and non-blocking CLI recheck ( 3fb80357 ) — @unsupportedpastels
+Pm,ci): skip venv rebuild for core-satisfied plugins and lint default catalog entries ( e4e693f9 ) — @unsupportedpastels
+🔧 Improvements
+Desktop): give the AppImage client its own deps type ( ee7a38e3 ) — @BearHuddleston
+🐛 Bug Fixes
+Desktop): report no update when an AppImage apply finds none ( cc780589 ) — @BearHuddleston
+Pm): the refresh fallback records a stale stamp so the selection rebuilds once its cause clears ( c2b4337d ) — @IAvecilla
+Pm): a failed refresh check boots the image environment, never the previous generation ( c9a9b665 ) — @IAvecilla
+Docker): an image upgrade no longer fills the data volume rebuilding the image's own extras ( 61db459d ) — @IAvecilla
+Cli): resume a source launch through this install's own command ( 30bff5e4 ) — @kshitijk4poor
+Credential-pool): name a credential-wide Anthropic bench in its error, and gate aux by the requested model ( 32877ea7 ) — @kshitijk4poor
+Pm): read installed git directly and mark new Windows tests for Windows CI ( dfba8ce6 ) — @unsupportedpastels
+Pm): prepend installed git to PATH in managed_environment ( ab7e0f33 ) — @unsupportedpastels
+Plugins): mark ambiguous card results as uncertain ( 67c06749 ) — @victor-kyriazakos
+Dashboard-auth): a sign-in started on another host completes on the configured public URL ( 1ff7b194 ) — @IAvecilla
+Credential-pool): a spent plan window reads as a rate limit on every surface ( 2c8c70f3 ) — @kshitijk4poor
+Gateway-migrate): deduplicate system launchd check and record unknown stop state ( 1d15aad1 ) — @unsupportedpastels
+Gateway-migrate): quote launchd recovery commands and handle edge states ( 39afb63b ) — @unsupportedpastels
+Desktop): keep an AppImage path that already has the download's name ( e46007af ) — @BearHuddleston
+📚 Documentation
+Catalog): document default: true foreground preflight, CLI recheck, and fail-open behavior ( 4b44cd08 ) — @unsupportedpastels
+🧪 Tests
+Plugins): share the dashboard moved-home tests' setup ( 7e8980cf ) — @BearHuddleston
+Pm): pin the rebuild headroom once the uv cache is merged; document the restart fallback ( b03f0e16 ) — @IAvecilla
+Ci): run the symlinked temp dir render test on Linux only ( 6480cb87 ) — @BearHuddleston
+Pm): cover plugin publication recovery through long_root ( d728e406 ) — @unsupportedpastels
+Dashboard-auth): pin the desktop start, the Webapp's own public URL and the first forwarded host ( 326540ab ) — @IAvecilla
+Gateway): auth fixtures start sign-in on the public host, as the proxy in front forwards it ( 4c6f80d9 ) — @IAvecilla
+🏗️ Infrastructure
+Contributors): map basil.dog@outlook.com to freqyfreqy ( bea751bb ) — @kshitijk4poor
+📦 Other Changes
+Style(tests): separate card overlay fixtures ( 539f0937 ) — @victor-kyriazakos
+Plugin-catalog: bump memtomem to 0.1.29 (memtomem 0.7.14) ( 337903ee ) — @memtomem
+👥 Contributors
+Thank you to everyone who contributed to this release!
+@unsupportedpastels (12 commits)
+@IAvecilla (7 commits)
+@BearHuddleston (6 commits)
+@kshitijk4poor (4 commits)
+@victor-kyriazakos (2 commits)
+@memtomem (1 commit)
+@kvnloo (1 commit)
+Full Changelog : canary.20261127T064803Z-v0.23.4...canary.20261128T064458Z-v0.23.5
+Contributors
+kvnloo, IAvecilla, and 5 other contributors
+Assets
+3
+Loading
+6 people reacted
+Hermes Agent canary canary.20261125T064800Z-v0.23.4
+Hermes Agent canary canary.20261125T064800Z-v0.23.4
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+25 Nov 08:02
+Immutable
+release. Only release title and notes can be modified.
+canary.20261125T064800Z-v0.23.4
+2435384
+Hermes Agent v0.23.4+canary.20261125T064800Z (canary.20261125T064800Z-v0.23.4)
+Release Date: November 25, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIX
+Windows
+ARM (arm64 / aarch64)
+MSIX
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Plugin-catalog): pin solverforge-workbench at 16d5016 (0.3.0) ( d679d325 ) — @blackopsrepl
+Plugin-catalog): pin solverforge-workbench at 3b0a79d (0.2.5) ( 32b4c22a ) — @blackopsrepl
+Plugin-catalog): list SolverForge Workbench ( a08c689a ) — @blackopsrepl
+Plugin-catalog): add chinadoccheck plugin ( 45c5e873 ) — @AbigailDavised
+Plugin-catalog): bump hermes-next-steps to 1.1.6 ( 78eb9591 ) — @apoapostolov
+Plugin-catalog): add phone-bud ( bb3a2cc5 ) — @cshape
+Plugin-catalog): update hermes-warden to 0.1.6 ( 17b100a2 ) — @pedroberaldo87
+Plugin-catalog: add igni ( 5e145f5b ) — @LangerSword
+Plugin-catalog): yandex-alice cover image, pin 5188f01 ( 78b2ca62 ) — @IvanovPetrE
+Catalog): add AgentRouter competitor research plugin ( 2ec7fe88 ) — @charly-jingan
+Plugin-catalog): add 0g-provider ( 9a65342b ) — @dragon888code
+Plugin-catalog): add olostep ( ad8efa8b ) — @Olostep-devs
+Catalog): add deapi-provider ( 7b8e82b2 ) — @dawidope
+Dial to the plugin catalog ( 728bb611 ) — @yotam-dial
+Plugin-catalog: add memory-fit ( cde3ebc7 ) — @trilu
+Plugin-catalog): add AirPrompter (saved prompts and workflows, hosted MCP) ( ea45834c ) — @lexerio-seth
+Plugin-catalog): senpi pins senpi-plugin@cd828b6 (0.5.1) ( 1a98d3d9 ) — @betashop
+Plugin catalog entry: gpu-monitor ( 02c5734d ) — @Lazzdaycod
+Plugin-catalog): add hermes-declines 0.1.0 ( 7131e35b ) — @percyhendrux123-prog
+Plugin-catalog): add crowdwisdom-mcp ( 114fb6a4 ) — @CrowdWisdomTradingx402
+Plugin-catalog): add allscale ( 995f16dc ) — @slucifersz
+Plugin-catalog): add url-date-slash-restore plugin ( 34153ad4 ) — @Harry-2546
+Catalog): add me-action ( c750c28d ) — @claudieclaw
+Plugin-catalog): add venice plugin ( 1d78b34d ) — @joshua-mo-143
+Plugin-catalog): add palisade (email authentication, hosted MCP) ( df6b5355 ) — @samuelchenardlovesboards
+Plugin-catalog): add linux-notify plugin ( e494c539 ) — @codepilots
+Catalog): add bf16-provider (bf16.ai uncensored model provider) ( b72e89bc ) — @FiendSaws
+Plugins): bump rh-preflight to 0.5.17 ( 3c43368c ) — @quotumorg
+Plugin-catalog): add agentinbox plugin ( df29b2f3 ) — @LetItRock
+Plugin-catalog: add bark (Bark iOS push notifications) ( df4ea055 ) — @Randool
+Plugin-catalog: add gmat-mx (hosted MCP, GMAT facts for Mexico) ( 00a757eb ) — @elvispaul7
+Plugin-catalog): add chinamedscheck plugin ( 754991c0 ) — @AbigailDavised
+Catalog): bump zerosignal to v0.2.0 ( 1a07ffc8 ) — @pbennett
+Plugin-catalog): pin hermes-scout to v0.4.0 ( 31a9f99b ) — @Shizoqua
+Plugin-catalog: add offline-zim (search and read local ZIM libraries) ( a5d0c5d1 ) — @nftpoetrist
+Plugin-catalog: add trismegistus ( 7c50200f ) — @jrcruciani
+Plugin-catalog: add ficelle-compression ( 45254342 ) — @TheBlueHouse75
+Catalog): update Subnano to 0.3.71 ( d30ca8ae ) — @madsb
+Plugin-catalog: add delegation-gate ( c4c284d0 ) — @kenpritchard
+Plugin-catalog): add vaultwarden-secret-source ( 339141db ) — @natlift
+Plugin-catalog): add repeat-pause 0.1.0 ( b81a7d1e ) — @percyhendrux123-prog
+Plugin-catalog): add run-receipts 0.1.0 ( afa5c991 ) — @percyhendrux123-prog
+Plugin-catalog: add right-suite ( f43a6356 ) — @alichherawalla
+Plugin-catalog): add hermes-wavespeed ( 39ca68b3 ) — @chengzeyi
+Catalog): pin fastpath to tested commit ( 5e4d9727 ) — @siavashmirtaheri
+Catalog: add fastpath context-diet plugin ( 059cddfa ) — @siavashmirtaheri
+Galaxymem to plugin catalog ( 6e62c2d1 ) — @k1ng0mar
+Catalog: add hermes-roi (ROI — Return on Intelligence) ( 93f63195 ) — @JZarkcn
+Catalog: add bot-dashboard 1.3.0 ( d7793512 ) — @trookish
+Plugin-catalog: add wigoo ( aea7866c ) — @youssbim
+Deepseek-meter to the plugin catalog ( ec2bc36c ) — @samieshmil-blip
+Hermes-habitica to the plugin catalog ([ ab91c4aa ]( ab91c ...
 Read more
 Contributors
-DavidMetcalfe, gnodet, and 195 other contributors
+neoromantic, pbennett, and 123 other contributors
 Assets
-4
+3
 Loading
-167 people reacted
-Previous 1 2 3 4 Next
+10 people reacted
+Hermes Agent v0.23.4
+Hermes Agent v0.23.4
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+teknium1
+released this
+24 Nov 08:17
+Immutable
+release. Only release title and notes can be modified.
+v0.23.4
+8fc0374
+Hermes Agent v0.23.4
+Release Date: November 23, 2026
+Patch release. This tag rolls up the ~229 PRs merged since v0.23.3 into a stable release for the GitHub release (CLI and installers), the Microsoft Store app, Docker and Hermes Cloud. Full curated notes for this window ship with v0.24.0.
+About this release
+Measured at commit 8fc03744473 , the window since v0.23.3 contains 1,122 non-merge commits across 1,316 changed files (+96,873 / −6,703), 229 merged PRs and 281 closed issues .
+Also in the window, undocumented here on purpose: Gemini 4 Hydrogen, Neon and Carbon on Nous Portal, OpenRouter and Vertex, hermes gateway migrate --backends to move an old serve/dashboard backend onto the gateway (with a System page card in the dashboard), hermes plugins config to edit a plugin's settings from the terminal, approval cards in Desktop for a sandbox's folder and site requests, gateway clients announcing who they are so plugins can see which client sent a turn, a long run of Desktop streaming and transcript performance work, a retryable indicator for slow profile switches, hermes dashboard password without a TTY prompt, configurable skill index description length ( skills.index_desc_limit ), managed-scope config honored by security and URL-safety reads, and a large batch of new plugin-catalog entries.
+Full curated release notes for this window ship with v0.24.0 , which will document everything from v0.23.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
+Updating
+Microsoft Store app: updates through the Store.
+Desktop app installed from the installer (.exe / .dmg): no change in this release; it updates with the next bundled release.
+CLI: hermes update , or re-run the installer one-liner.
+Docker / Hermes Cloud: nousresearch/hermes-agent:stable (or :latest ).
+Full Changelog : v0.23.3...v0.23.4
+Assets
+3
+Loading
+56 people reacted
+Hermes Agent canary canary.20261124T064706Z-v0.23.3
+Hermes Agent canary canary.20261124T064706Z-v0.23.3
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+24 Nov 08:06
+Immutable
+release. Only release title and notes can be modified.
+canary.20261124T064706Z-v0.23.3
+b9b36c9
+Hermes Agent v0.23.3+canary.20261124T064706Z (canary.20261124T064706Z-v0.23.3)
+Release Date: November 24, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIX
+Windows
+ARM (arm64 / aarch64)
+MSIX
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Plugin-catalog): add neocore memory provider ( 3b1e7816 ) — @VincentPorquet777
+🐛 Bug Fixes
+Cron): morning brief stays read-only; setup test honours optional env ( b9b36c93 )
+Desktop): Linux presence uses input in the window, not the X11 idle clock ( 352b249f ) — @unsupportedpastels
+Desktop): release discovery barrier after populated refresh ( ff9420bd ) — @yuzilongleif-collab
+Desktop): a resume snapshot's request that names nothing does not stop the sender's cards from being restored ( 059436b9 ) — @emozilla
+Profiles): plugin cache and state writers never recreate a deleted profile home ( 31a161a6 ) — @kshitijk4poor
+🧪 Tests
+Hosted-room): exhaust two-renewal response orderings ( 523b6a20 ) — @kshitijk4poor
+🏗️ Infrastructure
+Catalog): review disclosure for anaella ( 53eeeccb )
+Catalog): review disclosure for ciphervault ( 8c0fe7fe )
+📦 Other Changes
+Plugin-catalog: bump loreconvo to 0.12.1 ( b4bacb95 ) — @labyrinth-analytics
+Plugin-catalog: bump anaella to 0.9.52 ( 59f43d99 ) — @isaacgounton
+Plugin-catalog: repin ciphervault to 0.8.2 ( 7929f4c5 ) — @samuel-1-avson
+Plugin-catalog: re-pin ciphervault to 0.8.1 ( e7acbf48 ) — @samuel-1-avson
+Neocore: pin 0.3.2 (Hermes CLI first for background facts) ( 26ce9550 ) — @VincentPorquet777
+Plugin-catalog/neocore: pin 0.3.1 (no provider keys passed to child processes) ( fbdb5252 ) — @VincentPorquet777
+Neocore 0.3.0: one memory for every harness ( cd679279 ) — @VincentPorquet777
+👥 Contributors
+Thank you to everyone who contributed to this release!
+@BearHuddleston (16 commits)
+@VincentPorquet777 (4 commits)
+@samuel-1-avson (2 commits)
+@kshitijk4poor (2 commits)
+@labyrinth-analytics (1 commit)
+@unsupportedpastels (1 commit)
+@yuzilongleif-collab (1 commit)
+@emozilla (1 commit)
+@isaacgounton (1 commit)
+Full Changelog : canary.20261123T065600Z-v0.23.3...canary.20261124T064706Z-v0.23.3
+Contributors
+emozilla, VincentPorquet777, and 7 other contributors
+Assets
+3
+Loading
+3 people reacted
+Hermes Agent canary canary.20261123T065600Z-v0.23.3
+Hermes Agent canary canary.20261123T065600Z-v0.23.3
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+23 Nov 08:05
+Immutable
+release. Only release title and notes can be modified.
+canary.20261123T065600Z-v0.23.3
+249dc60
+Hermes Agent v0.23.3+canary.20261123T065600Z (canary.20261123T065600Z-v0.23.3)
+Release Date: November 23, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIX
+Windows
+ARM (arm64 / aarch64)
+MSIX
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Release): wire commit claims into stable-release.yml with read-only native legs ( 0c55aa60 ) — @ethernet8023
+Plugin-catalog: add creatorplaybooks (unofficial community plugin) ( dd15386d ) — @1nc0gn30
+Plugin-catalog): add valetudo plugin ( d56d4c86 ) — @camescasse
+Plugin-catalog: add deny-record ( 73fadcad ) — @LangerSword
+Plugin-catalog): add polytropos-router plugin ( 8b886f1f ) — @Lil-Clanky
+Plugin-catalog): add katara memory provider ( 0ea564b6 ) — @vcastellm
+Plugin-catalog): add beeper-platform plugin ( 94e38dca ) — @clins1994
+Catalog): add Lot Map 0.2.0 community plugin ( 22e22e7d ) — @thanhduy1706
+Plugin-catalog): add utcp-bridge ( 556c5181 ) — @nftpoetrist
+Plugin-catalog: add rook-agent-utils ( f9b89e12 ) — @zColdWater
+Plugin-catalog): add stats (Hermes Stats dashboard) ( c9dda27f ) — @kvnloo
+Hermes for UniFi to the plugin catalog ( 5695f73d ) — @Anunnaki-Astronaut
+Catalog): list PipoPapo ( 1e846b49 ) — @ut0s
+Catalog: add HybridOps recovery plugin ( 26af5dbc ) — @jeleel-muibi
+Plugin-catalog): add commons ( cab1b823 ) — @Chrisyk
+Plugin-catalog): add tmux-watch ( 6d3c0f16 ) — @Dofeyna
+Plugin-catalog): add warm plugin ( 6f41f673 ) — @jasonstockman
+Plugin-catalog: add aisecuritywarden (secret source) ( 7d2e14e6 ) — @SoftDevEng
+Plugin-catalog): add quick-prompts ( 80220103 ) — @tozes
+Plugin-catalog): add oxylabs-web-api ( d7a308d4 ) — @oxy-giedrius
+Plugin-catalog: add instabox (instabox terminal backend) ( 693e57ff ) — @CarmenDou
+Plugin-catalog): add quote-selection plugin ( d0d7f0d9 ) — @00cyre
+Plugin-catalog): add slack-history ( e66897bc ) — @TakeshiTGAL
+Plugin-catalog): add chinadrivetest plugin ( bfcef207 ) — @AbigailDavised
+Plugin-catalog): add chinavisacalc plugin ( 0f0e0540 ) — @AbigailDavised
+Plugin-catalog): add cutout ( 47e1cd6b ) — @TakeshiTGAL
+Plugin-catalog): add ai-executive ( e02ae0f6 ) — @jghaygood
+Catalog: add jetson reboot monitor ( 0775eb81 ) — @PeterChang02
+Catalog): add clash-of-clans community plugin ( 2e94a94e ) — @cruzlxyz
+Catalog: Add Obsidian ( 6efe2eb8 ) — @kepano
+Plugin-catalog): add klieg (motion design and verified DCC jobs) ( 6a045d47 ) — @LangerSword
+Plugin-catalog): pin note-stash to 1.3.0 ( 3dc0d91c ) — @freemanconsulting
+Plugin-catalog): pin note-stash to 1.2.5 ( 4c2e02b8 ) — @freemanconsulting
+Plugin-catalog): bump note-stash to 1.1.1 ( 5355cd0d ) — @freemanconsulting
+Plugin-catalog): add note-stash plugin ( 114192ac ) — @freemanconsulting
+Catalog: add agentiker-scout 0.6.6 ( a205690b ) — @IVRZ-da
+Plugin-catalog): add Styx 0.1.0 ( ec907aff ) — @CloudDown
+Catalog: add onboard-me 0.1.0 (pinned f5d808460eb4) ( 05ee9b51 ) — @skeptical-agency
+Catalog: add ga4-deploy 0.1.0 (pinned 65e75235f17d) ( b35dacc8 ) — @skeptical-agency
+Plugin-catalog): re-pin re-call to 1333fc4 ( e86478a1 ) — @GiulioDER
+Claudexor to the community plugin catalog ( c68a2870 ) — @ouroboros-agent
+Plugin-catalog: add atlas-sidecar-libreoffice ( 38841006 ) — @AtlasOmnia
+Plugin-catalog): hermes-artifacts 0.20.0 ( 65de9f65 ) — @MrSakal
+Catalog): update MrScraper to the seven standard services ( d4d5dcee ) — @riandradiva18
+Catalog): pin Pushary to the 1.0.7 release ( bb88a7e1 ) — @aadilghani1
+Plugin-catalog: add corsair ( fac122c9 ) — @PranayHaldiya
+Catalog): add Session Progress ( 13ec7789 ) — @ormeilu
+Plugins): bump rh-preflight to 0.5.14 ( 45b23081 ) — @quotumorg
+Plugins): bump rh-preflight to 0.5.13 ( 3a6fe3bc ) — @quotumorg
+Plugins): bump rh-preflight to 0.5.9 ( fdbb0dcc ) — @quotumorg
+Catalog: add ds4 ( 00439cbb ) — @emilianbold
+Catalog: add agentiker-code-intel (v0.6.28, AST code intelligence) ( b867fa35 ) — @IVRZ-da
+Dsh plugin entry ([ d6af1551 ]( https://githu ...
+Read more
+Contributors
+neoromantic, vcastellm, and 113 other contributors
+Assets
+3
+Loading
+11 people reacted
+Hermes Agent v0.23.3
+Hermes Agent v0.23.3
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+teknium1
+released this
+20 Nov 00:34
+Immutable
+release. Only release title and notes can be modified.
+v0.23.3
+caafe53
+Hermes Agent v0.23.3
+Release Date: November 19, 2026
+Patch release. This tag rolls up the ~370 PRs merged since v0.23.2 into a stable release for the GitHub release (CLI and installers), the Microsoft Store app, Docker and Hermes Cloud. Full curated notes for this window ship with v0.24.0.
+About this release
+Measured at commit caafe5389ae , the window since v0.23.2 contains 1,657 non-merge commits across 3,948 changed files (+222,379 / −96,154), 370 merged PRs and 60 closed issues .
+Also in the window, undocumented here on purpose: one prompt-cache lifecycle controller (warming through long tool runs, compaction of idle chats before the 1h cache expires, Nous Portal on the full 1h lifecycle, prompt_caching.cache_ttl defaulting to auto ), compaction that archives the tool results it drops, the proactive tool-result prune on by default, a one-question first-run CLI setup with the free tier included, GPT-6.2 Astra and Sol (+ Pro) on OpenRouter and Nous Portal, a "Waiting on teammates" strip above Bot Chat composers, the Linux AppImage agent payload run from a stable per-build copy, the storage layer split behind a persistence interface with its SQLite backend, dependency security bumps (oauthlib, opentelemetry, tornado), and a large batch of new plugin-catalog entries.
+Full curated release notes for this window ship with v0.24.0 , which will document everything from v0.23.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
+Updating
+Microsoft Store app: updates through the Store.
+Desktop app installed from the installer (.exe / .dmg): no change in this release; it updates with the next bundled release.
+CLI: hermes update , or re-run the installer one-liner.
+Docker / Hermes Cloud: nousresearch/hermes-agent:stable (or :latest ).
+Full Changelog : v0.23.2...v0.23.3
+Assets
+3
+Loading
+41 people reacted
+Hermes Agent canary v0.23.3+canary.20261120T064609Z
+Hermes Agent canary v0.23.3+canary.20261120T064609Z
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+20 Nov 07:49
+Immutable
+release. Only release title and notes can be modified.
+v0.23.3+canary.20261120T064609Z
+32dbc1d
+Hermes Agent v0.23.3+canary.20261120T064609Z (v0.23.3+canary.20261120T064609Z)
+Release Date: November 20, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIX
+Windows
+ARM (arm64 / aarch64)
+MSIX
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Plugin-catalog): add memrack (memory rack provider) - v0.11.1 ( 94688a1e ) — @Kesuek
+Plugin-catalog): add swarm-studio plugin ( c66486b2 ) — @Pukujan
+Catalog): add deapi ( 61271811 ) — @dawidope
+OneHaus to the plugin catalog ( a8603f0c ) — @Im5tu
+Plugin-catalog: add hermes-lectern 0.5.0 ( b6dc9576 ) — @Fiction000
+Plugin-catalog): add composer-predictions desktop plugin ( 62d8501b ) — @xuhuawork
+Plugin-catalog): add hermes-atlas-evolution plugin ( 0f1f0c67 ) — @sesantanajr
+Catalog: add hermes-officecraft ( bb205c1f ) — @KosmGit
+Plugin-catalog): add hermes-program-status ( 45b7feb5 ) — @sicruse
+Hermes Personal Task Manager 1.0.0 to plugin catalog ( f3f5f676 ) — @RudiFreeman
+Plugin-catalog): add labelqueue plugin ( 5c255555 ) — @AbigailDavised
+Plugin-catalog): add blindboxshop plugin ( e2874c9e ) — @AbigailDavised
+Catalog): add optiq-cloud-provider ( 7f224710 ) — @optiq-bot
+Plugin-catalog: add merageo (meraGEO AI Visibility) ( c0dd733d ) — @Sandeep85Das
+Plugin-catalog: add twitchboard ( 013fb28b ) — @hlplanet
+Plugin-catalog): update whiteboard to 0.1.10 ( 9687ea50 ) — @Adolanium
+Plugin-catalog): kanzo-board 0.1.2 (re-pin to ec708e8) ( 9732f084 ) — @0sahil
+Plugin-catalog): add kanzo-board plugin ( 7eb86e49 ) — @0sahil
+Plugin-catalog): add cobrain (shared Markdown memory, remote MCP) ( f0e1c529 ) — @alessandromoretti90
+Plugin-catalog entry for web-forage ( ae2fc3df ) — @aldemaroc
+Catalog: add iacg-desk + iacg-board (IaC Genius CE) ( 32410ab4 ) — @RajaRenga
+Plugin-catalog): rename flowcanvas to arachne-flow and pin 1.1.0 (b15bd0f4) ( 77458ec9 ) — @EmotionalThrifty
+Plugin-catalog): add promptli-comms plugin ( 6ca80e15 ) — @promptli-dev
+Catalog): add Gnani Prisma STT and Timbre TTS ( fb69c331 ) — @ANAMASGARD
+Plugin-catalog: add cover banner image for global-business-culture ( b6d8d734 ) — @pswong661-eng
+Plugin-catalog): update worktable plugin to 0.1.6 ( 8e7bc622 ) — @obkaro
+Catalog: add Context Tracker ( 6748b53a ) — @mu1ze
+Plugin-catalog): herm-t3s 0.1.2 ( 98837af3 ) — @seanflynnfilm
+Plugin-catalog): herm-t3s 0.1.1 (snooze hides) ( 80936550 ) — @seanflynnfilm
+Plugin-catalog): add herm-t3s ( 1fd59c91 ) — @seanflynnfilm
+Plugin-catalog: add ctxprune ( 9ee8b6cd ) — @riceharvest
+Plugin-catalog): add eksis ( 6ce0bec5 ) — @yusupsupriyadi
+Catalog): update OpenMail to 0.3.0 with inbox drafts ( d0ee9276 ) — @KOnaitis
+Plugin-catalog): add doubleword-provider ( bdee8dac ) — @jaedmunt
+Plugin-catalog): add Novada MCP ( 95ac0767 ) — @Novada-proxy
+Plugin-catalog): add spanish-top-tech-companies plugin ( 5bc7d893 ) — @pugarte7
+Hermes-pushover-deliverables ( 67b8c60f ) — @Jessy-Boo
+Plugin-catalog): add meeting-ai ( 11550f28 ) — @meeting-ai
+Plugin-catalog): add meeting-ai ( af4bbaff ) — @meeting-ai
+Catalog: add geo-analyzer-mcp entry ( 622dc4ab ) — @clance1
+Plugin-catalog: add meragpt (meraGPT Decider) ( cf8b3b08 ) — @Sandeep85Das
+Plugin-catalog): add mahjonghandbook plugin ( 9bee9adc ) — @AbigailDavised
+Plugin-catalog): pin layersift to 953903d ( 03598d76 ) — @rodricksz4h5
+Plugin-catalog): add layersift ( 4f64be68 ) — @rodricksz4h5
+Plugin-catalog): update hermes-voice-lab to 0.5.0 ( 1ce21740 ) — @Adolanium
+Plugin-catalog): update hermes-osint-map to 0.5.0 ( d0daf535 ) — @Adolanium
+Catalog): add kosa8 Cloud terminal backend ( c552ac5d ) — @drvt69talati
+Plugin-catalog): update sheets to 0.1.10 ( 9219fc34 ) — @Adolanium
+Plugin-catalog): add testerswap plugin ( c30a706f ) — @sohhamm
+Plugin-catalog): bump Planeja+ to 1.0.9 ( d64fb9b5 ) — @hendrykcosta75
+Treg-jobs to the plugin catalog ( 93728bd0 ) — @YAN-XBT
+Plugin-catalog): pin each::labs to 0.4.3 ( 72d92ff3 ) — @tiptophelmet
+Plugin-catal...
+Read more
+Contributors
+jnorthrup, claude, and 138 other contributors
+Assets
+3
+Loading
+12 people reacted
+Previous 1 2 3 4 5 6 7 Next
 Previous Next
