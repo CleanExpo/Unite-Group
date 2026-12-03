@@ -469,7 +469,9 @@ describe('the hook blocks the round-4 reproductions', () => {
   it.skipIf(NO_TOOLCHAIN)(
     'follows a symlink before a later .. applies, as the kernel does',
     async () => {
-      const lane = path.join(root, 'lane')
+      // A space in the lane path on purpose: the Mac mini's TMPDIR has spaces, and this test must
+      // exercise that case on every machine, not only there (UNI-3713).
+      const lane = path.join(root, 'lane with space')
       const outside = path.join(root, 'outside')
       await mkdir(lane)
       await mkdir(path.join(outside, 'inner'), { recursive: true })
@@ -477,10 +479,12 @@ describe('the hook blocks the round-4 reproductions', () => {
       await symlink(path.join(outside, '.env'), path.join(outside, 'plain.txt'))
       await symlink(path.join(outside, 'inner'), path.join(lane, 'link'))
       await writeFile(path.join(lane, 'plain.txt'), 'harmless\n')
-      // Paths are built as text: path.join would collapse the .. before the hook sees it.
+      // Paths are built as text: path.join would collapse the .. before the hook sees it. The shell
+      // path is single-quoted as a real caller would write it; unquoted, a space splits it into
+      // several arguments and the hook judges a different (relative) path.
       const env = { NEXUS_LANE_ADAPTER: 'codex', NEXUS_LANE_WORKTREE_ROOT: lane }
       const read = await runHook(
-        { tool_name: 'Bash', tool_input: { command: 'cat ' + lane + '/link/../plain.txt' } },
+        { tool_name: 'Bash', tool_input: { command: "cat '" + lane + "/link/../plain.txt'" } },
         env,
       )
       expect(read.code).toBe(BLOCK)
