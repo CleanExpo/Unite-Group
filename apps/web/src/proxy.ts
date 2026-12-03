@@ -75,7 +75,7 @@ const PUBLIC_PATHS = [
 // segment rule above would grant '/llms.txt/<anything>' an exemption nobody
 // approved (independent review, Wave 1).
 const EXACT_PUBLIC_FILES: ReadonlySet<string> = new Set([
-  '/', // Public Nexus landing page for signed-out visitors; the page itself sends a signed-in user to /founder/command-centre
+  '/', // Public Nexus landing page for every visitor, signed in or not (UNI-3756); the console has its own address behind sign-in
   '/llms.txt', // AI-agent identification file; static, no private data
   '/robots.txt',
   '/sitemap.xml',

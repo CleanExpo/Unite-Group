@@ -22,7 +22,7 @@ import { redirect } from 'next/navigation';
 import { getUser } from '../../lib/supabase/server';
 import RootPage from '../page';
 
-describe('root page redirect', () => {
+describe('root page always shows the landing page', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -39,18 +39,19 @@ describe('root page redirect', () => {
     expect(redirect).not.toHaveBeenCalled();
   });
 
-  it('redirects authenticated users to the founder dashboard', async () => {
+  // UNI-3756 (Phill 03/12/2026): opening the site address must never drop a visitor into the console.
+  // The console keeps its own address (/founder/command-centre) behind sign-in; / is always the landing page.
+  it('shows a signed-in founder the public landing page, not the command centre', async () => {
     vi.mocked(getUser).mockResolvedValue({ id: 'founder-123' } as any);
 
-    await expect(RootPage()).rejects.toThrow('REDIRECT:/founder/command-centre');
-    expect(redirect).toHaveBeenCalledWith('/founder/command-centre');
+    await expect(RootPage()).resolves.toBeTruthy();
+    expect(redirect).not.toHaveBeenCalled();
   });
 
-  it('sends a signed-in user who is not the founder to the business-owner portal, never the founder area', async () => {
+  it('shows a signed-in business owner the public landing page, not the portal', async () => {
     vi.mocked(getUser).mockResolvedValue({ id: 'owner-456' } as any);
 
-    await expect(RootPage()).rejects.toThrow('REDIRECT:/portal');
-    expect(redirect).toHaveBeenCalledWith('/portal');
-    expect(redirect).not.toHaveBeenCalledWith('/founder/command-centre');
+    await expect(RootPage()).resolves.toBeTruthy();
+    expect(redirect).not.toHaveBeenCalled();
   });
 });
