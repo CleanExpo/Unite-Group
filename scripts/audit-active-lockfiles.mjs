@@ -323,6 +323,36 @@ export const ACCEPTED_RISK_EXCEPTIONS = Object.freeze([
     expires: '2026-11-05',
     reason: 'braces <=3.0.3 stack-exhaustion DoS: no patched braces release exists (first_patched_version null, latest 3.0.3). Accepted risk approved by the founder on 05/10/2026; re-check for a fix before expiry.',
   }),
+  // tar 7.5.24 (apps/workspace, packages/pi-ceo-operator-mcp): high advisories fixed only in
+  // tar 8, a rewritten API. Founder rulings 03/12/2026 (UNI-3704): accepted for 90 days; a NEW
+  // high tar advisory whose only fix is tar >= 8.0.0 may be added here by exact id with the same
+  // expiry (noted on UNI-3704). Never a wildcard; anything fixable within tar 7 is fixed instead
+  // (GHSA-ph3c-p786-j4rp was, by lifting tar to 7.5.24). Move to tar 8 and delete these under UNI-3714.
+  ...[
+    'GHSA-25mm-r35j-6hgm',
+    'GHSA-mhqm-9wj8-w7r4',
+    'GHSA-jmj2-9c5q-vw73',
+    'GHSA-hqgx-p3r3-2cfg',
+    'GHSA-gvrf-jx37-rjv5',
+    'GHSA-6wwr-g865-f46r',
+    'GHSA-4pf9-5fpx-xmr6',
+    'GHSA-3wwj-8j6r-q339',
+    'GHSA-98v3-7xjr-fg83',
+    'GHSA-wpwg-r92p-fjjh',
+    'GHSA-rgjp-p5j7-w36x',
+    'GHSA-qv2w-fc3h-pm27',
+    'GHSA-mpg7-vg3p-wc3m',
+    'GHSA-ffhw-4r4q-5cwv',
+    'GHSA-7c32-79xj-j3jp',
+    'GHSA-72fp-85cc-g945',
+    'GHSA-9hmx-4f52-v64x',
+    'GHSA-xm6h-2993-3ch9',
+  ].map((advisory) => Object.freeze({
+    advisory,
+    severity: 'high',
+    expires: '2027-03-03',
+    reason: 'tar 8 only; node-gyp/app-builder-lib/@alpic-ai/sdk still require ^7; build-time tools only, not in the deployed web runtime; founder-accepted 03/12/2026, UNI-3704. Move to tar 8: UNI-3714.',
+  })),
 ])
 
 const GHSA_ID = /^GHSA(-[23456789cfghjmpqrvwx]{4}){3}$/
