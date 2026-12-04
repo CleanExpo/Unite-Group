@@ -287,9 +287,10 @@ describe('/ copy rules (AC-13 part)', () => {
 })
 
 describe('/ signed in', () => {
-  it('still sends a signed-in user to the command centre', async () => {
+  // UNI-3756 (Phill 03/12/2026): the site address never drops a signed-in visitor into the console.
+  it('shows a signed-in user the landing page, not the command centre', async () => {
     vi.mocked(getUser).mockResolvedValue({ id: 'b0000000-0000-4000-8000-000000000001' } as Awaited<ReturnType<typeof getUser>>)
-    await expect(RootPage()).rejects.toThrow('NEXT_REDIRECT /founder/command-centre')
-    expect(redirect).toHaveBeenCalledWith('/founder/command-centre')
+    await expect(RootPage()).resolves.toBeTruthy()
+    expect(redirect).not.toHaveBeenCalled()
   })
 })

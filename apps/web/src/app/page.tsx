@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
-import { getUser } from "@/lib/supabase/server";
-import { hasPrivateAccess } from "@/lib/auth/private-access";
 import { serializeJsonLd } from "@/app/grow/packages";
 import { PublicHome } from "@/public/home/public-home";
 import { entityJsonLd } from "@/lib/entity";
 import { publicPageMetadata } from "@/lib/page-metadata";
 
-// Auth redirect — must render at request time, not build time
+// Rendered at request time, as before UNI-3756; the page no longer reads the session.
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = publicPageMetadata({
@@ -20,15 +17,9 @@ export const metadata: Metadata = publicPageMetadata({
 });
 
 export default async function RootPage() {
-  const user = await getUser();
-
-  if (user) {
-    // The founder goes to the command centre. Any other signed-in user is a business owner (or wants to be one):
-    // the founder area would only refuse them, so send them to their portal, which decides what they can see.
-    redirect(hasPrivateAccess(user) ? "/founder/command-centre" : "/portal");
-  }
-
-  // Signed-out visitors see the public home; the founder's sign-in is its small footer link.
+  // UNI-3756 (Phill 03/12/2026): the site address always shows the public home, signed in or not.
+  // The console and the portal keep their own addresses behind sign-in (proxy.ts); signing in with no
+  // target still lands the founder on /founder/command-centre (DEFAULT_NEXT in lib/auth/implicit-fragment.ts).
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(entityJsonLd()) }} />
