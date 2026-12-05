@@ -1,5 +1,10 @@
 # Firecrawl Changelog
 Product updates from Firecrawl, newest first. Each entry links to its own markdown page.
+- [Data Legion is Alexandria's top-ranked email finder](/changelog/data-legion-email-finder.md) (December 4, 2026): Data Legion is the top-ranked email finder on Firecrawl Alexandria, scoring 99.4/100 across 5.5K agent calls in the last day at 145 ms.
+- [Fast file parsing for agents](/changelog/fast-file-parsing.md) (December 3, 2026): Read files in under 5ms with a Rust-based parser, 100x faster than open source alternatives and 42x cheaper on the average PDF.
+- [Crawl in Firecrawl Local](/changelog/firecrawl-local-crawl.md) (December 2, 2026): Crawl entire websites locally with 20x faster Rust crawl vs self-hosted, 100 pages in 550ms, 9x less memory at peak, 100% open source.
+- [Growth Teardown skill](/changelog/growth-teardown-skill.md) (December 1, 2026): Reverse-engineer any company's growth in ChatGPT and Claude with 3,300+ data tools to uncover launches, ads, sponsors, and growth spikes.
+- [Firecrawl for Startups, up to $30k in credits](/changelog/startup-program.md) (November 30, 2026): Qualifying startups get up to $30,000 in Firecrawl credits, 2x their annual plan's monthly credits for a full year, plus a Slack channel.
 - [Product format: unknown stock is now null](/changelog/product-unknown-stock.md) (November 27, 2026): The product format now returns inStock as null when a page doesn't state stock, and adds gtin, mpn and condition to each variant.
 - [Black Friday deal search for agents](/changelog/black-friday-deal-search.md) (November 25, 2026): Search 3M+ coupon codes, 30,000+ stores and Black Friday deals from 9 deal sites in ChatGPT, Claude or any harness with Firecrawl.
 - [Live flight tracking for agents](/changelog/live-flight-tracking.md) (November 24, 2026): Your AI agents can track 100,000+ flights a day with live delays and cancellations at 3,900+ airports, plus security lines.

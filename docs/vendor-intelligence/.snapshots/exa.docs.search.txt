@@ -228,11 +228,12 @@ Accepts only `query` (a single string), `objective`,
 `userIdentifier`, `metadata`, `category`, `numResults`,
 `contents.highlights`, `contents.text`, `contents.snapshotAsOf`,
 `userLocation`, `includeDomains`, `excludeDomains`,
-`startPublishedDate`, `endPublishedDate`, `moderation`, and
-`compliance`; a request that sets any other parameter is
-rejected. Lite serves content directly from Exa’s regularly
-refreshed search index, without fetching pages at query time.
-Freshness options that require live fetching are not supported.
+`startPublishedDate`, `endPublishedDate`, `moderation`,
+`compliance`, and `decisions`. A request that sets any other
+parameter is rejected. Lite serves content directly from Exa’s
+regularly refreshed search index, without fetching pages at
+query time. Freshness options that require live fetching are not
+supported.
 title: lite
 - type: string
 const: deep-lite
@@ -294,11 +295,11 @@ only `query` (a single string), `objective`, `userIdentifier`,
 `metadata`, `category`, `numResults`, `contents.highlights`,
 `contents.text`, `contents.snapshotAsOf`, `userLocation`,
 `includeDomains`, `excludeDomains`, `startPublishedDate`,
-`endPublishedDate`, `moderation`, and `compliance`; a request that
-sets any other parameter is rejected. Lite serves content directly
-from Exa’s regularly refreshed search index, without fetching pages
-at query time. Freshness options that require live fetching are not
-supported.
+`endPublishedDate`, `moderation`, `compliance`, and `decisions`. A
+request that sets any other parameter is rejected. Lite serves
+content directly from Exa’s regularly refreshed search index,
+without fetching pages at query time. Freshness options that require
+live fetching are not supported.
 - `deep-lite`: Performs lightweight research with synthesized
 results and a consistent 4-second latency, lower than full deep
 search.
@@ -451,6 +452,13 @@ Additional instructions that guide generated output or agent
 behavior. Use this for source preferences, novelty constraints,
 duplication constraints, or other behavior guidance.
 - type: 'null'
+decisions:
+anyOf:
+- $ref: '#/components/schemas/DecisionsInput'
+- type: 'null'
+description: >-
+Typed questions answered from the search results and returned in
+`decisions`.
 stream:
 anyOf:
 - type: boolean
@@ -1130,6 +1138,72 @@ required:
 - type
 additionalProperties:
 $ref: '#/components/schemas/JsonValue'
+DecisionsInput:
+type: object
+properties:
+questions:
+type: object
+propertyNames:
+type: string
+pattern: ^[A-Za-z0-9_-]{1,64}$
+additionalProperties:
+$ref: '#/components/schemas/DecisionQuestion'
+minProperties: 1
+maxProperties: 100
+description: >-
+1 to 100 named questions. Each answer is returned under the
+question's name. Names are 1 to 64 letters, digits, underscores or
+hyphens. A question's name, instructions and criteria together are
+at most 5,000 characters, and all questions' together at most
+15,000.
+example:
+status:
+type: choice
+instructions: What is Mailgun's status today?
+criteria:
+operating: Still operating as an independent company, private or public
+acquired: Acquired by or merged into another company
+shut_down: Shut down or stopped operating
+sells_to_businesses:
+type: noul
+instructions: Does Mailgun sell mainly to businesses rather than to consumers?
+decisionPrompt:
+type: string
+maxLength: 5000
+pattern: \S
+description: >-
+Guidance applied to every question, such as which company the
+questions are about or which sources count as evidence. At most
+5,000 characters.
+example: >-
+Answer about Mailgun, the company at https://www.mailgun.com. Ignore
+other companies with a similar name.
+required:
+- questions
+additionalProperties: false
+description: >-
+Typed questions answered from the search results and returned in
+`decisions`, beside the usual `results`. Works with every search type,
+including `lite`. Not available under HIPAA, including `compliance:
+"hipaa"`. Such a request is rejected with a 400. When the query,
+`decisions.decisionPrompt` and `decisions.questions` together are too
+long to judge beside the results, the request is rejected with a 400
+naming what to shorten.
+example:
+questions:
+status:
+type: choice
+instructions: What is Mailgun's status today?
+criteria:
+operating: Still operating as an independent company, private or public
+acquired: Acquired by or merged into another company
+shut_down: Shut down or stopped operating
+sells_to_businesses:
+type: noul
+instructions: Does Mailgun sell mainly to businesses rather than to consumers?
+decisionPrompt: >-
+Answer about Mailgun, the company at https://www.mailgun.com. Ignore
+other companies with a similar name.
 SearchSynthesisResponse:
 type: object
 properties:
@@ -1150,6 +1224,8 @@ type: number
 description: >-
 Server-side processing time in milliseconds. May exclude output
 synthesis time, so it can be lower than end-to-end latency.
+decisions:
+$ref: '#/components/schemas/SearchDecisionsOutput'
 warnings:
 description: >-
 Warnings about the request, such as a field that has no effect. Log
@@ -1205,6 +1281,8 @@ type: number
 description: >-
 Server-side processing time in milliseconds. May exclude output
 synthesis time, so it can be lower than end-to-end latency.
+decisions:
+$ref: '#/components/schemas/SearchDecisionsOutput'
 warnings:
 description: >-
 Warnings about the request, such as a field that has no effect. Log
@@ -1476,6 +1554,8 @@ output:
 anyOf:
 - $ref: '#/components/schemas/SearchSynthesisOutputOutput'
 - type: 'null'
+decisions:
+$ref: '#/components/schemas/SearchDecisionsOutput'
 searchTime:
 type: number
 description: >-
@@ -1570,6 +1650,18 @@ propertyNames:
 type: string
 additionalProperties:
 $ref: '#/components/schemas/JsonValue'
+DecisionQuestion:
+oneOf:
+- $ref: '#/components/schemas/DecisionNoulQuestion'
+- $ref: '#/components/schemas/DecisionChoiceQuestion'
+- $ref: '#/components/schemas/DecisionScoreQuestion'
+type: object
+discriminator:
+propertyName: type
+mapping:
+noul: '#/components/schemas/DecisionNoulQuestion'
+choice: '#/components/schemas/DecisionChoiceQuestion'
+score: '#/components/schemas/DecisionScoreQuestion'
 SearchResultOutput:
 type: object
 properties:
@@ -1800,6 +1892,24 @@ additionalProperties: false
 description: >-
 Estimated dollar cost of the request. Which fields appear depends on the
 endpoint.
+SearchDecisionsOutput:
+type: object
+properties:
+answers:
+type: object
+propertyNames:
+type: string
+additionalProperties:
+$ref: '#/components/schemas/DecisionAnswerOutput'
+description: One answer for every question, keyed by the question's name.
+required:
+- answers
+additionalProperties: false
+description: >-
+Answers to the request's `decisions`, judged from the highlights of the
+top results, up to 20 and no more than `numResults`. Probabilities,
+scores and confidences have at most 4 decimal places. Returned when
+`decisions` is set.
 SearchWarningOutput:
 type: object
 properties:
@@ -1807,8 +1917,11 @@ code:
 type: string
 description: >-
 Machine-readable warning code, UPPER_SNAKE. `IGNORED_FIELD`: the
-field at `path` is accepted and has no effect. Codes are an open
-set: tolerate codes you do not recognize.
+field at `path` is accepted and has no effect.
+`DECISIONS_UNAVAILABLE`: the decisions could not be made, every
+question is answered `refusal`, the results are unaffected, and a
+retry may answer. Codes are an open set: tolerate codes you do not
+recognize.
 example: IGNORED_FIELD
 path:
 type: string
@@ -1924,6 +2037,105 @@ required:
 - grounding
 additionalProperties: false
 description: Synthesized output. Returned when outputSchema is provided.
+DecisionNoulQuestion:
+type: object
+properties:
+type:
+type: string
+const: noul
+instructions:
+type: string
+pattern: \S
+description: What to decide, in plain language.
+criteria:
+description: What makes the statement true and what makes it false.
+type: object
+properties:
+'true':
+type: string
+pattern: \S
+description: When the statement is true.
+'false':
+type: string
+pattern: \S
+description: When the statement is false.
+required:
+- 'true'
+- 'false'
+additionalProperties: false
+required:
+- type
+- instructions
+additionalProperties: false
+description: >-
+A yes/no question, written as a statement that is true or false.
+Answered with the probability that it is true.
+DecisionChoiceQuestion:
+type: object
+properties:
+type:
+type: string
+const: choice
+instructions:
+type: string
+pattern: \S
+description: What to decide, in plain language.
+criteria:
+type: object
+propertyNames:
+type: string
+pattern: \S
+additionalProperties:
+type: string
+pattern: \S
+minProperties: 2
+maxProperties: 255
+description: >-
+2 to 255 options. Each key is an option the answer can return, and
+each value describes when it applies.
+example:
+operating: Still operating as an independent company, private or public
+acquired: Acquired by or merged into another company
+shut_down: Shut down or stopped operating
+required:
+- type
+- instructions
+- criteria
+additionalProperties: false
+description: >-
+A pick among named options. Answered with one option, a probability for
+each and a confidence.
+DecisionScoreQuestion:
+type: object
+properties:
+type:
+type: string
+const: score
+instructions:
+type: string
+pattern: \S
+description: What to decide, in plain language.
+criteria:
+minItems: 2
+maxItems: 10
+type: array
+items:
+type: string
+pattern: \S
+description: 2 to 10 levels, lowest first. Levels are indexed from 0.
+example:
+- Not a software company
+- Software, but not for developers or data teams
+- Builds software for developers or data teams
+required:
+- type
+- instructions
+- criteria
+additionalProperties: false
+description: >-
+A rating against ordered levels. Answered with the probability-weighted
+mean of the level indices, a probability for each level and a
+confidence.
 SearchCompanyEntityOutput:
 type: object
 properties:
@@ -2636,6 +2848,128 @@ required:
 - version
 - properties
 additionalProperties: false
+DecisionAnswerOutput:
+oneOf:
+- $ref: '#/components/schemas/DecisionNoulAnswerOutput'
+- $ref: '#/components/schemas/DecisionChoiceAnswerOutput'
+- $ref: '#/components/schemas/DecisionScoreAnswerOutput'
+- $ref: '#/components/schemas/DecisionRefusalOutput'
+type: object
+discriminator:
+propertyName: type
+mapping:
+noul: '#/components/schemas/DecisionNoulAnswerOutput'
+choice: '#/components/schemas/DecisionChoiceAnswerOutput'
+score: '#/components/schemas/DecisionScoreAnswerOutput'
+refusal: '#/components/schemas/DecisionRefusalOutput'
+DecisionNoulAnswerOutput:
+type: object
+properties:
+type:
+type: string
+const: noul
+noul:
+type: number
+minimum: 0
+maximum: 1
+description: Probability from 0 to 1 that the statement is true.
+required:
+- type
+- noul
+additionalProperties: false
+DecisionChoiceAnswerOutput:
+type: object
+properties:
+type:
+type: string
+const: choice
+choice:
+type: string
+description: The most likely option.
+probabilities:
+type: object
+propertyNames:
+type: string
+additionalProperties:
+type: number
+minimum: 0
+maximum: 1
+description: The probability of each option, keyed by option.
+confidence:
+type: number
+minimum: 0
+maximum: 1
+description: The model's confidence in the answer, from 0 to 1.
+required:
+- type
+- choice
+- probabilities
+- confidence
+additionalProperties: false
+DecisionScoreAnswerOutput:
+type: object
+properties:
+type:
+type: string
+const: score
+score:
+type: number
+minimum: 0
+description: >-
+Probability-weighted mean of the level indices, from 0 to the number
+of levels minus 1. Can be fractional.
+legend:
+type: object
+propertyNames:
+type: string
+additionalProperties:
+type: string
+description: >-
+Each level's description from the question's `criteria`, keyed by
+the level's index from 0 as a string.
+example:
+'0': Not a software company
+'1': Software, but not for developers or data teams
+'2': Builds software for developers or data teams
+probabilities:
+type: object
+propertyNames:
+type: string
+additionalProperties:
+type: number
+minimum: 0
+maximum: 1
+description: >-
+The probability of each level, keyed by the level's index as in
+`legend`.
+example:
+'0': 0
+'1': 0.02
+'2': 0.98
+confidence:
+type: number
+minimum: 0
+maximum: 1
+description: The model's confidence in the answer, from 0 to 1.
+required:
+- type
+- score
+- legend
+- probabilities
+- confidence
+additionalProperties: false
+DecisionRefusalOutput:
+type: object
+properties:
+type:
+type: string
+const: refusal
+required:
+- type
+additionalProperties: false
+description: >-
+No answer for this question. Handle it as its own outcome, not as false,
+the first option or a zero score.
 headers:
 XRequestId:
 description: >-

@@ -223,7 +223,7 @@ key_env : LOCAL_API_KEY
 Codex OAuth as fallback:
 fallback_providers :
 - provider : openai - codex
-model : gpt - 5.4
+model : gpt - 6 - sol
 Where Fallback Works ​
 Context
 Fallback Supported

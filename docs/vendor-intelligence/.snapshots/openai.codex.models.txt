@@ -47,20 +47,13 @@ Supported countries
 OpenAI Crawlers
 Terms and policies
 Legacy APIs
-Agent Builder Overview
-Migration guide
-Node reference
-Safety in building agents
-Evals Getting started
-Working with evals
-Prompt optimizer
-External models
-Graders
+Migrate from Agent Builder
+Migrate from Evals
 Fine-tuning Optimization cycle
 Supervised fine-tuning
 Vision fine-tuning
-Direct preference optimization
 Best practices
+Graders
 Assistants API Migration guide
 Choose a model
 Pricing
@@ -98,6 +91,7 @@ Architecture
 Configuring Agents
 Sessions Run and continue sessions
 Events and items
+Memory and history
 Manage sessions
 Scheduled automations
 Automatic review
@@ -134,10 +128,10 @@ Integrations and observability
 Evaluate agent workflows
 ChatKit
 Overview
+Server setup
 Customize
 Widgets
 Actions
-Advanced integrations
 Search and retrieval
 Web search
 File search
@@ -242,10 +236,14 @@ SPIFFE
 Idira
 IP egress ranges
 Operations
+Health alerts
 Rate limits
 Spend limits
 Admin APIs
 Error codes
+Training
+Agents API
+GPT-Live
 Docs Overview
 Core concepts
 Plugin architecture
@@ -276,6 +274,7 @@ Guides
 UI guidelines
 Optimize Metadata
 Submit a Claude Code plugin
+Widget origin migration
 Security & Privacy
 Troubleshooting
 Resources
@@ -286,6 +285,7 @@ Plugin UI reference
 Checkout API reference
 Identity
 On your website
+In your iOS or Android app
 In your ChatGPT plugin
 Account security notification
 ChatGPT plan usage
@@ -321,21 +321,16 @@ Campaign Management
 Bidding & Budgets
 Targeting
 Product Feeds
+Upload creative assets
 Hotel Feeds (limited beta)
 Conversion Tracking
 Reporting
+Insights queries
 Troubleshooting
 Account Management
 API Reference
+Introduction
 Authentication
-Ad Account
-Audit Logs
-Campaigns
-Ad Groups
-Ads
-Insights
-Files
-Conversion Setup
 Get started
 Trigger workspace agent runs
 Authenticate with Workspace Agent access tokens
@@ -663,8 +658,8 @@ for your task. Sometimes you need a quick first draft. Other times, a complex
 problem calls for more careful reasoning. This guide introduces our latest
 models, shows where each one shines, and helps you find a starting point for
 your work.
-GPT-5.5 retirement: See replacement models and migration
-steps .
+See the replacement models for GPT-5.6 Sol and
+Terra and GPT-5.5 .
 Choose a model
 In Work or Codex in the ChatGPT desktop app, use the model and reasoning control
 beneath the composer to choose an available model and adjust its reasoning effort.
@@ -844,6 +839,13 @@ to see its supported Max or Ultra options.
 If your model supports Ultra but it doesn’t appear in the desktop app’s model
 slider, go to Settings > Configuration , then turn on
 Ultra in model picker slider .
+GPT-5.6 Sol and Terra retirement
+On December 2, 2026, Codex removed GPT-5.6 Sol and GPT-5.6 Terra from the
+model picker for most users. Starting December 23, Codex will automatically
+switch models the next time you send a message in an affected thread.
+GPT-5.6 Sol → GPT-6.2 Sol
+GPT-5.6 Terra → GPT-6.1 Terra
+The Model Release Notes list exceptions for Daybreak Blue and workspaces with UAE inference residency.
 GPT-5.5 retirement
 Effective October 14, 2026, at noon PDT (19:00 UTC), GPT-5.5 retires from
 Codex for users signed in with ChatGPT. The OpenAI API and Codex sessions

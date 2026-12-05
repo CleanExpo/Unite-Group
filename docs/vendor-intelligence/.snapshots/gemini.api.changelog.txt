@@ -4,6 +4,106 @@
 > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md
 # Release notes
 This page documents updates to the Gemini API.
+## December 4, 2026 {% id="12-04-2026" %}
+* **Durable implicit caching (SSD) for Gemini 4 models**: Gemini 4 models can
+now store evicted implicit cache prefixes in encrypted durable storage (SSD)
+for up to 12 hours to increase cache hit rates, at no extra storage fee.
+Projects with an approved zero data retention (ZDR) exception remain on
+in-memory caching. See [Implicit caching](/docs/caching#implicit-caching)
+and
+[Zero data retention](/docs/zdr#customer-data-retention-and-achieving-zero-data-retention)
+for details.
+## December 3, 2026 {% id="12-03-2026" %}
+* **Mid-conversation system instructions (Public Preview)**: The Interactions
+API now supports `system_input` steps (`v1beta`). Send new system
+instructions or update function tools (`added_tools` and `removed_tools`)
+mid-conversation without invalidating the prompt cache.
+Mid-conversation system instructions work with Gemini 4 models
+(`gemini-4-carbon`, `gemini-4-neon`, and `gemini-4-hydrogen`) in the
+Interactions API. See the
+[Mid-conversation system instructions](/docs/mid-conversation-instructions)
+guide.
+## December 2, 2026 {% id="12-02-2026" %}
+* **Gemini 4 Live (`gemini-4-live`)**: Released
+[Gemini 4 Live](/docs/models/gemini-4-live) (`gemini-4-live`) on the
+[Gemini Live API](/docs/live-api). It unifies fast default dialogue and
+deeper background reasoning on one endpoint. Omit `thinking_level` (or set
+`MINIMAL`) for over 3x faster Time to First Audio than Gemini 3.8 Live. Set
+`thinking_level` to `LOW`, `MEDIUM`, or `HIGH` for multi-step reasoning and
+asynchronous tool use.
+New capabilities include the extended voice library (over 2,000 preset
+voices), custom [voice replication](/docs/voice-replication) for Tier 3
+projects (designed voices are not supported),
+[Proactive Video](/docs/live-api/capabilities#proactive-video),
+mid-session instruction and tool updates via
+[`send_context_update`](/docs/live-api/session-management#context-updates),
+and upgraded telephony VAD. Token
+[pricing](/docs/pricing#gemini-4-live) matches Gemini 3.8 Live, with higher
+paid-tier [rate limits](/docs/rate-limits#gemini-4-live). See
+[Live API capabilities](/docs/live-api/capabilities) and
+[Thinking in the Live API](/docs/live-api/thinking).
+* **Gemini 4 Live Translate (`gemini-4-live-translate`)**: Released
+[Gemini 4 Live Translate](/docs/models/gemini-4-live-translate)
+(`gemini-4-live-translate`) on the [Gemini Live API](/docs/live-api) for
+real-time speech-to-speech translation across more than 70 languages
+(4,900+ language pairs). Initial wait time drops roughly in half compared
+to Gemini 3.5 Live Translate, starting in under two seconds.
+This release improves accuracy and everyday phrasing across complex
+language pairs, improves speaker echo handling, and adds optional support
+for the extended voice library (over 2,000 preset voices) via
+`speechConfig` while keeping instant voice replication (speaker voice
+matching) as the default. Voices created via the Voices API are not
+supported. Token [pricing](/docs/pricing#gemini-4-live-translate) matches
+Gemini 3.5 Live Translate, with higher Tier 2 and Tier 3
+[rate limits](/docs/rate-limits#gemini-4-live-translate). See the
+[Live translation guide](/docs/live-api/live-translate).
+## December 1, 2026 {% id="12-01-2026" %}
+* **Gemini 4 Argon deprecation**:
+[`gemini-4-argon`](/docs/models/gemini-4-argon) is
+[deprecated](/docs/deprecations#gemini-4-models). Effective December 15,
+2026, Gemini 4 Argon will no longer be available to select in Google AI
+Studio. All API requests to `gemini-4-argon` will automatically route to
+[`gemini-4-carbon`](/docs/models/gemini-4-carbon) at
+[Gemini 4 Carbon rates](/docs/pricing#gemini-4-carbon). Both models share
+the same API schema and rate limits, so existing integrations keep working.
+Standard, Batch, Flex, and Priority rates also match ($4.00 per 1M input
+tokens and $20.00 per 1M output tokens on Standard). `gemini-4-carbon` can
+spend more thinking tokens on complex tasks, which can raise your output
+token spend and latency per request. Review your `thinking_level`,
+`max_output_tokens`, and client timeouts before December 15, 2026. See the
+[Gemini 4 Carbon migration guide](/docs/whats-new-gemini-4-carbon#migrate-from-gemini-4-argon).
+For faster responses and lower per-turn token spend, see the
+[Gemini 4 Neon migration guide](/docs/whats-new-gemini-4-neon#migrate-from-gemini-4)
+(`gemini-4-neon`).
+* **Gemini 2.5 Pro deprecation and automatic routing**:
+[`gemini-2.5-pro`](/docs/models/gemini-2.5-pro) is
+[deprecated](/docs/deprecations#gemini-2.5-pro-models). Effective December 1,
+2026, API requests to `gemini-2.5-pro` automatically route to
+[`gemini-3.8-flash`](/docs/models/gemini-3.8-flash) at
+[Gemini 3.8 Flash rates](/docs/pricing#gemini-3.8-flash). Update your model
+string to `gemini-3.8-flash` and review the
+[Gemini 3.8 Flash migration guide](/docs/whats-new-gemini-3.8#migrate-to-gemini-3-8-flash)
+for breaking API changes.
+* **Gemini 2.5 Flash deprecation and automatic routing**:
+[`gemini-2.5-flash`](/docs/models/gemini-2.5-flash) is
+[deprecated](/docs/deprecations#gemini-2.5-flash-models). Effective December
+1, 2026, API requests to `gemini-2.5-flash` automatically route to
+[`gemini-3.5-flash-lite`](/docs/models/gemini-3.5-flash-lite) at
+[Gemini 3.5 Flash-Lite rates](/docs/pricing#gemini-3.5-flash-lite). Update
+your model string to `gemini-3.5-flash-lite` and review the
+[Gemini 3.5 Flash-Lite migration guide](/docs/whats-new-gemini-3.6#migrate-to-gemini-3-5-flash-lite)
+for breaking API changes.
+[`gemini-2.5-flash-lite`](/docs/models/gemini-2.5-flash-lite) is not
+deprecated and remains available through the API.
+* **Gemini 4 Carbon and Gemini 4 Argon standard pricing**: The introductory
+pricing period for [Gemini 4 Carbon](/docs/models/gemini-4-carbon)
+(`gemini-4-carbon`) and [Gemini 4 Argon](/docs/models/gemini-4-argon)
+(`gemini-4-argon`) ended on November 30, 2026. Standard paid-tier rates are
+now $4.00 per 1M input tokens, $20.00 per 1M output tokens (including
+thinking tokens), and $0.20 per 1M cached input tokens, with corresponding
+Batch, Flex, and Priority rates. See
+[Gemini 4 Carbon pricing](/docs/pricing#gemini-4-carbon) and
+[Gemini 4 Argon pricing](/docs/pricing#gemini-4-argon).
 ## November 19, 2026 {% id="11-19-2026" %}
 * **Genie 4 (`genie-4`) generally available (GA)**: Released
 [Genie 4](/docs/models/genie-4) (`genie-4`) on the

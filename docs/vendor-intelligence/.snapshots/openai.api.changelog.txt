@@ -2,6 +2,10 @@
 > For the complete documentation index, see [llms.txt](/llms.txt). Markdown versions of documentation pages are available by appending `.md` to the page URL.
 > The latest features and updates to the OpenAI API.
 Upcoming deprecations are listed on the [deprecations page](/api/docs/deprecations).
+## December, 2026
+### Dec 3
+Feature
+Released [Health alerts](https://developers.openai.com/api/docs/guides/health-alerts) which allows platform users to get notified when certain metrics violate thresholds or when certain events are triggered, through the configured notification mechanisms.
 ## November, 2026
 ### Nov 24
 Update · Model: chat-latest
@@ -285,7 +289,7 @@ You can now manage multiple IP allowlists and apply each one at the project leve
 ### May 12
 Update · Model: dall-e-2 · Model: dall-e-3 · API: v1/realtime
 Deprecated DALL·E model snapshots and the Realtime API Beta.
-DALL·E model snapshots `dall-e-2` and `dall-e-3` were deprecated and removed from the API on May 12, 2026. We recommend using `gpt-image-2`, `gpt-image-1`, or `gpt-image-1-mini` instead.
+DALL·E model snapshots `dall-e-2` and `dall-e-3` were deprecated and removed from the API on May 12, 2026. See the [image generation guide](https://developers.openai.com/api/docs/guides/image-generation) for supported models.
 The Realtime API Beta was deprecated and removed from the API on May 12, 2026. If you are still using the beta interface, migrate to the released Realtime API. See [the migration guide](https://developers.openai.com/api/docs/guides/realtime#beta-to-ga-migration) and the full [deprecations page](https://developers.openai.com/api/docs/deprecations).
 ### May 11
 Feature · API: v1/responses
@@ -529,7 +533,7 @@ Feature · Model: o3-pro · API: v1/responses · API: v1/batch
 Released [o3-pro](https://developers.openai.com/api/docs/models/o3-pro), a version of the [o3](https://developers.openai.com/api/docs/models/o3) reasoning model that uses more compute to answer hard problems with better reasoning and consistency. [Prices for the o3 model have also been reduced](https://developers.openai.com/api/docs/pricing) for all API requests, including batch and flex processing.
 ### Jun 4
 Feature · API: v1/fine_tuning
-Added fine-tuning support with [direct preference optimization](https://developers.openai.com/api/docs/guides/direct-preference-optimization) for the models `gpt-4.1-2025-04-14`, `gpt-4.1-mini-2025-04-14`, and `gpt-4.1-nano-2025-04-14`.
+Added fine-tuning support with [direct preference optimization](https://developers.openai.com/api/docs/guides/model-optimization#fine-tuning-methods) for the models `gpt-4.1-2025-04-14`, `gpt-4.1-mini-2025-04-14`, and `gpt-4.1-nano-2025-04-14`.
 ### Jun 3
 Feature · API: v1/chat/completions · API: v1/realtime
 New model snapshots available for [gpt-4o-audio-preview](https://developers.openai.com/api/docs/models/gpt-4o-audio-preview) and [gpt-4o-realtime-preview](https://developers.openai.com/api/docs/models/gpt-4o-realtime-preview). Released [Agents SDK for TypeScript](https://openai.github.io/openai-agents-js).
@@ -608,7 +612,7 @@ Added new models for [o1](https://developers.openai.com/api/docs/models/o1), [gp
 Added WebRTC connection method for the [Realtime API](https://developers.openai.com/api/docs/guides/realtime).
 Added [`reasoning_effort` parameter](https://developers.openai.com/api/reference/resources/chat#chat-create-reasoning_effort) for o1 models.
 Added [`developer` message role](https://developers.openai.com/api/reference/resources/chat#chat-create-messages) for o1 model. Note that o1-preview and o1-mini do not support system or developer messages.
-Launched Preference Fine-tuning using [Direct Preference Optimization (DPO)](https://developers.openai.com/api/docs/guides/direct-preference-optimization).
+Launched Preference Fine-tuning using [Direct Preference Optimization (DPO)](https://developers.openai.com/api/docs/guides/model-optimization#fine-tuning-methods).
 Launched beta SDKs for Go and Java. [Learn more](https://developers.openai.com/api/docs/libraries).
 Added [Realtime API](https://developers.openai.com/api/docs/guides/realtime) support in the [Python SDK](https://github.com/openai/openai-python).
 ### Dec 4

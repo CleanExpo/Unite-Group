@@ -8,6 +8,13 @@
 > The OpenAPI specs at https://exa.ai/docs/exa-spec.yaml and https://exa.ai/docs/team-management-spec.yaml are the source of truth for request and response schemas.
 # Changelog
 > Product updates and announcements from Exa.
+**December 2, 2026**
+## Exa Decisions
+Exa Decisions, powered by Jev from TypeSafe, lets you ask structured questions about the results a search retrieves and get typed answers your code can act on. Add `decisions` to `/search` with up to 100 named questions. Each answer comes back as a probability or a pick with probabilities.
+* **Three question types**: yes/no (`noul`), `choice` between named options, and `score` against ordered levels.
+* **Every search type**: works with `lite`, `auto` and the deep types, and beside `outputSchema` in the same request.
+* **No additional charge**: a request is billed at standard Search pricing for its search type.
+[Read the Decisions guide →](https://exa.ai/docs/search/decisions.md)
 **November 13, 2026**
 ## Exa Search in the EU
 Exa Search is now available in the European Union.

@@ -20,11 +20,33 @@ shutdown date to users with advance notice to ensure a smooth transition to a
 replacement model.
 {% /callout %}
 ## Gemini 4 models {% id="gemini-4-models" %}
+{% callout type="caution" %}
+`gemini-4-argon` is deprecated. Effective December 15, 2026, it will no longer
+be available to select in Google AI Studio. API requests to `gemini-4-argon`
+will automatically route to [`gemini-4-carbon`](/docs/models/gemini-4-carbon) at
+[Gemini 4 Carbon rates](/docs/pricing#gemini-4-carbon). Update your model string
+to `gemini-4-carbon`, or use [`gemini-4-neon`](/docs/models/gemini-4-neon) for
+faster responses. Review the
+[Gemini 4 Carbon migration guide](/docs/whats-new-gemini-4-carbon#migrate-from-gemini-4-argon)
+or the
+[Gemini 4 Neon migration guide](/docs/whats-new-gemini-4-neon#migrate-from-gemini-4)
+before December 15, 2026.
+{% /callout %}
 {% table %}
 * Model
 * Release date
 * Shutdown date
 * Recommended replacement
+---
+* `gemini-4-live`
+* December 2, 2026
+* No shutdown date announced
+*
+---
+* `gemini-4-live-translate`
+* December 2, 2026
+* No shutdown date announced
+*
 ---
 * `gemini-4-neon`
 * November 18, 2026
@@ -43,8 +65,8 @@ replacement model.
 ---
 * `gemini-4-argon`
 * October 13, 2026
-* No shutdown date announced
-*
+* December 15, 2026
+* `gemini-4-carbon` (`gemini-4-argon` is deprecated. Effective December 15, 2026, API requests will automatically route to `gemini-4-carbon`. Consider `gemini-4-neon` for faster responses.)
 {% /table %}
 ## Gemini 3 models {% id="gemini-3-models" %}
 {% table %}
@@ -66,12 +88,12 @@ replacement model.
 * `gemini-3.8-live`
 * September 15, 2026
 * No shutdown date announced
-*
+* `gemini-4-live`
 ---
 * `gemini-3.8-live-extended-thinking`
 * September 15, 2026
 * No shutdown date announced
-*
+* `gemini-4-live`
 ---
 * `gemini-3.8-flash`
 * September 2, 2026
@@ -145,15 +167,13 @@ replacement model.
 ## Gemini 2.5 Pro models {% id="gemini-2.5-pro-models" %}
 {% callout type="caution" %}
 `gemini-2.5-pro` is deprecated and is no longer available to select in Google AI
-Studio. Access through the API is limited to existing users who have actively
-used it in the past. Effective December 1, 2026, all API requests to
-`gemini-2.5-pro` will automatically route to
-[`gemini-3.8-flash`](/docs/models/gemini-3.8-flash) and be billed at
-[Gemini 3.8 Flash rates](/docs/pricing#gemini-3.8-flash). Review the breaking
-API changes in the
-[Gemini 3.8 Flash migration guide](/docs/whats-new-gemini-3.8#migrate-to-gemini-3-8-flash)
-before December 1, 2026.
+Studio. API requests to `gemini-2.5-pro` automatically route to the replacement
+model, [`gemini-3.8-flash`](/docs/models/gemini-3.8-flash), at
+[Gemini 3.8 Flash rates](/docs/pricing#gemini-3.8-flash). Update your model
+string to `gemini-3.8-flash` and review the breaking API changes in the
+[Gemini 3.8 Flash migration guide](/docs/whats-new-gemini-3.8#migrate-to-gemini-3-8-flash).
 {% /callout %}
+### Deprecated models {% id="gemini-2.5-pro-deprecated-models" %}
 {% table %}
 * Model
 * Release date
@@ -163,14 +183,7 @@ before December 1, 2026.
 * `gemini-2.5-pro`
 * June 17, 2025
 * December 1, 2026
-* `gemini-3.8-flash` (`gemini-2.5-pro` is no longer available in Google AI Studio; effective December 1, 2026, API requests to `gemini-2.5-pro` will automatically route to `gemini-3.8-flash`)
-{% /table %}
-### Deprecated models {% id="gemini-2.5-pro-deprecated-models" %}
-{% table %}
-* Model
-* Release date
-* Shutdown date
-* Recommended replacement
+* `gemini-3.8-flash` (`gemini-2.5-pro` is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to `gemini-3.8-flash`.)
 ---
 * `gemini-2.5-computer-use-preview-10-2025`
 * October 7, 2025
@@ -195,26 +208,21 @@ before December 1, 2026.
 ## Gemini 2.5 Flash models {% id="gemini-2.5-flash-models" %}
 {% callout type="caution" %}
 `gemini-2.5-flash` is deprecated and is no longer available to select in Google
-AI Studio. Effective December 1, 2026, all API requests to `gemini-2.5-flash`
-will automatically route to
-[`gemini-3.5-flash-lite`](/docs/models/gemini-3.5-flash-lite) and be billed at
-[Gemini 3.5 Flash-Lite rates](/docs/pricing#gemini-3.5-flash-lite). Review the
-breaking API changes in the
-[Gemini 3.5 Flash-Lite migration guide](/docs/whats-new-gemini-3.6#migrate-to-gemini-3-5-flash-lite)
-before December 1, 2026. Access to the 2.5 models is limited to users who have
-actively used them in the past. `gemini-2.5-flash-lite` is not deprecated and
-remains available through the API until further notice.
+AI Studio. API requests to `gemini-2.5-flash` automatically route to the
+replacement model, [`gemini-3.5-flash-lite`](/docs/models/gemini-3.5-flash-lite),
+at [Gemini 3.5 Flash-Lite rates](/docs/pricing#gemini-3.5-flash-lite). Update
+your model string to `gemini-3.5-flash-lite` and review the breaking API changes
+in the
+[Gemini 3.5 Flash-Lite migration guide](/docs/whats-new-gemini-3.6#migrate-to-gemini-3-5-flash-lite).
+Access to `gemini-2.5-flash-lite` requires prior Gemini 2.5 model usage.
+`gemini-2.5-flash-lite` is not deprecated and remains available through the API
+until further notice.
 {% /callout %}
 {% table %}
 * Model
 * Release date
 * Shutdown date
 * Recommended replacement
----
-* `gemini-2.5-flash`
-* June 17, 2025
-* December 1, 2026
-* `gemini-3.5-flash-lite` (`gemini-2.5-flash` is no longer available in Google AI Studio; effective December 1, 2026, API requests to `gemini-2.5-flash` will automatically route to `gemini-3.5-flash-lite`)
 ---
 * `gemini-2.5-flash-lite`
 * July 22, 2025
@@ -227,6 +235,11 @@ remains available through the API until further notice.
 * Release date
 * Shutdown date
 * Recommended replacement
+---
+* `gemini-2.5-flash`
+* June 17, 2025
+* December 1, 2026
+* `gemini-3.5-flash-lite` (`gemini-2.5-flash` is deprecated and is no longer available in Google AI Studio. Effective December 1, 2026, the endpoint automatically routes API requests to `gemini-3.5-flash-lite`.)
 ---
 * `gemini-2.5-flash-lite-preview-09-2025`
 * September 25, 2025
@@ -241,7 +254,7 @@ remains available through the API until further notice.
 * `gemini-2.5-flash-preview-09-2025`
 * September 25, 2025
 * February 17, 2026
-* `gemini-3.6-flash`
+* `gemini-3.5-flash-lite`
 {% /table %}
 ## Gemini 2.0 models {% id="gemini-2.0-models" %}
 ### Deprecated models {% id="gemini-2.0-deprecated-models" %}
@@ -288,15 +301,25 @@ remains available through the API until further notice.
 * Shutdown date
 * Recommended replacement
 ---
+* `gemini-4-live`
+* December 2, 2026
+* No shutdown date announced
+*
+---
+* `gemini-4-live-translate`
+* December 2, 2026
+* No shutdown date announced
+*
+---
 * `gemini-3.8-live`
 * September 15, 2026
 * No shutdown date announced
-*
+* `gemini-4-live`
 ---
 * `gemini-3.8-live-extended-thinking`
 * September 15, 2026
 * No shutdown date announced
-*
+* `gemini-4-live`
 ---
 * `gemini-3.5-transcribe-live`
 * August 2026
@@ -313,17 +336,17 @@ remains available through the API until further notice.
 * `gemini-3.5-live-translate-preview`
 * June 2026
 * No shutdown date announced
-*
+* `gemini-4-live-translate`
 ---
 * `gemini-3.1-flash-live-preview`
 * March 11, 2026
 * No shutdown date announced
-* `gemini-3.8-live`
+* `gemini-4-live`
 ---
 * `gemini-2.5-flash-native-audio-preview-12-2025`
 * December 12, 2025
 * March 31, 2027
-* `gemini-3.8-live`
+* `gemini-4-live`
 {% /table %}
 ### Deprecated models {% id="live-api-deprecated-models" %}
 {% table %}
@@ -335,12 +358,12 @@ remains available through the API until further notice.
 * `gemini-live-2.5-flash-preview`
 * June 17, 2025
 * December 9, 2025
-* `gemini-3.8-live`
+* `gemini-4-live`
 ---
 * `gemini-2.0-flash-live-001`
 * April 9, 2025
 * December 9, 2025
-* `gemini-3.8-live`
+* `gemini-4-live`
 {% /table %}
 ## Audio models {% id="audio-models" %}
 {% table %}

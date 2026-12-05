@@ -26,11 +26,12 @@ supportedModels:
 - claude-opus-4-6
 - claude-sonnet-4-6
 - claude-opus-4-5-20251101
-- claude-sonnet-4-5-20250929
 supportedPlatforms:
 Claude API: stable
 Amazon Bedrock: stable
-Amazon Bedrock (bedrock-runtime): stable
+Amazon Bedrock (bedrock-runtime):
+availability: stable
+note: Through Amazon Bedrock's `CountTokens` API.
 Claude Platform on AWS: stable
 Claude Models on Google Cloud (Anthropic managed): stable
 Claude Models on Google Cloud (Google managed): stable
@@ -54,7 +55,7 @@ The token count is an **estimate**. In some cases, the actual number of input to
 Token counts might include tokens added automatically by Anthropic for system optimizations. **You are not billed for system-added tokens**. Billing reflects only your content.
 </Note>
 ### Supported models
-All [active models](https://platform.claude.com/docs/en/models/overview) support token counting.
+All [active models](https://platform.claude.com/docs/en/models/overview) support token counting on the Claude API. For cloud platforms, see [Availability of token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting#feature-availability).
 <Note>
 Claude 4.7 and later models and Claude Mythos Preview use a newer tokenizer. The same input text produces approximately 30 percent more tokens than on earlier models. The exact increase depends on the content and workload shape. Recount prompts against the model you plan to use rather than reusing counts measured against earlier models.
 </Note>
@@ -435,7 +436,6 @@ puts response
 ### Count tokens in messages with images
 <CodeGroup>
 ```bash cURL
-#!/bin/sh
 IMAGE_BASE64=$(curl -s "https://platform.claude.com/docs/images/vision-example.jpg" | base64 | tr -d '\n')
 curl https://api.anthropic.com/v1/messages/count_tokens \
 -H "x-api-key: $ANTHROPIC_API_KEY" \
@@ -1042,7 +1042,7 @@ YAML
 ```
 ```python Python
 import base64
-import anthropic
+# ...
 client = anthropic.Anthropic()
 with open("/path/to/document.pdf", "rb") as pdf_file:
 pdf_base64 = base64.standard_b64encode(pdf_file.read()).decode("utf-8")
@@ -1281,13 +1281,15 @@ Reduce cost and latency on repeated prompts by caching prompt prefixes.
 </Card>
 </CardGroup>
 ## Availability
-Token counting is available on every model and eligible for zero data retention and HIPAA readiness.
+Token counting is available on select models and eligible for zero data retention and HIPAA readiness.
 ### API support
 #### [Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)
 * Availability: Available
-| Status | Models |
-| ----- | ----- |
-| Available | [All models](https://platform.claude.com/docs/en/models/overview) |
+| Status | Cloud platforms | Models |
+| ----- | ----- | ----- |
+| Available | Claude API, [Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock), [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws), [Claude Models on Google Cloud (Anthropic managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed), [Claude Models on Google Cloud (Google managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed), [Microsoft Foundry](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry) | [All models](https://platform.claude.com/docs/en/models/overview) |
+| Available<sup>1</sup> | [Amazon Bedrock (bedrock-runtime)](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy) | [Claude Haiku 4.5](https://platform.claude.com/docs/en/models/haiku-4-5/overview), [Claude Opus 4.6](https://platform.claude.com/docs/en/models/opus-4-6/overview), [Claude Sonnet 4.6](https://platform.claude.com/docs/en/models/sonnet-4-6/overview), [Claude Opus 4.5](https://platform.claude.com/docs/en/models/opus-4-5/overview) |
+1. Through Amazon Bedrock’s `CountTokens` API.
 #### [Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview)
 * Availability: Not available
 ### Data handling

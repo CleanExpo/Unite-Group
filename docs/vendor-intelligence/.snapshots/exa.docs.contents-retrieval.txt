@@ -15,7 +15,6 @@ All contents features are also available in [Exa Search](https://exa.ai/docs/sea
 > For search results feeding AI context, request `contents: { highlights: true }` on `/search` —
 > Exa sizes each result's excerpts to its relevance. See [Highlights](https://exa.ai/docs/search/highlights.md).
 ## Make your first request
-Pass one or more URLs or document IDs and request highlights for the parts relevant to your task. In HTTP requests, provide them in `ids`:
 ```python Python theme={null}
 from exa_py import Exa
 exa = Exa()
@@ -43,7 +42,7 @@ curl -s -X POST "https://api.exa.ai/contents" \
 -H "Content-Type: application/json" \
 -H "Authorization: Bearer $EXA_API_KEY" \
 -d '{
-"ids": ["https://exa.ai/blog/dynamic-highlights"],
+"urls": ["https://exa.ai/blog/dynamic-highlights"],
 "highlights": {
 "query": "token efficiency and quality results"
 }
@@ -108,7 +107,7 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/research-paper"],
+> "urls": ["https://example.com/research-paper"],
 > "highlights": {
 > "query": "methodology and results"
 > }
@@ -147,7 +146,7 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/technical-report"],
+> "urls": ["https://example.com/technical-report"],
 > "text": {
 > "maxCharacters": 10000
 > }
@@ -181,7 +180,7 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/company"],
+> "urls": ["https://example.com/company"],
 > "summary": {
 > "query": "Summarize the product, customers, and pricing"
 > }
@@ -193,7 +192,7 @@ Each item in `results` includes page metadata and the content view you requested
 >
 > ```json theme={null}
 > {
-> "ids": ["https://example.com/company"],
+> "urls": ["https://example.com/company"],
 > "summary": {
 > "schema": {
 > "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -259,7 +258,7 @@ curl -s -X POST "https://api.exa.ai/contents" \
 -H "Content-Type: application/json" \
 -H "Authorization: Bearer $EXA_API_KEY" \
 -d '{
-"ids": ["https://docs.example.com"],
+"urls": ["https://docs.example.com"],
 "subpages": 10,
 "subpageTarget": ["api", "reference", "guides"],
 "highlights": true

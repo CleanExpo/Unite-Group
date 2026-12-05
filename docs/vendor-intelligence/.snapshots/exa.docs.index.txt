@@ -16,9 +16,11 @@
 - [Deep Search](https://exa.ai/docs/search/deep-search.md): Use iterative search, reasoning, and grounded synthesis for complex research tasks.
 - [Highlights](https://exa.ai/docs/search/highlights.md): Return query-relevant excerpts from Exa Search results while controlling context size and latency.
 - [Exa Snapshot](https://exa.ai/docs/search/snapshot.md): Pin Search and Contents to a stored version of a page at a datetime you choose.
+- [Exa Decisions](https://exa.ai/docs/search/decisions.md): Ask structured questions about the results a search retrieves and get typed answers your code can act on.
 - [Search Best Practices](https://exa.ai/docs/search/best-practices.md): Tune retrieval quality, latency, context, and synthesis for production Search API integrations.
 - [Data Index](https://exa.ai/docs/search/data/overview.md): What Exa indexes across the public web and private data sources.
 - [News](https://exa.ai/docs/search/data/news.md): Find current reporting, industry coverage, and emerging stories with Exa Search.
+- [Podcasts](https://exa.ai/docs/search/data/podcasts.md): Find podcast episodes by topic, filter to podcast sources, and retrieve transcripts with Exa Search.
 - [Code & Docs](https://exa.ai/docs/search/data/code.md): Find code, technical documentation, and implementation guidance with Exa Search.
 - [Companies & People](https://exa.ai/docs/search/data/companies-people.md): Find companies, professional profiles, and the relationships between them with Exa Search. Covers people search, company search, and recruiting.
 - [Financial Markets](https://exa.ai/docs/search/data/financial.md): Find market data, filings, earnings calls, and economic releases with Exa Search.
@@ -82,9 +84,10 @@
 - [Browserbase](https://exa.ai/docs/integrations/browserbase.md): Combine Exa company search with Browserbase browser automation for job application workflows.
 - [Pricing](https://exa.ai/docs/admin/pricing.md): Pay-as-you-go rates for Exa Search, Contents, Answer, Monitors, Agent, and Websets
 - [Billing and Rate Limits](https://exa.ai/docs/admin/billing.md): Manage Exa credits, invoices, and API rate limits.
-- [Managing Your Team](https://exa.ai/docs/admin/team-management.md): Create a team for your organization, invite members, and manage billing in the Exa dashboard.
+- [Team Management](https://exa.ai/docs/admin/team-management.md): Create a team for your organization, invite members, and manage billing in the Exa dashboard.
 - [Security Overview](https://exa.ai/docs/admin/security/overview.md): Exa security, compliance, and regional access information.
 - [Zero Data Retention](https://exa.ai/docs/admin/security/zero-data-retention.md): ZDR availability across Exa products, and how a team turns on Zero Data Retention (ZDR).
+- [EU Data Residency](https://exa.ai/docs/admin/security/eu-data-residency.md): Send Exa Search and Contents requests to the EU endpoint, api.eu.exa.ai, so they are processed in the European Union.
 - [HIPAA](https://exa.ai/docs/admin/security/hipaa.md): Use HIPAA compliance mode for eligible cached retrieval requests.
 - [Enterprise Managed Auth for MCP](https://exa.ai/docs/admin/mcp-enterprise-managed-auth.md): Set up Enterprise Managed Auth (EMA) so supported MCP clients connect to Exa MCP through your identity provider, including Okta Cross App Access (XAA).
 - [Status Page](https://exa.ai/docs/admin/status.md): Live availability, active incidents, and uptime history for Exa services.

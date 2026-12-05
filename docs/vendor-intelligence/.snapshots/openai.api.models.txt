@@ -14,7 +14,7 @@ Primary navigation
 Search docs
 Suggested
 responses create reasoning_effort realtime prompt caching
-Overview Models Agents Tools Audio & voice Production API reference
+Overview Models Agents Tools Audio & voice Production Training API reference
 Docs Models
 Get started
 Quickstart
@@ -47,20 +47,13 @@ Supported countries
 OpenAI Crawlers
 Terms and policies
 Legacy APIs
-Agent Builder Overview
-Migration guide
-Node reference
-Safety in building agents
-Evals Getting started
-Working with evals
-Prompt optimizer
-External models
-Graders
+Migrate from Agent Builder
+Migrate from Evals
 Fine-tuning Optimization cycle
 Supervised fine-tuning
 Vision fine-tuning
-Direct preference optimization
 Best practices
+Graders
 Assistants API Migration guide
 Model catalog
 Choose a model
@@ -99,6 +92,7 @@ Architecture
 Configuring Agents
 Sessions Run and continue sessions
 Events and items
+Memory and history
 Manage sessions
 Scheduled automations
 Automatic review
@@ -135,10 +129,10 @@ Integrations and observability
 Evaluate agent workflows
 ChatKit
 Overview
+Server setup
 Customize
 Widgets
 Actions
-Advanced integrations
 Search and retrieval
 Web search
 File search
@@ -243,10 +237,14 @@ SPIFFE
 Idira
 IP egress ranges
 Operations
+Health alerts
 Rate limits
 Spend limits
 Admin APIs
 Error codes
+Training
+Agents API
+GPT-Live
 Docs Overview
 Core concepts
 Plugin architecture
@@ -277,6 +275,7 @@ Guides
 UI guidelines
 Optimize Metadata
 Submit a Claude Code plugin
+Widget origin migration
 Security & Privacy
 Troubleshooting
 Resources
@@ -287,6 +286,7 @@ Plugin UI reference
 Checkout API reference
 Identity
 On your website
+In your iOS or Android app
 In your ChatGPT plugin
 Account security notification
 ChatGPT plan usage
@@ -322,21 +322,16 @@ Campaign Management
 Bidding & Budgets
 Targeting
 Product Feeds
+Upload creative assets
 Hotel Feeds (limited beta)
 Conversion Tracking
 Reporting
+Insights queries
 Troubleshooting
 Account Management
 API Reference
+Introduction
 Authentication
-Ad Account
-Audit Logs
-Campaigns
-Ad Groups
-Ads
-Insights
-Files
-Conversion Setup
 Get started
 Trigger workspace agent runs
 Authenticate with Workspace Agent access tokens
@@ -681,13 +676,9 @@ Realtime & audio
 Models for realtime, speech, and audio workflows.
 GPT-Live-1.1
 Full-duplex voice model for multilingual conversations.
-GPT-Live-1
-Our premier model for natural, expressive voice conversations with smooth interruption handling.
 GPT-Realtime-2.1
 Reasoning model with tool use
 GPT-Realtime-2.1 mini
-Reasoning model with tool use
-GPT-Realtime-2
 Reasoning model with tool use
 GPT-Realtime-Translate
 Streaming speech-to-speech translation model
@@ -764,17 +755,23 @@ GPT-Image-2
 Deprecated
 State-of-the-art image generation model
 GPT Image 1.5
-Deprecated
-Our previous image generation model
+Shut down
+Retired image generation model
 chatgpt-image-latest
-Deprecated
-Previous image model used in ChatGPT.
+Shut down
+Retired image generation model
 GPT Image 1
 Shut down
 Retired image generation model
 GPT Image 1 mini
+Shut down
+Retired image generation model
+GPT-Live-1
 Deprecated
-A cost-efficient version of GPT Image 1
+Full-duplex voice model for natural conversations with smooth interruption handling.
+GPT-Realtime-2
+Deprecated
+Reasoning model with tool use
 GPT-Realtime
 Deprecated
 Model capable of realtime text and audio inputs and outputs
