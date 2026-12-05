@@ -29,6 +29,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 /**
@@ -137,6 +138,125 @@ export function inspectCommit({ subject = '', body = '', parents = [] } = {}) {
 
   if (reasons.length === 0) return { ok: true, skipped: false };
   return { ok: false, skipped: false, reasons, subject };
+}
+
+/**
+ * COMMIT-TIME MODE (UNI-3797). `--message-file <path>` judges the message git is about to
+ * commit, so the convention is enforced when the commit is made instead of in CI or 12
+ * minutes into a release gate's CI mirror. It goes through inspectCommit, never a copy of
+ * its rules, so it accepts exactly what the range check above accepts.
+ *
+ * The file is what git hands a commit-msg hook, BEFORE git's own clean-up. Whether git
+ * then drops comment lines depends on the clean-up mode (`-m` keeps them, the editor drops
+ * them), which a hook cannot see. So the message is judged both ways and refused only when
+ * BOTH readings fail: the hook never refuses a message CI would accept. The price is that a
+ * message valid only with its comment lines kept can pass here and still fail in CI, which
+ * remains the backstop. Nothing is cut at git's scissors line either: git cuts there only
+ * when the message went through the editor (`--cleanup=scissors` is ignored with -m/-F), and
+ * a hook cannot tell, so cutting could refuse a message CI accepts. The subject is the first
+ * paragraph joined with spaces, as `git log %s` gives the range check.
+ */
+export function parseMessageText(text, { commentChar = '#', stripComments = true } = {}) {
+  const kept = [];
+  for (const raw of String(text ?? '').replace(/\r\n/g, '\n').split('\n')) {
+    if (stripComments && raw.startsWith(commentChar)) continue;
+    kept.push(raw.replace(/\s+$/, ''));
+  }
+  while (kept.length && kept[0] === '') kept.shift();
+  while (kept.length && kept[kept.length - 1] === '') kept.pop();
+  const blank = kept.indexOf('');
+  const subject = (blank === -1 ? kept : kept.slice(0, blank)).join(' ');
+  const body = blank === -1 ? '' : kept.slice(blank + 1).join('\n');
+  return { subject, body };
+}
+
+/**
+ * Judge one message. A merge in progress (MERGE_HEAD present) has no parents yet at hook
+ * time, so it is passed in; the range check skips merges by their two parents.
+ */
+export function inspectMessage({ text, mergeInProgress = false, commentChar = '#' }) {
+  const parents = mergeInProgress ? ['MERGE_HEAD', 'HEAD'] : [];
+  const stripped = inspectCommit({ ...parseMessageText(text, { commentChar, stripComments: true }), parents });
+  if (stripped.ok) return stripped;
+  const kept = inspectCommit({ ...parseMessageText(text, { commentChar, stripComments: false }), parents });
+  return kept.ok ? kept : stripped;
+}
+
+/** The first line of scripts/git-hooks/commit-msg's header; the installer and status look for it. */
+export const HOOK_MARKER = 'unite-group-commit-msg-hook';
+/** A hand-back hook in a global core.hooksPath that runs <git-common-dir>/hooks/commit-msg carries this. */
+export const DELEGATOR_MARKER = 'commit-msg-delegator';
+
+/**
+ * Is the commit-time check installed, and will git reach it? Three states:
+ *   active                 our hook is in the shared hooks folder and git runs it (directly,
+ *                          or through a commit-msg hand-back in core.hooksPath);
+ *   installed-not-reached  our hook is there, but core.hooksPath points at a folder with no
+ *                          hand-back, so git never runs it;
+ *   not-installed          our hook is not in the shared hooks folder.
+ * `git` runs git with the given args in the checkout and returns trimmed stdout, throwing on failure.
+ */
+export function commitMsgHookStatus({ git, readText = defaultReadText }) {
+  const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  const repoHook = `${common}/hooks/commit-msg`;
+  if (!(readText(repoHook) ?? '').includes(HOOK_MARKER)) {
+    return { state: 'not-installed', repoHook };
+  }
+  const effective = git(['rev-parse', '--path-format=absolute', '--git-path', 'hooks/commit-msg']);
+  if (effective === repoHook || (readText(effective) ?? '').includes(DELEGATOR_MARKER)) {
+    return { state: 'active', repoHook, effective };
+  }
+  return { state: 'installed-not-reached', repoHook, effective };
+}
+
+function defaultReadText(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+export function describeHookStatus(status) {
+  if (status.state === 'active') return 'Commit-msg hook: active (a message CI would refuse is refused at commit time).';
+  if (status.state === 'installed-not-reached') {
+    return `Commit-msg hook: INSTALLED BUT NOT REACHED. git runs ${status.effective}, which does not hand back to ` +
+      `${status.repoHook}. Re-run the pr-release-gate installer to add the commit-msg hand-back.`;
+  }
+  return 'Commit-msg hook: NOT INSTALLED. Run `npm run hooks:install` so a bad commit message is caught when you commit.';
+}
+
+function messageFileMain({ argv, git }) {
+  const path = argv[1];
+  if (!path) {
+    console.error('COMMIT MESSAGE GUARD: --message-file needs a path');
+    return 1;
+  }
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (err) {
+    console.error(`COMMIT MESSAGE GUARD: cannot read ${path}: ${err instanceof Error ? err.message : err}`);
+    return 1;
+  }
+  const quiet = (args) => {
+    try {
+      return git(args).trim();
+    } catch {
+      return '';
+    }
+  };
+  const mergeInProgress = quiet(['rev-parse', '--verify', '--quiet', 'MERGE_HEAD']) !== '';
+  const configured = quiet(['config', '--get', 'core.commentChar']);
+  const commentChar = configured && configured !== 'auto' ? configured : '#';
+  const result = inspectMessage({ text, mergeInProgress, commentChar });
+  if (result.ok) return 0;
+  console.error('COMMIT MESSAGE CONVENTION FAILED — nexus-conventions require');
+  console.error('a Linear ref on the subject and a Gate: line in the body:\n');
+  console.error(formatViolation({ sha: null, subject: result.subject, reasons: result.reasons }).replace('(unknown)', '(this commit)'));
+  console.error('\nExample:');
+  for (const line of COMMIT_EXAMPLE_LINES) console.error(line ? `  ${line}` : '');
+  return 1;
 }
 
 export function inspectCommits(commits) {
@@ -250,6 +370,8 @@ export function main({
   env = process.env,
   git = (args) => defaultGit(args, cwd),
 } = {}) {
+  if (argv[0] === '--message-file') return messageFileMain({ argv, git });
+
   const range = resolveRange({
     argv,
     env,

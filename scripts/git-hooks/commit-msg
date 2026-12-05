@@ -1,0 +1,22 @@
+#!/bin/sh
+# unite-group-commit-msg-hook (UNI-3797)
+#
+# Refuses a commit whose message CI's commit-message check would refuse: no Linear ref on
+# the subject, or no Gate: line in the body. It runs THIS checkout's own checker, so it
+# accepts exactly what CI accepts.
+#
+# Installed into the repository's shared hooks folder (git rev-parse --git-common-dir) by
+# `npm run hooks:install`, so it covers every worktree. On a machine whose global
+# core.hooksPath points elsewhere, it runs only through a commit-msg hand-back there that
+# runs <git-common-dir>/hooks/commit-msg; `npm run preflight` says which state you are in.
+top=$(git rev-parse --show-toplevel) || exit 1
+checker="$top/scripts/check-commit-messages.mjs"
+if [ ! -f "$checker" ] || ! grep -q -- '--message-file' "$checker"; then
+  echo "commit-msg: this checkout's checker predates commit-time checks; message not checked here (CI still checks it)." >&2
+  exit 0
+fi
+if ! command -v node >/dev/null 2>&1; then
+  echo "commit-msg: node is not on PATH, so the commit message cannot be checked. Refusing the commit; put node on PATH and commit again." >&2
+  exit 1
+fi
+exec node "$checker" --message-file "$1"
