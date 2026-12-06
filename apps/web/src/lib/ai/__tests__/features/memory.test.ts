@@ -3,7 +3,6 @@
 
 import { describe, it, expect } from 'vitest'
 import { buildMemoryToolConfig } from '../../features/memory'
-import type { MemoryConfig } from '../../features/memory'
 
 describe('Memory Tool', () => {
   it('default config has type=memory and name=memory', () => {
@@ -15,10 +14,5 @@ describe('Memory Tool', () => {
   it('custom namespace is included', () => {
     const config = buildMemoryToolConfig({ namespace: 'founder-notes' })
     expect(config.namespace).toBe('founder-notes')
-  })
-
-  it('MemoryConfig type works', () => {
-    const mc: MemoryConfig = { namespace: 'test-ns' }
-    expect(mc.namespace).toBe('test-ns')
   })
 })

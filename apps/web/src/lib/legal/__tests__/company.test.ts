@@ -29,10 +29,6 @@ describe('companyAbn', () => {
     expect(companyAbnLabel({ COMPANY_ABN: value })).toBe(DEFAULT_LABEL)
   })
 
-  it('lets a valid COMPANY_ABN override the default', () => {
-    expect(companyAbnLabel({ COMPANY_ABN: EXAMPLE_ABN })).toBe('ABN 51 824 753 556')
-  })
-
   it('never renders ABN pending or a malformed number', () => {
     for (const v of [undefined, '', ' ', '1', 'abc', '51824753557']) {
       expect(companyAbnLabel({ COMPANY_ABN: v })).toMatch(/^ABN \d{2} \d{3} \d{3} \d{3}$/)

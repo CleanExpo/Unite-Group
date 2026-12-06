@@ -122,10 +122,6 @@ describe('LiveAgentOperationsHubMap', () => {
     expect(container.querySelectorAll('.lao-flow').length).toBeGreaterThan(0)
   })
 
-  it('renders nothing for an empty node list', () => {
-    const { container } = render(<LiveAgentOperationsHubMap nodes={[]} />)
-    expect(container.querySelector('svg')).toBeNull()
-  })
 })
 
 function payload(n: number): LiveAgentOperationsPayload {

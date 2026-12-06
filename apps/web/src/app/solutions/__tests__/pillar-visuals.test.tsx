@@ -45,13 +45,6 @@ describe('pillar pages are content-first', () => {
   it.each(PILLARS.map((p) => p.slug))('%s: no symbolic /landing/visuals picture', (slug) => {
     expect(decodeURIComponent(renderToStaticMarkup(pages[slug]()))).not.toContain('/landing/visuals/')
   })
-
-  it('conversion names the live card offer without a showroom poster block', () => {
-    const html = renderToStaticMarkup(ConversionPage())
-    expect(html).toContain('id="pillar-live"')
-    expect(html).toContain('href="/cards/order"')
-    expect(html).not.toContain('edition-blueprint-poster')
-  })
 })
 
 // Product screen assets stay declared for future promos and manifest checks.

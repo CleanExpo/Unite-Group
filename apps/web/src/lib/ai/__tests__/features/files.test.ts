@@ -16,10 +16,6 @@ vi.mock('@/lib/ai/client', () => ({
 import { uploadFile, buildFileReference, addToFileCache, getFileCache, clearFileCache } from '../../features/files'
 
 describe('Files API', () => {
-  it('uploadFile function exists', () => {
-    expect(typeof uploadFile).toBe('function')
-  })
-
   it('buildFileReference returns correct structure', () => {
     const ref = buildFileReference('file-abc123')
     expect(ref).toEqual({

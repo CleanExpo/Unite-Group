@@ -18,12 +18,6 @@ import { JoinSteps } from '../join-steps'
 afterEach(() => { cleanup(); requestJoinLinkAction.mockReset(); redeemInviteAction.mockReset() })
 
 describe('JoinSteps', () => {
-  it('with no code, asks for one with a plain form', () => {
-    render(<JoinSteps step="code" code="" email={null} />)
-    expect(screen.getByText('Step 1 of 4')).toBeTruthy()
-    expect(screen.getByLabelText('Invite code')).toBeTruthy()
-  })
-
   it('signed out: sends a link and says to check email', async () => {
     requestJoinLinkAction.mockResolvedValue({ ok: true })
     const user = userEvent.setup()

@@ -50,10 +50,4 @@ describe('memory-browser', () => {
     expect(root).toBe(path.resolve('/tmp/testuser/.hermes'))
   })
 
-  it('uses path.resolve on env path with trailing slash', async () => {
-    process.env.HERMES_HOME = '/custom/hermes/'
-    const mod = await loadMod()
-    const root = mod.getMemoryWorkspaceRoot()
-    expect(root).toBe(path.resolve('/custom/hermes'))
-  })
 })

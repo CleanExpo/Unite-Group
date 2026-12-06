@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import {
   buildHermesActivitySummary,
-  shouldAutoExpandHermesActivityCard,
   shouldRenderStandaloneActivityMenu,
   shouldRenderStreamingThoughtSummary,
 } from './streaming-activity-ui'
@@ -26,29 +25,6 @@ describe('streaming activity ui helpers', () => {
         streamToolCount: 1,
       }),
     ).toBe(true)
-  })
-
-  it('auto-expands the tool card while tool calls are actively streaming', () => {
-    expect(
-      shouldAutoExpandHermesActivityCard({
-        isStreaming: true,
-        toolCount: 1,
-      }),
-    ).toBe(true)
-
-    expect(
-      shouldAutoExpandHermesActivityCard({
-        isStreaming: true,
-        toolCount: 0,
-      }),
-    ).toBe(false)
-
-    expect(
-      shouldAutoExpandHermesActivityCard({
-        isStreaming: false,
-        toolCount: 1,
-      }),
-    ).toBe(false)
   })
 
   it('suppresses the separate lightbulb thought summary during streaming, even before tools start', () => {

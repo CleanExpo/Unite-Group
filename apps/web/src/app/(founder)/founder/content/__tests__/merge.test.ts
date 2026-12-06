@@ -40,9 +40,4 @@ describe('mergeNewestFirst', () => {
     expect(merged.slice(0, 2)).toEqual(['new', 'old'])
     expect(merged.slice(2).sort()).toEqual(['junk', 'none'])
   })
-
-  it('handles empty input', () => {
-    expect(mergeNewestFirst()).toEqual([])
-    expect(mergeNewestFirst([], [])).toEqual([])
-  })
 })

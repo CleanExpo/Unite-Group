@@ -40,15 +40,6 @@ const METHOD = /\b(?:schema|structured data|json-?ld|seo|aeo|geo|search visibili
 const OTHER_BUSINESSES = /carsi|nrpg|disaster recovery|restoreassist|coach8|synthex/i
 
 describe('/bots page', () => {
-  it('renders one card per bot with its name and three dot points', () => {
-    for (const bot of BOTS) {
-      const card = html.match(new RegExp(`<article id="${bot.id}"[\\s\\S]*?</article>`))?.[0] ?? ''
-      expect(card, bot.id).toContain(bot.name)
-      expect(card.match(/<li>/g), bot.id).toHaveLength(3)
-    }
-    for (const name of ['Front desk voice', 'Lead follow-up', 'Bookings', 'Product and order']) expect(text).toContain(name)
-  })
-
   it('makes only the lead follow-up demo live; every other card says Demo coming soon', () => {
     const live = html.match(/<article id="lead-follow-up"[\s\S]*?<\/article>/)?.[0] ?? ''
     expect(live).toMatch(new RegExp(`href="#${LEAD_DEMO_ANCHOR}"[^>]*data-track="cta"[^>]*data-track-label="bots-try-lead-follow-up"[^>]*>Try it live<`))

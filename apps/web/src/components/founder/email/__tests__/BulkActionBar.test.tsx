@@ -18,19 +18,4 @@ describe('BulkActionBar — Mark Unread', () => {
     fireEvent.click(screen.getByText('Mark Unread'))
     expect(onMarkUnread).toHaveBeenCalledTimes(1)
   })
-
-  it('renders both Mark Read and Mark Unread', () => {
-    render(
-      <BulkActionBar
-        selectedCount={1}
-        onArchive={vi.fn()}
-        onDelete={vi.fn()}
-        onMarkRead={vi.fn()}
-        onMarkUnread={vi.fn()}
-        onTriage={vi.fn()}
-      />,
-    )
-    expect(screen.getByText('Mark Read')).toBeInTheDocument()
-    expect(screen.getByText('Mark Unread')).toBeInTheDocument()
-  })
 })

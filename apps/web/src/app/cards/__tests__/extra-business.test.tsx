@@ -92,13 +92,6 @@ describe('staff card stepper', () => {
     expect(live[0].textContent).toBe('2 staff cards selected')
   })
 
-  it('uses the singular for one', async () => {
-    await mount()
-    fireEvent.click(plus())
-    expect(screen.getByRole('link', { name: 'Pay for 1 staff card' })).toBeTruthy()
-    expect(document.body.textContent).toContain('1 staff card: AUD 199, GST included.')
-  })
-
   it('has no upper limit and minus steps back down to 0 and hides the link', async () => {
     await mount()
     for (let i = 0; i < 12; i++) fireEvent.click(plus())

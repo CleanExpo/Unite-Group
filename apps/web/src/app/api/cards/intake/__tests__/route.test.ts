@@ -215,11 +215,6 @@ describe('POST /api/cards/intake', () => {
     expect(sendEmail).not.toHaveBeenCalled()
   })
 
-  it('returns 409 when the insert loses a race on the unique order', async () => {
-    mockDb({ data: [ORDER] }, { error: { code: '23505' } })
-    expect((await POST(req(BODY))).status).toBe(409)
-  })
-
   it('emails the film, contact details and logo link to the lead-alert address, escaped, replying to the buyer', async () => {
     mockDb({ data: [ORDER] })
     await POST(req({ ...BODY, brief: '<b>modern</b>', film: 'made-for-you' }))

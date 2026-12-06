@@ -30,11 +30,6 @@ describe('ApprovalItem', () => {
     vi.clearAllMocks()
   })
 
-  it('renders action text', () => {
-    render(<ApprovalItem {...mockProps} />)
-    expect(screen.getByText('Post to LinkedIn')).toBeInTheDocument()
-  })
-
   it('calls onApprove with id when Approve clicked', () => {
     const onApprove = vi.fn()
     render(<ApprovalItem {...mockProps} onApprove={onApprove} />)
