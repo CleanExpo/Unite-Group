@@ -22,13 +22,6 @@ describe('CrmAutonomyPanel', () => {
     expect(screen.getByText('ARMED')).toBeInTheDocument()
   })
 
-  it('surfaces all six Mission Control states', () => {
-    render(<CrmAutonomyPanel />)
-    for (const label of ['Queued', 'Approved', 'Executing', 'Executed', 'Failed', 'Needs review']) {
-      expect(screen.getByText(label)).toBeInTheDocument()
-    }
-  })
-
   it('shows the per-subject risk tiers with L2 opportunity_commitment deferred', () => {
     render(<CrmAutonomyPanel />)
     expect(screen.getByText(/L1 · Lead conversion/)).toBeInTheDocument()

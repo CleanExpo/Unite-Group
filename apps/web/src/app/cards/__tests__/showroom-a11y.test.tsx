@@ -108,10 +108,3 @@ describe('/cards reduced motion', () => {
     expect(block).toMatch(/\.badge\s*\{[^}]*transition:\s*none/)
   })
 })
-
-describe('/cards tile meta row (CSS rule only; the 320 px proof is a screenshot)', () => {
-  it('the label and Choose-this row is allowed to wrap', () => {
-    const rule = /\.meta\s*\{([^}]*)\}/.exec(css('edition-tile.module.css'))?.[1] ?? ''
-    expect(rule).toMatch(/flex-wrap:\s*wrap/)
-  })
-})

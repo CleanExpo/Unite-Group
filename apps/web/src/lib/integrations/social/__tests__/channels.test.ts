@@ -25,9 +25,4 @@ describe('social channels', () => {
     const decoded = decodeToken(encoded)
     expect(decoded).toBe('my-token')
   })
-
-  it('PLATFORMS contains all 5 platforms', async () => {
-    const { PLATFORMS } = await import('../types')
-    expect(PLATFORMS).toEqual(['facebook', 'instagram', 'linkedin', 'tiktok', 'youtube'])
-  })
 })

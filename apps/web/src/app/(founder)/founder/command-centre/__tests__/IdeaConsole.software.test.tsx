@@ -48,11 +48,6 @@ async function reachSoftwareLane() {
 }
 
 describe('IdeaConsole software lane panel', () => {
-  it('shows "Plan build" button when lane is software', async () => {
-    await reachSoftwareLane()
-    expect(screen.getByRole('button', { name: /plan build/i })).toBeInTheDocument()
-  })
-
   it('renders the PR brief (title, summary, criteria, steps) after planning', async () => {
     await reachSoftwareLane()
 

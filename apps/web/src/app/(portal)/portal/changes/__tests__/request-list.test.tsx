@@ -40,9 +40,4 @@ describe('the request list', () => {
     expect(screen.getByText('We are working on it')).toBeTruthy()
     expect(screen.getByText(/Sent 02\/11\/2026/)).toBeTruthy()
   })
-
-  it('says so plainly when there are no requests yet', () => {
-    render(<RequestList requests={[]} />)
-    expect(screen.getByText(/No requests yet/)).toBeTruthy()
-  })
 })

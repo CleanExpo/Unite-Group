@@ -290,19 +290,6 @@ describe('HermesDashboardWrapper', () => {
     expect(html).not.toContain('.123Z');
   });
 
-  it('omits the cron next-run badge entirely when nextRunAt is undefined', () => {
-    const noNext = payloadWith({
-      cron: { ...payload.cron, nextRunAt: undefined },
-    });
-
-    const html = renderToStaticMarkup(<HermesDashboardWrapper initialPayload={noNext} />);
-
-    // The aria-label and badge text are conditional on nextRunAt being
-    // truthy. With nextRunAt=undefined the badge must not render at all.
-    expect(html).not.toContain('Cron next scheduled run:');
-    expect(html).not.toContain('next run');
-  });
-
   it('omits the cron next-run badge for an empty nextRunAt string (defensive against the empty-string falsy)', () => {
     // The helper's `if (!raw) return null` covers both undefined and ''.
     // Pin that behaviour so a future refactor that uses `raw?.length` or

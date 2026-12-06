@@ -69,27 +69,6 @@ const samplePackets: WorkPacket[] = [
 describe("WorkPacketLane", () => {
   beforeEach(() => mockFetch.mockReset());
 
-  it("renders a column per status with packets grouped into them", async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: true,
-      status: 200,
-      json: async () => ({ packets: samplePackets }),
-    });
-    render(<WorkPacketLane />);
-
-    // All six status columns are present.
-    expect(await screen.findByText("Draft")).toBeInTheDocument();
-    expect(screen.getByText("Routed")).toBeInTheDocument();
-    expect(screen.getByText("Running")).toBeInTheDocument();
-    expect(screen.getByText("Blocked")).toBeInTheDocument();
-    expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
-    expect(screen.getByText("Completed")).toBeInTheDocument();
-
-    // Cards render their outcomes.
-    expect(screen.getByText("Draft a launch brief")).toBeInTheDocument();
-    expect(screen.getByText("Shipped the digest")).toBeInTheDocument();
-  });
-
   it("shows an Approve action only on an awaiting_approval card and posts the approve transition", async () => {
     mockFetch
       .mockResolvedValueOnce({

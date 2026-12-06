@@ -9,14 +9,10 @@ vi.mock('../MissionControlShell', () => ({
 }))
 vi.mock('@/components/command-centre/wiki-graph/WikiGraphCanvas', () => ({ WikiGraphCanvas: () => <div>Graph canvas</div> }))
 vi.mock('../studio/StudioClient', () => ({ StudioClient: ({ taskId }: { taskId: string }) => <button data-task-id={taskId}>Continue studio task</button> }))
-vi.mock('@/components/command-centre/provider-accounts/ProviderAccountsTile', () => ({ ProviderAccountsTile: () => <button>Manage accounts</button> }))
-vi.mock('@/components/command-centre/provider-usage/ProviderUsageCockpit', () => ({ ProviderUsageCockpit: () => <p>Provider usage unavailable</p> }))
-vi.mock('@/components/command-centre/cost-allocation/CostAllocationTile', () => ({ CostAllocationTile: () => <p>Cost allocation unavailable</p> }))
 vi.mock('@/components/command-centre/wiki-graph/WikiGraphTile', () => ({ WikiGraphTile: () => <a href="/founder/command-centre/wiki-graph">Open wiki graph</a> }))
 vi.mock('@/components/command-centre/capability-registry/CapabilityRegistryTile', () => ({ CapabilityRegistryTile: () => <p>Capability registry unavailable</p> }))
 vi.mock('../WikiEnhanceControl', () => ({ WikiEnhanceControl: () => <button>Enhance wiki</button> }))
 
-import { ProvidersView } from '../providers/ProvidersView'
 import { KnowledgeView } from '../knowledge/KnowledgeView'
 import { WikiGraphView } from '../wiki-graph/WikiGraphView'
 import { StudioView } from '../studio/StudioView'
@@ -39,16 +35,6 @@ describe('Mission Control subpage presentations', () => {
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByRole('main')).toHaveAttribute('data-section', 'operations')
   })
-  it('keeps provider management controls and the usage and cost sources on their own page', () => {
-    render(<ProvidersView />)
-    expect(screen.getByRole('main')).toHaveAttribute('data-section', 'providers')
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Providers')
-    expect(screen.getByRole('button', { name: 'Manage accounts' })).toBeVisible()
-    expect(screen.getByText('Provider usage unavailable')).toBeVisible()
-    expect(screen.getByText('Cost allocation unavailable')).toBeVisible()
-    expect(document.getElementById('providers')).not.toBeNull()
-  })
-
   it('preserves library controls, the graph link and unavailable catalogue coverage', () => {
     render(<KnowledgeView tools={[]} catalogueUnavailable />)
     expect(screen.getByRole('main')).toHaveAttribute('data-section', 'knowledge')

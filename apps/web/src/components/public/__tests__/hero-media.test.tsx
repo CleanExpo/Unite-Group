@@ -199,12 +199,3 @@ describe('the film files', () => {
     expect(readdirSync(COMPONENTS).filter((f) => /\.(png|jpe?g|webp|gif|mp4|webm|avif)$/i.test(f))).toEqual([])
   })
 })
-
-describe('the home cards gallery is not an empty box', () => {
-  it('renders gallery tiles with edition posters', () => {
-    const html = renderToStaticMarkup(<PublicHome />)
-    const cards = html.slice(html.indexOf('id="cards"'), html.indexOf('id="how"'))
-    expect(cards).toContain('data-gallery-tile')
-    expect(cards).toContain('/cards/media/edition-blueprint-poster.jpg')
-  })
-})

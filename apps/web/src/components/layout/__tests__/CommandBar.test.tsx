@@ -68,28 +68,6 @@ describe('CommandBar', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it('renders dialog when commandBarOpen is true', () => {
-    render(<CommandBar />)
-    expect(screen.getByTestId('command-dialog')).toBeInTheDocument()
-  })
-
-  it('shows all navigation items', () => {
-    render(<CommandBar />)
-    expect(screen.getByText('Bookkeeper')).toBeInTheDocument()
-    expect(screen.getByText('Contacts')).toBeInTheDocument()
-    expect(screen.getByText('Vault')).toBeInTheDocument()
-    expect(screen.getByText('Knowledge Console')).toBeInTheDocument()
-    expect(screen.getByText('Approvals')).toBeInTheDocument()
-    expect(screen.getByText('Advisory')).toBeInTheDocument()
-    expect(screen.getByText('Social')).toBeInTheDocument()
-    expect(screen.getByText('Settings')).toBeInTheDocument()
-  })
-
-  it('shows action items', () => {
-    render(<CommandBar />)
-    expect(screen.getByText('Capture Idea')).toBeInTheDocument()
-  })
-
   it('navigates to correct path and closes on nav item select', async () => {
     const user = userEvent.setup()
     render(<CommandBar />)

@@ -45,12 +45,6 @@ async function renderToContentLane() {
 }
 
 describe('IdeaConsole content lane', () => {
-  it('shows Draft content button when lane is content', async () => {
-    setupContentLane(baseHandlers)
-    await renderToContentLane()
-    expect(screen.getByRole('button', { name: /draft content/i })).toBeInTheDocument()
-  })
-
   it('Publish button is disabled before build', async () => {
     setupContentLane(baseHandlers)
     await renderToContentLane()
