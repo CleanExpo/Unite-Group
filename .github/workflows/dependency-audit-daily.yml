@@ -1,0 +1,55 @@
+name: Dependency audit (daily, main)
+
+# UNI-3790. A newly published advisory can turn the lockfile audit red on main
+# while no PR is open (UNI-3704 03/12, UNI-3778 04/12, UNI-3788 05/12/2026). Each
+# time it was found late, by a release's CI mirror. This runs the SAME audit
+# command as ci.yml's dependency-audit job, once a day and on demand, so a red
+# result shows up the day the advisory lands.
+#
+# Read-only: contents: read, no secrets, no write token. A red run is reported by
+# GitHub's failed-run notification, which for a scheduled workflow goes to the
+# user who created it or last changed its cron line.
+# Scheduled and manual runs use the copy of this file on the default branch only.
+# Cost: one short ubuntu job a day.
+
+on:
+  schedule:
+    - cron: '30 20 * * *' # 06:30 AEST / 07:30 AEDT
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-daily
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "24"
+
+jobs:
+  dependency-audit:
+    name: Active lockfiles — daily high-severity dependency audit
+    if: github.repository == 'CleanExpo/Unite-Group'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Keep this line identical to ci.yml's audit step; change both together.
+      - name: Audit every tracked JavaScript lockfile
+        run: node scripts/audit-active-lockfiles.mjs --output dependency-audit-results.json
+
+      - name: Upload dependency audit matrix
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: dependency-audit-results-daily
+          path: dependency-audit-results.json
+          retention-days: 14
