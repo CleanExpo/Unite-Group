@@ -77,6 +77,7 @@ for (const exitCode of [0, 7]) {
     mkdirSync(dirname(runner), { recursive: true });
     mkdirSync(resolve(fixture, 'scripts/lib'), { recursive: true });
     copyFileSync(resolve(repoRoot, 'scripts/preflight.mjs'), runner);
+    copyFileSync(resolve(repoRoot, 'scripts/check-commit-messages.mjs'), resolve(fixture, 'scripts/check-commit-messages.mjs'));
     const jobsUrl = pathToFileURL(resolve(repoRoot, 'scripts/lib/preflight-jobs.mjs')).href;
     writeFileSync(resolve(fixture, 'scripts/lib/preflight-jobs.mjs'), `
       import * as actual from ${JSON.stringify(jobsUrl)};
@@ -101,6 +102,8 @@ for (const exitCode of [0, 7]) {
     assert.ok(result.stdout.includes(`PREFLIGHT_CHILD_CWD=${realpathSync(fixture)}`), result.stdout + result.stderr);
     assert.match(result.stdout, exitCode === 0 ? /PASS\s+npm child probe/ : /FAIL \([^\n]+\) — exit 7/);
     assert.doesNotMatch(result.stdout, /could not run npm/);
+    // UNI-3797: preflight always states the commit-time hook state (here UNKNOWN: the fixture is no git repo).
+    assert.match(result.stdout, /^Commit-msg hook: (active|INSTALLED BUT NOT REACHED|NOT INSTALLED|UNKNOWN)/m);
   });
 }
 

@@ -44,6 +44,7 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JOBS, UNREPRODUCIBLE, buildJobInvocation, jobMatches } from './lib/preflight-jobs.mjs';
+import { commitMsgHookStatus, describeHookStatus } from './check-commit-messages.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -125,6 +126,13 @@ if (skipped.length) {
 }
 console.log('Not reproducible locally (CI will still run these):');
 for (const [job, why] of Object.entries(UNREPRODUCIBLE)) console.log(`   ! ${job} — ${why}`);
+// UNI-3797: say whether a bad commit message is caught at commit time, so a missing or
+// unreached hook is visible here instead of being found later by CI.
+try {
+  console.log(describeHookStatus(commitMsgHookStatus({ git: (args) => git(args) })));
+} catch (err) {
+  console.log(`Commit-msg hook: UNKNOWN (could not read git state: ${err instanceof Error ? err.message : err})`);
+}
 console.log('─'.repeat(72));
 
 if (listOnly) process.exit(0);
