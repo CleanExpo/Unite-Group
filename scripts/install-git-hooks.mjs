@@ -10,15 +10,16 @@
  * committing checkout's own scripts/check-commit-messages.mjs, so it stays current as
  * the checker changes and needs re-installing only when the shim itself changes.
  *
- * A hook already there that is not ours is backed up to
- * `commit-msg.before-unite-group-<time>` and named on the output, never overwritten silently.
- * Running it again replaces our own earlier copy in place.
+ * A hook already there is kept only when it is byte-identical to our shim (nothing to do).
+ * Anything else, including an older copy of ours or a foreign hook that merely mentions the
+ * marker, is backed up to `commit-msg.before-unite-group-<time>` and named on the output,
+ * never overwritten silently. Ownership is decided by exact content, never by a substring.
  */
 import { execFileSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOOK_MARKER, commitMsgHookStatus, describeHookStatus } from './check-commit-messages.mjs';
+import { commitMsgHookStatus, describeHookStatus } from './check-commit-messages.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const source = join(here, 'git-hooks', 'commit-msg');
@@ -30,7 +31,7 @@ const hooks = join(common, 'hooks');
 const target = join(hooks, 'commit-msg');
 mkdirSync(hooks, { recursive: true });
 
-if (existsSync(target) && !readFileSync(target, 'utf8').includes(HOOK_MARKER)) {
+if (existsSync(target) && !readFileSync(target).equals(readFileSync(source))) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backup = `${target}.before-unite-group-${stamp}`;
   renameSync(target, backup);

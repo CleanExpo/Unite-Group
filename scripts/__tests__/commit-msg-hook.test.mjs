@@ -196,6 +196,31 @@ test('the installer writes into the shared hooks folder and backs up a foreign h
   assert.match(r.stdout + r.stderr, /backed up/);
 });
 
+test('a foreign hook that merely mentions the marker is backed up, not overwritten', (t) => {
+  const { repo } = makeRepo(t, { install: false });
+  const hooks = join(repo, '.git', 'hooks');
+  mkdirSync(hooks, { recursive: true });
+  const foreign = '#!/bin/sh\n# runs before unite-group-commit-msg-hook\necho FOREIGN_VALIDATION_RAN\n';
+  writeFileSync(join(hooks, 'commit-msg'), foreign);
+  chmodSync(join(hooks, 'commit-msg'), 0o755);
+  const r = spawnSync(process.execPath, ['scripts/install-git-hooks.mjs'], { cwd: repo, env: ENV, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(readFileSync(join(hooks, 'commit-msg'), 'utf8'), readFileSync(HOOK, 'utf8'));
+  const backups = readdirSync(hooks).filter((f) => f.startsWith('commit-msg.before-unite-group-'));
+  assert.equal(backups.length, 1, `backups: ${backups}`);
+  assert.equal(readFileSync(join(hooks, backups[0]), 'utf8'), foreign);
+  assert.match(r.stdout + r.stderr, /backed up/);
+});
+
+test('re-running the installer over its own exact copy makes no backup', (t) => {
+  const { repo } = makeRepo(t);
+  const hooks = join(repo, '.git', 'hooks');
+  const r = spawnSync(process.execPath, ['scripts/install-git-hooks.mjs'], { cwd: repo, env: ENV, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const backups = readdirSync(hooks).filter((f) => f.startsWith('commit-msg.before-unite-group-'));
+  assert.equal(backups.length, 0, `backups: ${backups}`);
+});
+
 test('hook status reads not-installed, active, and installed-not-reached', async (t) => {
   const { commitMsgHookStatus } = await import(pathToFileURL(CHECKER).href);
   const { root, wt } = makeRepo(t, { install: false });
