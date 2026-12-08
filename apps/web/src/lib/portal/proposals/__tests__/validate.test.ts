@@ -87,11 +87,23 @@ describe('scope defaults and money', () => {
 })
 
 describe('what stops a draft being sent', () => {
-  const ready = fieldsToDocuments({
-    projectName: 'P', objective: 'Cut turnaround from 5 days to 2', baselineMeasure: 'median days', inScope: 'Intake',
-    deliverables: 'Form | submit a test', testSet: '40 enquiries', passMark: '36 of 40', signOffName: 'Sam', milestones: 'M1 | 2027-01-01 | x',
-    handoverName: 'Kim', privacyHandling: 'Stored in Australia', title: 'T', amountAud: '$18,500',
-  })
+  // Every part the agreed scope requires, filled in. Codex discovery 09/12/2026: the earlier "ready" draft left out
+  // must-pass checks, the baseline method and date, the signer role, dependencies, risks, contacts, support and brand,
+  // and still passed, because the check only counted list lengths.
+  const READY_FIELDS = {
+    projectName: 'P', objective: 'Cut turnaround from 5 days to 2',
+    baselineMeasure: 'median days', baselineMethod: 'from the CRM timestamps', baselineTakenOn: '2026-12-20',
+    inScope: 'Intake', deliverables: 'Form | submit a test', assumptions: 'Price list is current',
+    testSet: '40 enquiries', passMark: '36 of 40', mustPass: 'No quote leaves without approval', signOffName: 'Sam', signOffRole: 'Owner',
+    dependencies: 'Inbox access | Client IT | 2027-01-05', risks: 'Old records incomplete | use complete records only',
+    milestones: 'M1 | 2027-01-01 | x',
+    handoverName: 'Kim', handoverRole: 'Office manager',
+    clientContactName: 'Sam', clientContactRole: 'Owner', uniteContactName: 'Lee', uniteContactRole: 'Lead', reportingCadence: 'Fridays',
+    privacyData: 'Customer names', privacyHandling: 'Stored in Australia',
+    supportPeriod: '30 days', supportCovers: 'fixes to failed tests', brandAssets: 'Logo files', consent: 'Written consent for photos',
+    title: 'T', amountAud: '$18,500',
+  }
+  const ready = fieldsToDocuments(READY_FIELDS)
   const scope = readScope(ready.scope)
   const pres = readPresentation(ready.presentation)
   it('passes a complete draft', () => {
@@ -104,6 +116,34 @@ describe('what stops a draft being sent', () => {
     expect(problems.join('\n')).toMatch(/name the person who signs off/)
     expect(problems.join('\n')).toMatch(/Valid until date is missing/)
     expect(problems.join('\n')).toMatch(/AUD, GST exclusive/)
+  })
+  it('refuses a draft missing any one required part, naming it', () => {
+    const required: (keyof typeof READY_FIELDS)[] = [
+      'projectName', 'baselineMeasure', 'baselineMethod', 'baselineTakenOn', 'inScope', 'deliverables', 'assumptions',
+      'testSet', 'passMark', 'mustPass', 'signOffName', 'signOffRole', 'dependencies', 'risks', 'milestones',
+      'handoverName', 'handoverRole', 'clientContactName', 'uniteContactName', 'reportingCadence', 'privacyData',
+      'privacyHandling', 'supportPeriod', 'supportCovers', 'brandAssets', 'consent', 'title', 'amountAud',
+    ]
+    for (const key of required) {
+      const docs = fieldsToDocuments({ ...READY_FIELDS, [key]: '' })
+      const problems = sendProblems(readScope(docs.scope), readPresentation(docs.presentation), '2027-01-10', '2027-01-01')
+      expect(problems, `blank ${key}`).toHaveLength(1)
+    }
+  })
+  it('refuses a row missing its detail: how to inspect, a dated owner, a mitigation, a milestone date or what is shown', () => {
+    const rows: [keyof typeof READY_FIELDS, string, RegExp][] = [
+      ['deliverables', 'Form', /how the client inspects/],
+      ['dependencies', 'Inbox access | Client IT | 05/01/2027', /valid date/],
+      ['dependencies', 'Inbox access |  | 2027-01-05', /who provides it/],
+      ['risks', 'Old records incomplete', /what is done about each/],
+      ['milestones', 'M1 |  | x', /valid date and what is shown/],
+      ['milestones', 'M1 | 2027-01-01 | ', /valid date and what is shown/],
+    ]
+    for (const [key, value, problem] of rows) {
+      const docs = fieldsToDocuments({ ...READY_FIELDS, [key]: value })
+      const problems = sendProblems(readScope(docs.scope), readPresentation(docs.presentation), '2027-01-10', '2027-01-01')
+      expect(problems.join('\n'), `${key}: ${value}`).toMatch(problem)
+    }
   })
   it('refuses a valid-until date in the past, and accepts today', () => {
     expect(sendProblems(scope, pres, '2026-12-31', '2027-01-01')).toEqual(['Valid until date has passed.'])

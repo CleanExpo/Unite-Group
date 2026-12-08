@@ -84,6 +84,8 @@ describe('portal owner guard (/portal guards itself)', () => {
     expect(page).toContain('href="/portal/setup"')
     expect(page).toContain('href="/portal/changes"')
     expect(page).toContain('href="/portal/proposal"')
+    // the introduction states the same count as the checklist (Codex discovery 09/12/2026: it still said six)
+    expect(page).toContain(`${['', '', '', '', '', 'Five', 'Six', 'Seven', 'Eight'][PORTAL_STEPS.length]} steps from first hello`)
     expect(page).toContain('No plan yet')
     expect(page).toContain(promise)
     expect(NO_PASSWORD_LINE).toBe("You never give us your password. You click Allow on Google's or Microsoft's own screen.")

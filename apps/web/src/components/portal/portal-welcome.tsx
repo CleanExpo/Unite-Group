@@ -29,7 +29,7 @@ export function PortalWelcome({
     <PortalShell
       kicker="Your portal"
       title="Welcome to your portal."
-      lead="Six steps from first hello to your new website going live. We do the heavy lifting and show you where things are up to."
+      lead="Seven steps from first hello to your new website going live. We do the heavy lifting and show you where things are up to."
       signedInAs={email}
     >
       {board ? (

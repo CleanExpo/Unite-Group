@@ -238,7 +238,12 @@ begin
     where p.id = p_proposal_id and p.tenant_slug = v_tenant for update;
   if not found then return 'not_found'; end if;
   -- A repeat (a double click, a retry after a dropped connection) is not an error: the page shows the acceptance.
-  if r.status = 'accepted' then return 'already_accepted'; end if;
+  -- It is still entered in the refusal history, like every other answer that is not 'ok'.
+  if r.status = 'accepted' then
+    insert into public.portal_proposal_events (proposal_id, tenant_slug, kind, actor_kind, actor_id, revision, result)
+      values (r.id, r.tenant_slug, 'accept_refused', 'owner', v_uid, r.revision, 'already_accepted');
+    return 'already_accepted';
+  end if;
   v_code := case
     when p_revision is null or char_length(v_name) not between 2 and 120 or char_length(v_role) not between 2 and 120
       then 'bad_input'

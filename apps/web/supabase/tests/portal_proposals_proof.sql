@@ -163,7 +163,9 @@ select pg_temp.expect_value($$select (accepted_by = '00000000-0000-0000-0000-000
   from public.portal_proposals where slug = 'p1'$$, 'true', 'signer id, content hash, lock time and first view stored');
 select pg_temp.expect_value($$select pg_temp.events('10000000-0000-0000-0000-000000000001', 'accepted')$$, '1', 'one accepted event');
 select pg_temp.expect_value($$select pg_temp.events('10000000-0000-0000-0000-000000000001', 'viewed')$$, '1', 'one viewed event for two opens');
-select pg_temp.expect_value($$select pg_temp.events('10000000-0000-0000-0000-000000000001', 'accept_refused')$$, '2', 'the two bad-input refusals recorded');
+select pg_temp.expect_value($$select pg_temp.events('10000000-0000-0000-0000-000000000001', 'accept_refused')$$, '3', 'the two bad-input refusals and the repeat accept recorded');
+select pg_temp.expect_value($$select count(*)::text from public.portal_proposal_events
+  where proposal_id = '10000000-0000-0000-0000-000000000001' and kind = 'accept_refused' and result = 'already_accepted'$$, '1', 'the repeat accept is recorded as already_accepted');
 select pg_temp.expect_value($$select pg_temp.events('10000000-0000-0000-0000-000000000005', 'accept_refused')$$, '1', 'stale-revision refusal recorded');
 select pg_temp.expect_value($$select pg_temp.events('10000000-0000-0000-0000-000000000004', 'accept_refused')$$, '1', 'expiry refusal recorded');
 select pg_temp.expect_value($$select pg_temp.events('10000000-0000-0000-0000-000000000005', 'withdrawn')

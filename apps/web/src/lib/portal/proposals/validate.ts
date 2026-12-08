@@ -158,23 +158,49 @@ export function shownTiles(p: Presentation): ResultTile[] {
   return p.result.tiles.filter((t) => t.basis.length > 0)
 }
 
+/**
+ * Every part of the agreed scope a client must see before a proposal can be sent: one list, so a new required part is
+ * added here once. Each rule names the problem shown to the founder when it fails.
+ */
+export const SEND_RULES: readonly { ok: (s: Scope, p: Presentation) => boolean; problem: string }[] = [
+  { ok: (s) => s.projectName.length > 0, problem: 'Project name is missing.' },
+  { ok: (s) => s.baseline.measure.length > 0, problem: 'Baseline: say what is measured on the client data before targets are set.' },
+  { ok: (s) => s.baseline.method.length > 0, problem: 'Baseline: say how it is measured.' },
+  { ok: (s) => s.baseline.takenOn.length > 0, problem: 'Baseline: give the date it is taken on.' },
+  { ok: (s) => s.inScope.length > 0, problem: 'In scope: list at least one item.' },
+  { ok: (s) => s.deliverables.length > 0, problem: 'Deliverables: list at least one thing the client can inspect.' },
+  { ok: (s) => s.deliverables.every((d) => d.howToInspect.length > 0), problem: 'Deliverables: say how the client inspects each one.' },
+  { ok: (s) => s.acceptance.testSet.length > 0, problem: 'Acceptance: name the agreed test set.' },
+  { ok: (s) => /\d/.test(s.acceptance.passMark), problem: 'Acceptance: the pass mark needs a number.' },
+  { ok: (s) => s.acceptance.mustPass.length > 0, problem: 'Acceptance: list at least one must-pass check.' },
+  { ok: (s) => s.acceptance.signOff.name.length > 0, problem: 'Acceptance: name the person who signs off.' },
+  { ok: (s) => s.acceptance.signOff.role.length > 0, problem: 'Acceptance: give the role of the person who signs off.' },
+  { ok: (s) => s.assumptions.length > 0, problem: 'Assumptions: list at least one.' },
+  { ok: (s) => s.dependencies.length > 0, problem: 'Dependencies: list at least one, with who provides it and by when.' },
+  { ok: (s) => s.dependencies.every((d) => d.owner.length > 0 && d.neededBy.length > 0), problem: 'Dependencies: each needs who provides it and a valid date.' },
+  { ok: (s) => s.risks.length > 0, problem: 'Risks: list at least one.' },
+  { ok: (s) => s.risks.every((r) => r.mitigation.length > 0), problem: 'Risks: say what is done about each one.' },
+  { ok: (s) => s.milestones.length > 0, problem: 'Milestones: add at least one, with what is shown.' },
+  { ok: (s) => s.milestones.every((m) => m.date.length > 0 && m.shown.length > 0), problem: 'Milestones: each needs a valid date and what is shown.' },
+  { ok: (s) => s.changeProcess.length > 0, problem: 'Change process is missing.' },
+  { ok: (s) => s.handoverOwner.name.length > 0 && s.handoverOwner.role.length > 0, problem: 'Handover owner: give a name and a role.' },
+  { ok: (s) => s.privacy.personalData.length > 0, problem: 'Privacy: say what personal information is involved.' },
+  { ok: (s) => s.privacy.handling.length > 0, problem: 'Privacy: say how personal information is handled.' },
+  { ok: (s) => s.contacts.client.name.length > 0 && s.contacts.unite.name.length > 0, problem: 'Contacts: name the client contact and the Unite Group contact.' },
+  { ok: (s) => s.contacts.reportingCadence.length > 0, problem: 'Contacts: say how often progress is reported.' },
+  { ok: (s) => s.support.period.length > 0 && s.support.covers.length > 0, problem: 'Support: give the period after handover and what it covers.' },
+  { ok: (s) => s.intake.brandAssets.length > 0, problem: 'Brand: list the brand assets needed.' },
+  { ok: (s) => s.intake.consent.length > 0, problem: 'Consent: say what consent is needed.' },
+  { ok: (_s, p) => p.title.length > 0, problem: 'Proposal title is missing.' },
+  { ok: (_s, p) => p.investment.amountAud !== null, problem: 'Investment: enter the amount in AUD, GST exclusive.' },
+]
+
 /** What still stops a draft being sent. An empty list means it may go. */
 export function sendProblems(scope: Scope, presentation: Presentation, validUntil: string | null, today: string): string[] {
   const out: string[] = []
   const objective = objectiveProblem(scope.objective)
   if (objective) out.push(`Objective: ${objective}`)
-  if (!scope.projectName) out.push('Project name is missing.')
-  if (!scope.baseline.measure) out.push('Baseline: say what is measured on the client data before targets are set.')
-  if (scope.inScope.length === 0) out.push('In scope: list at least one item.')
-  if (scope.deliverables.length === 0) out.push('Deliverables: list at least one thing the client can inspect.')
-  if (!scope.acceptance.testSet) out.push('Acceptance: name the agreed test set.')
-  if (!/\d/.test(scope.acceptance.passMark)) out.push('Acceptance: the pass mark needs a number.')
-  if (!scope.acceptance.signOff.name) out.push('Acceptance: name the person who signs off.')
-  if (scope.milestones.length === 0) out.push('Milestones: add at least one, with what is shown.')
-  if (!scope.handoverOwner.name) out.push('Handover owner is missing.')
-  if (!scope.privacy.handling) out.push('Privacy: say how personal information is handled.')
-  if (!presentation.title) out.push('Proposal title is missing.')
-  if (presentation.investment.amountAud === null) out.push('Investment: enter the amount in AUD, GST exclusive.')
+  for (const rule of SEND_RULES) if (!rule.ok(scope, presentation)) out.push(rule.problem)
   if (!validUntil) out.push('Valid until date is missing.')
   else if (validUntil < today) out.push('Valid until date has passed.')
   return out

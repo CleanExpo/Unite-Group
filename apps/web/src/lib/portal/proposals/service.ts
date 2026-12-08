@@ -83,14 +83,16 @@ function toFounder(row: Row, today: string): FounderProposal | null {
 
 // ===================================================================== client
 
-/** The newest sent or accepted proposal for the owner's tenant, or null when there is none. */
+/** The most recently sent proposal (open or accepted) for the owner's tenant, or null when there is none. Ordered by
+ * sent_at, which is frozen once sent: recording a SOW or invoice on an older accepted proposal moves its updated_at and
+ * must not hide a newer one (Codex discovery 09/12/2026). */
 export async function loadClientProposal(
   access: PortalAccess, db: ProposalsDb, now: Date = new Date(),
 ): Promise<ActionResult<{ proposal: ClientProposal | null }>> {
   if (access.kind !== 'ok') return deniedResult(access)
   const { data, error } = await db.from('portal_proposals').select(CLIENT_COLUMNS)
     .eq('tenant_slug', access.owner.tenantSlug).in('status', ['sent', 'accepted'])
-    .order('updated_at', { ascending: false }).limit(1)
+    .order('sent_at', { ascending: false }).limit(1)
   if (error || !Array.isArray(data)) return readFailed(error)
   const row = data[0] as Row | undefined
   return { ok: true, proposal: row ? toClient(row, brisbaneToday(now)) : null }
@@ -192,13 +194,20 @@ export async function createProposal(
   return id ? { ok: true, id } : { ok: false, code: 'failed', message: 'Could not create the proposal.' }
 }
 
-/** Runs one guarded update and reports whether exactly the expected row changed. */
+/**
+ * Runs one guarded update and reports whether exactly the expected row changed. `unchangedSince` makes the update
+ * conditional on the row still carrying that updated_at, so a check made on what was read cannot be outrun by another
+ * save landing between the read and this write (every write here moves updated_at).
+ */
 async function guardedUpdate(
   db: ProposalsDb, founderId: string, id: string, fromStatus: readonly string[], patch: Record<string, unknown>,
+  unchangedSince?: string,
 ): Promise<ActionResult<object>> {
   if (!UUID_RE.test(id)) return { ok: false, code: 'not_found', message: 'Proposal not found.' }
-  const { data, error } = await db.from('portal_proposals').update({ ...patch, updated_at: new Date().toISOString() })
-    .eq('founder_id', founderId).eq('id', id).in('status', fromStatus).select('id')
+  let query = db.from('portal_proposals').update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('founder_id', founderId).eq('id', id).in('status', fromStatus)
+  if (unchangedSince !== undefined) query = query.eq('updated_at', unchangedSince)
+  const { data, error } = await query.select('id')
   if (error) {
     if (/portal_proposal_expired_on_send/.test(error.message)) return { ok: false, code: 'invalid', message: 'The valid-until date has passed. Set a new date before sending.' }
     if (/portal_proposal_locked_column|portal_proposal_bad_status_change/.test(error.message)) {
@@ -230,7 +239,10 @@ export async function sendProposal(
   const p = current.proposal
   const problems = sendProblems(p.scope, p.presentation, p.validUntil, brisbaneToday(now))
   if (problems.length > 0) return { ok: false, code: 'invalid', message: 'Not ready to send yet.', problems }
-  return guardedUpdate(db, founderId, id, ['draft'], { status: 'sent' })
+  // Sent only if the draft is still exactly the one just checked (Codex discovery 09/12/2026: a save from another tab
+  // between the check and this write could otherwise send content that never passed it).
+  if (!p.updatedAt) return { ok: false, code: 'failed', message: 'Could not read when this draft last changed. Nothing was sent.' }
+  return guardedUpdate(db, founderId, id, ['draft'], { status: 'sent' }, p.updatedAt)
 }
 
 /** Back to draft (a new revision the client has not seen) or withdrawn for good. */

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import type { PortalAccess } from '../../changes/access'
+import { fieldsToDocuments } from '../editor-codec'
 import {
   acceptProposal, createProposal, getFounderProposal, listFounderProposals, loadClientProposal, recordSow, saveDraft,
   sendProposal, type ProposalsDb, type Query,
@@ -65,6 +66,14 @@ describe('client reads', () => {
     expect(r).toMatchObject({ ok: true, proposal: { id: ID, revision: 2, expired: false } })
     expect(calls).toContain('eq(tenant_slug,acme-demo)')
     expect(calls).toContain('in(status,sent|accepted)')
+  })
+  it('shows the most recently sent proposal, not the most recently touched one', async () => {
+    // Codex discovery 09/12/2026: recording a SOW on an older accepted proposal moves its updated_at; ordering by that
+    // hid a newer proposal the client still had to read and accept.
+    const { db, calls } = fakeDb({ portal_proposals: [{ data: [row()], error: null }] })
+    await loadClientProposal(OWNER, db, NOW)
+    expect(calls).toContain('order(sent_at)')
+    expect(calls).not.toContain('order(updated_at)')
   })
   it('a failed read is an error, never "no proposal"', async () => {
     const { db } = fakeDb({ portal_proposals: [{ data: null, error: { message: 'boom' } }] })
@@ -145,6 +154,25 @@ describe('founder', () => {
     const r = await sendProposal(db, FOUNDER, ID, NOW)
     expect(r).toMatchObject({ ok: false, code: 'invalid', problems: expect.arrayContaining([expect.stringMatching(/"Improve"/)]) })
     expect(calls.some((c) => c.startsWith('portal_proposals.update'))).toBe(false)
+  })
+  it('sends only the draft it checked: a save in between makes the send miss, and nothing is sent', async () => {
+    const ready = fieldsToDocuments({
+      projectName: 'P', objective: 'Cut turnaround from 5 days to 2',
+      baselineMeasure: 'median days', baselineMethod: 'CRM timestamps', baselineTakenOn: '2026-12-20',
+      inScope: 'Intake', deliverables: 'Form | submit a test', assumptions: 'Price list is current',
+      testSet: '40 enquiries', passMark: '36 of 40', mustPass: 'No quote without approval', signOffName: 'Sam', signOffRole: 'Owner',
+      dependencies: 'Inbox access | Client IT | 2027-01-05', risks: 'Old records | use complete ones', milestones: 'M1 | 2027-01-01 | x',
+      handoverName: 'Kim', handoverRole: 'Office manager', clientContactName: 'Sam', uniteContactName: 'Lee', reportingCadence: 'Fridays',
+      privacyData: 'Names', privacyHandling: 'Stored in Australia', supportPeriod: '30 days', supportCovers: 'fixes',
+      brandAssets: 'Logo', consent: 'Written', title: 'T', amountAud: '18500',
+    })
+    const draft = row({ status: 'draft', scope: ready.scope, presentation: ready.presentation, updated_at: '2027-01-04T01:02:03.456789+00:00' })
+    // the read finds the checked draft; the conditional update matches no row, as when another save landed first
+    const { db, calls } = fakeDb({ portal_proposals: [{ data: [draft], error: null }, { data: [], error: null }] })
+    const r = await sendProposal(db, FOUNDER, ID, NOW)
+    expect(r).toMatchObject({ ok: false, code: 'not_allowed' })
+    expect(calls).toContain('eq(updated_at,2027-01-04T01:02:03.456789+00:00)')
+    expect(calls).toContain('portal_proposals.update(status|updated_at)')
   })
   it('records the SOW only as an https link, on an accepted proposal', async () => {
     const { db, calls } = fakeDb({ portal_proposals: [{ data: [{ id: ID }], error: null }] })
