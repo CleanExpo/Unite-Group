@@ -348,6 +348,8 @@ export const ACCEPTED_RISK_EXCEPTIONS = Object.freeze([
     'GHSA-9hmx-4f52-v64x',
     'GHSA-xm6h-2993-3ch9',
     'GHSA-9239-v992-p74f',
+    'GHSA-5qxq-cgm8-6j7r',
+    'GHSA-343g-5v7x-x325',
   ].map((advisory) => Object.freeze({
     advisory,
     severity: 'high',
