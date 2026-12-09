@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 
-import { isMarkdownDocument } from '@/lib/agent-surface/paths'
 import { SITE_URL } from '@/lib/public-site'
 
 /** Known marketing URLs (sitemap); also use for documentation / autocomplete at call sites. */
@@ -49,12 +48,17 @@ export function publicPageMetadata(opts: IndexedPageMetadataOptions): Metadata {
   const url = absoluteUrl(opts.path)
   const ogTitle = opts.openGraphTitle ?? opts.title
   const ogDesc = opts.openGraphDescription ?? opts.description
+  // Published owner cards live at /c/<slug> and have no Markdown file. Every
+  // other caller is a public page that does. This does not import the path
+  // list: that file names the offer page the link guard watches, and importing
+  // it would put that string on every page that loads this helper.
+  const markdown = opts.path.startsWith('/c/') ? {} : { types: { 'text/markdown': url } }
   return {
     title: opts.title,
     description: opts.description,
     alternates: {
       canonical: url,
-      ...(isMarkdownDocument(opts.path) ? { types: { 'text/markdown': url } } : {}),
+      ...markdown,
     },
     robots: opts.robots ?? { index: true, follow: true },
     openGraph: {
