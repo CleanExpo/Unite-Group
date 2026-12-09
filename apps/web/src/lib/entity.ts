@@ -1,5 +1,7 @@
-// The single source of the public JSON-LD (spec 2026-10-23, s9): an online-only business, so
-// OnlineBusiness and never LocalBusiness. sameAs lists only profiles confirmed as Unite-Group's own
+// The single source of the public JSON-LD. ProfessionalService, service-area only:
+// Brisbane and Queensland are named, and the address has no street (none is published).
+// Not LocalBusiness: that type reads as a premises, and this site has no shopfront.
+// sameAs lists only profiles confirmed as Unite-Group's own
 // (UNI-3061, 27/10/2026): the LinkedIn company page, whose listed homepage is unite-group.in.
 // Not listed: YouTube @UniteGroupAU (UNI-1747) did not resolve publicly on 27/10/2026, and
 // youtube.com/@Unite-Group is a different company (UK student housing).
@@ -15,10 +17,10 @@ const ORG_ID = `${SITE_URL}/#organization`
 
 export function organizationJsonLd() {
   return {
-    '@type': 'OnlineBusiness',
+    '@type': 'ProfessionalService',
     '@id': ORG_ID,
     name: COMPANY_NAME,
-    description: 'Online services for small businesses in Australia and New Zealand: living business cards, a monthly Starter plan, email signatures, short videos and websites. Any trade or niche.',
+    description: 'AI marketing and video business cards for small businesses in Brisbane, Queensland, and online across Australia and New Zealand. Any trade or niche. No shopfront.',
     url: SITE_URL,
     logo: LOGO_URL,
     email: CONTACT_EMAIL,
@@ -30,9 +32,11 @@ export function organizationJsonLd() {
       areaServed: ['AU', 'NZ'],
       availableLanguage: 'English',
     },
-    knowsAbout: ['living business cards', 'email signatures', 'small-business marketing', 'short business videos'],
+    knowsAbout: ['video business cards', 'AI marketing', 'email signatures', 'small-business marketing', 'short business videos'],
     sameAs: [...SAME_AS],
     areaServed: [
+      { '@type': 'City', name: 'Brisbane' },
+      { '@type': 'State', name: 'Queensland' },
       { '@type': 'Country', name: 'Australia' },
       { '@type': 'Country', name: 'New Zealand' },
     ],
@@ -89,11 +93,37 @@ function serviceOffer(name: string, price: number, description: string, url: str
   }
 }
 
-/** Starter and signatures are always offered. Card products stay gated on a live pay link. */
+/** A card the buyer cannot pay for is still named, and it carries no price. */
+function cardServiceJsonLd() {
+  const tiers = liveCardTiers()
+  const service: Record<string, unknown> = {
+    '@type': 'Service',
+    name: 'Video business card',
+    serviceType: 'Video business card',
+    description: 'A short film that ends on your logo and contact details, shared by one link or a QR code.',
+    provider: { '@id': ORG_ID },
+    areaServed: ['Brisbane', 'Queensland', 'Australia', 'New Zealand'],
+    url: `${SITE_URL}/cards`,
+  }
+  if (tiers.length > 0) {
+    const price = Math.min(...tiers.map((tier) => tier.priceAud))
+    service.offers = {
+      '@type': 'Offer',
+      price: String(price),
+      priceCurrency: 'AUD',
+      availability: 'https://schema.org/InStock',
+      url: `${SITE_URL}/cards/order`,
+    }
+  }
+  return service
+}
+
+/** Starter and signatures are always offered. The card service has a price only while ordering is open. */
 export function serviceOffersJsonLd() {
   return [
     serviceOffer(`${STARTER_PLAN.name} plan`, STARTER_PLAN.priceAud, STARTER_PLAN.line, `${SITE_URL}/pricing`),
     serviceOffer(SIGNATURE_ADDON.name, SIGNATURE_ADDON.priceAud, SIGNATURE_ADDON.line, `${SITE_URL}${SIGNATURE_ADDON.href}`),
+    cardServiceJsonLd(),
   ]
 }
 

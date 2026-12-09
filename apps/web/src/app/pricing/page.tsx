@@ -10,9 +10,11 @@ import { pricingPageJsonLd } from '@/lib/pricing-jsonld'
 import { cardFromAud, GST_INCLUDED, SIGNATURE_ADDON, STARTER_PLAN } from '@/lib/public-pricing'
 import { publicPageMetadata } from '@/lib/page-metadata'
 
+export const revalidate = 300
+
 export const metadata: Metadata = publicPageMetadata({
   path: '/pricing',
-  title: 'Pricing | Starter plan, signatures & living cards | Unite Group',
+  title: 'Pricing | Starter plan, video business card and AI marketing | Unite-Group Nexus',
   description: `Starter plan ${formatAud(STARTER_PLAN.priceAud)} a month and email signatures at ${formatAud(SIGNATURE_ADDON.priceAud)} each, ${GST_INCLUDED}. Living business cards from ${cardFromAud() ?? 'ask us'}.`,
 })
 

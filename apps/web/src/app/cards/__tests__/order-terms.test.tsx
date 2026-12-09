@@ -18,6 +18,7 @@ const render = (edition: string | null, referrer: string | null) =>
  * difference sat between <footer and </footer>); they were first
  * captured from origin/main when the footer still said 'ABN pending'; the ABN fallback is a separate, tested
  * change (company.test.ts), so the old label is mapped to the new one here.
+ * The hero film's at-rest frame is the 704px still (09/12/2026); the clip stays off until play.
  */
 const norm = (h: string) =>
   h

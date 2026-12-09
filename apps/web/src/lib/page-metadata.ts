@@ -18,11 +18,12 @@ export type MarketingPath =
   | '/solutions/conversion'
   | '/solutions/intelligence'
   | '/about'
+  | '/brisbane'
   | '/contact'
   | '/developers'
   | '/privacy-policy'
   | '/terms-of-service'
-  /** Public SMB offer; page metadata uses `robots: noindex`. */
+  /** Public SMB offer. Listed in the sitemap and llms.txt. */
   | '/grow'
 
 export type IndexedPageMetadataOptions = {

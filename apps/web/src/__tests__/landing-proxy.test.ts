@@ -81,6 +81,20 @@ describe('signed-out visitors and the public landing page', () => {
     expect(res.headers.get('x-middleware-next')).toBe('1')
   })
 
+  it('caches a public document without a session refresh or a per-request nonce', async () => {
+    const res = await get('/')
+    expect(updateSession).not.toHaveBeenCalled()
+    expect(res.headers.get('cache-control')).toBe('public, s-maxage=300, stale-while-revalidate=86400')
+    expect(res.headers.get('vercel-cdn-cache-control')).toBe('public, s-maxage=300, stale-while-revalidate=86400')
+    expect(res.headers.get('content-security-policy')).toContain("'unsafe-inline'")
+    expect(res.headers.get('content-security-policy')).not.toContain('nonce-')
+    const order = await get('/cards/order')
+    expect(order.headers.get('cache-control')).toContain('s-maxage=300')
+    const founder = await get('/founder')
+    expect(updateSession).toHaveBeenCalledTimes(1)
+    expect(founder.headers.get('cache-control')).toBeNull()
+  })
+
   it.each(['/founder/command-centre', '/api/contacts', '/founder'])(
     'still sends a signed-out visitor at %s to the login page',
     async (path) => {

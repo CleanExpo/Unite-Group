@@ -8,11 +8,13 @@ import { COMPANY_NAME, companyAbnLabel } from '@/lib/legal/company'
 import { publicPageMetadata } from '@/lib/page-metadata'
 import { CONTACT_EMAIL, SITE_URL } from '@/lib/public-site'
 
+export const revalidate = 300
+
 export const metadata: Metadata = publicPageMetadata({
   path: '/about',
-  title: 'About Unite Group | Small-business marketing, online',
+  title: 'About Unite-Group Nexus | AI marketing in Brisbane',
   description:
-    'Unite Group is Unite-Group Nexus Pty Ltd, an online business for small businesses in Australia and New Zealand. Any trade or niche. No shopfront.',
+    'Unite-Group Nexus Pty Ltd does AI marketing and video business cards for small businesses in Brisbane, Queensland, and online across Australia and New Zealand. ABN 95 691 477 844. No street address.',
 })
 
 function aboutJsonLd() {
@@ -33,9 +35,10 @@ export default function AboutPage() {
     <LegalPageShell
       tone="site"
       eyebrow="About"
-      title="About Unite Group"
-      breadcrumb={[{ label: 'Unite Group', href: '/' }, { label: 'About' }]}
+      title="About Unite-Group Nexus"
+      breadcrumb={[{ label: 'Unite-Group Nexus', href: '/' }, { label: 'About' }]}
       related={[
+        { href: '/brisbane', label: 'Brisbane' },
         { href: '/contact', label: 'Contact' },
         { href: '/pricing', label: 'Pricing' },
         { href: '/developers', label: 'For assistants' },

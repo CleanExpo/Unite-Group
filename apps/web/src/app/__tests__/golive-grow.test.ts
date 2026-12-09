@@ -64,6 +64,7 @@ import PortalJoinPage from '../(portal)/portal/join/page'
 import CardManagePage from '../cards/manage/page'
 import CardNotFound from '../c/[slug]/not-found'
 import AboutPage from '../about/page'
+import BrisbanePage from '../brisbane/page'
 import ContactPage from '../contact/page'
 import DevelopersPage from '../developers/page'
 
@@ -91,6 +92,7 @@ const RENDERS: Record<string, () => Promise<ReactElement>> = {
   '/solutions/conversion': sync(ConversionPage),
   '/solutions/intelligence': sync(IntelligencePage),
   '/about': sync(AboutPage),
+  '/brisbane': sync(BrisbanePage),
   '/contact': () => ContactPage({ searchParams: Promise.resolve({}) }),
   '/developers': sync(DevelopersPage),
   '/privacy-policy': sync(PrivacyPolicyPage),
@@ -133,7 +135,7 @@ const REVIEWED_GROW_STRINGS: Record<string, number> = {
   'components/public/home/home-page.tsx': 1, // the home hero link, allowed
   'app/privacy-policy/page.tsx': 1, // section 10 names the /grow form as a collection point, allowed
   'lib/legal/collection-notice.ts': 1, // 'grow' names a form type in CollectionNoticeForm; not a link
-  'lib/page-metadata.ts': 1, // '/grow' is a MarketingPath union member for noindex metadata; not a link
+  'lib/page-metadata.ts': 1, // '/grow' is a MarketingPath union member; not a link
 }
 
 /** The project files a module imports, followed to the end. Packages are not followed. */
@@ -182,19 +184,17 @@ function publicPages() {
   return out
 }
 
-describe('D3: /grow is kept but not offered', () => {
-  it('is noindex and nofollow', () => {
-    expect(growMeta.robots).toEqual({ index: false, follow: false })
+describe('D3: /grow is linked from two places, and it can be found', () => {
+  it('can be indexed', () => {
+    expect(growMeta.robots).toEqual({ index: true, follow: true })
   })
 
-  it('is not in the sitemap or the public route list', () => {
-    expect(sitemap().some((e) => new URL(e.url).pathname === '/grow')).toBe(false)
+  it('is in the sitemap and llms.txt, and still not a general public route', () => {
+    expect(sitemap().some((e) => new URL(e.url).pathname === '/grow')).toBe(true)
     expect((PUBLIC_ROUTES as readonly string[]).includes('/grow')).toBe(false)
-  })
-
-  it('is not advertised in llms.txt', () => {
     const llms = readFileSync(join(SRC, '..', 'public', 'llms.txt'), 'utf8')
-    expect(llms).not.toContain('/grow')
+    expect(llms).toContain('https://unite-group.in/grow')
+    expect(llms).not.toMatch(/\b249\b|\b449\b|\b199\b/)
   })
 })
 

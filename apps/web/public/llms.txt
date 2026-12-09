@@ -32,7 +32,9 @@
 - https://unite-group.in/solutions/experience : Experience (coming)
 - https://unite-group.in/solutions/conversion : Conversion (coming; the video business card is the part available now)
 - https://unite-group.in/solutions/intelligence : Intelligence (coming)
-- https://unite-group.in/about : who we are
+- https://unite-group.in/grow : local business growth for Australian and New Zealand businesses (website, Google profile and AI search). The prices for that page stay on the page.
+- https://unite-group.in/brisbane : AI marketing and local growth for Brisbane small businesses. Service area only: no street address.
+- https://unite-group.in/about : who we are, Brisbane and Queensland, ABN 95 691 477 844
 - https://unite-group.in/contact : how to start
 - https://unite-group.in/developers : developer resources, the public API, the MCP server and this file
 - https://unite-group.in/openapi.json : the OpenAPI description of the public catalogue

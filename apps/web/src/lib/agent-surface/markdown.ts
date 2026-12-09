@@ -136,6 +136,31 @@ function pageBody(pathname: string, env: Record<string, string | undefined>): { 
       ],
     }
   }
+  if (pathname === '/brisbane') {
+    return {
+      title: 'AI marketing and local growth for Brisbane small businesses',
+      lead: 'Unite-Group Nexus serves Brisbane and Queensland. No street address is published.',
+      sections: [
+        'The published Starter plan is on the pricing page. This page does not add a second price list.',
+        '',
+        offersBlock(env),
+        '',
+        '## Questions',
+        '',
+        '### Where do you work?',
+        '',
+        'Brisbane and the rest of Queensland, and online across Australia and New Zealand. There is no shop and no street address on this site.',
+        '',
+        '### What does it cost to start?',
+        '',
+        'The Starter plan is the published monthly price on the pricing page, GST included. Asking about it opens an enquiry. This page takes no payment.',
+        '',
+        '### Who is it for?',
+        '',
+        'A small business in any trade. Not a shop visit, not a person on site, and not an offer marked Coming.',
+      ],
+    }
+  }
   if (pathname === '/grow') {
     return {
       title: 'Grow your business',

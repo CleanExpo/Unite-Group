@@ -16,6 +16,7 @@ import { isRscRequest, negotiateDocument } from '@/lib/agent-surface/negotiate';
 import { isAgentApiPath, isMarkdownDocument } from '@/lib/agent-surface/paths';
 import { problemResponse } from '@/lib/agent-surface/problem';
 import { quotaRequestHeaders } from '@/lib/agent-surface/http';
+import { CACHED_PUBLIC_DOCUMENTS, PUBLIC_DOCUMENT_CACHE } from '@/lib/public-cache';
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -25,19 +26,30 @@ function generateNonce(): string {
   return Buffer.from(bytes).toString('base64');
 }
 
-function buildCSP(nonce: string): string {
+function buildCSP(nonce: string, cachedDocument = false): string {
   return [
     "default-src 'self'",
-    // nonce replaces unsafe-inline; strict-dynamic trusts scripts loaded by trusted scripts.
+    // A cached public document cannot carry a per-request nonce, so its script
+    // policy allows the page's own inline scripts. Every other response keeps
+    // the nonce. strict-dynamic trusts scripts loaded by trusted scripts.
     // unsafe-eval kept in dev only (Turbopack source maps).
-    [
-      "script-src 'self'",
-      `'nonce-${nonce}'`,
-      "'strict-dynamic'",
-      isDev ? "'unsafe-eval'" : null,
-      'https://accounts.google.com',
-      'https://va.vercel-scripts.com',  // Vercel Analytics
-    ].filter(Boolean).join(' '),
+    (cachedDocument
+      ? [
+        "script-src 'self'",
+        "'unsafe-inline'",
+        isDev ? "'unsafe-eval'" : null,
+        'https://accounts.google.com',
+        'https://va.vercel-scripts.com',
+      ]
+      : [
+        "script-src 'self'",
+        `'nonce-${nonce}'`,
+        "'strict-dynamic'",
+        isDev ? "'unsafe-eval'" : null,
+        'https://accounts.google.com',
+        'https://va.vercel-scripts.com',  // Vercel Analytics
+      ]
+    ).filter(Boolean).join(' '),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https: http:",
     "font-src 'self' data:",
@@ -110,6 +122,7 @@ const EXACT_PUBLIC_FILES: ReadonlySet<string> = new Set([
   '/solutions/conversion',
   '/solutions/intelligence',
   '/about',
+  '/brisbane',
   '/contact',
   '/developers',
   '/openapi.json',
@@ -250,6 +263,29 @@ export async function proxy(request: NextRequest) {
 
   const negotiated = markdownResponse(request, pathname, rateLimitResult);
   if (negotiated) return negotiated;
+
+  // Public marketing documents do not read the session. Skipping getUser()
+  // removes a Supabase round trip from the first byte, and the shared
+  // Cache-Control lets the CDN reuse the HTML. POST, RSC and every other
+  // path still refresh the session below.
+  if (
+    (request.method === 'GET' || request.method === 'HEAD')
+    && !isRscRequest(request.headers)
+    && CACHED_PUBLIC_DOCUMENTS.has(pathname)
+  ) {
+    const response = NextResponse.next();
+    if (rateLimitResult !== null) {
+      response.headers.set('X-RateLimit-Limit', String(rateLimitResult.limit));
+      response.headers.set('X-RateLimit-Remaining', String(rateLimitResult.remaining));
+      response.headers.set('X-RateLimit-Reset', String(rateLimitResult.reset));
+    }
+    response.headers.set('Content-Security-Policy', buildCSP('', true));
+    response.headers.set('Cache-Control', PUBLIC_DOCUMENT_CACHE);
+    // Next marks a dynamic render `private, no-store`. Vercel still honours this
+    // header for the edge cache, which is what drops the repeat server wait.
+    response.headers.set('Vercel-CDN-Cache-Control', PUBLIC_DOCUMENT_CACHE);
+    return response;
+  }
 
   // ------------------------------------------------------------------
   // 2. Supabase session refresh (PKCE token rotation)

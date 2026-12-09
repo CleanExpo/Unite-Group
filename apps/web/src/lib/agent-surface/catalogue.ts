@@ -122,8 +122,8 @@ export const HOW_TO_CALL = [
 ].join(' ')
 
 export const ABOUT_PARAGRAPHS = [
-  `${COMPANY_NAME} (${companyAbnLabel()}) publishes this website as Unite Group. It is an online business for small businesses in Australia and New Zealand. The company is registered in Queensland, postcode 4305. There is no shopfront and no walk-in counter.`,
-  'The offers are the same for any trade or niche. A plumber, a clinic, a cafe and a consultant buy the same things. This site does not describe a single industry.',
+  `${COMPANY_NAME} (${companyAbnLabel()}) publishes this website as Unite Group. It is an AI marketing business for small businesses in Brisbane and across Queensland, and online in Australia and New Zealand. The company is registered in Queensland, postcode 4305. No street address is published. There is no shopfront and no walk-in counter.`,
+  'It is for a small business in any trade or niche: a plumber, a clinic, a cafe or a consultant. It is not for a shop visit, a person on site, a guaranteed place in search results, or any offer the site marks as Coming.',
   `What you can ask for today is on the pricing page: the Starter plan, email signatures, and a living business card when online ordering is open. Ten short videos in a week are a separate one-off. A new website starts with a short questionnaire, and the price comes back after that.`,
   'Some parts of the system are marked Coming. Those pages say what they will do later. They are not for sale, and an assistant should not tell a customer they can buy them today.',
   `Questions go to ${CONTACT_EMAIL}. The privacy policy and the terms of service are linked from the footer of every public page.`,

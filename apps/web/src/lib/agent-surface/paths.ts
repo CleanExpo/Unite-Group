@@ -4,6 +4,7 @@
 export const MARKDOWN_PATHS: ReadonlySet<string> = new Set([
   '/',
   '/about',
+  '/brisbane',
   '/contact',
   '/developers',
   '/pricing',

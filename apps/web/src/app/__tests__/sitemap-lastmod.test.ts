@@ -60,6 +60,8 @@ describe('sitemap lastmod and priority (D28)', () => {
       '/get-a-website': 0.8,
       '/bots': 0.7,
       '/about': 0.4,
+      '/brisbane': 0.6,
+      '/grow': 0.6,
       '/contact': 0.5,
       '/developers': 0.5,
       '/terms-of-service': 0.2,

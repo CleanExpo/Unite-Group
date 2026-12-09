@@ -102,12 +102,13 @@ describe('/ hero and metadata', () => {
   it('says the umbrella line in the H1, and carries Unite Group and the honest Nexus line in the metadata', async () => {
     const html = await signedOut()
     expect(html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/)?.[1].replace(/<[^>]*>/g, '')).toBe('Every business. One system.')
-    expect(String(metadata.title)).toBe('Unite Group | Living business cards & growth for Australian businesses')
+    expect(String(metadata.title)).toBe('Unite-Group Nexus | Video business cards and AI marketing')
     const description = String(metadata.description)
     expect(description).toMatch(/Margot as your AI guide/)
     expect(description).toContain('Australia and New Zealand')
     expect(description).toMatch(/Living business cards/)
-    expect(`${metadata.title} ${description}`).not.toMatch(/makes video business cards|video business card/i)
+    expect(description).toMatch(/AI marketing/)
+    expect(description).toMatch(/Brisbane/)
     expect(`${metadata.title} ${description}`).not.toMatch(/synthex/i)
   })
 
@@ -282,7 +283,7 @@ describe('/ copy rules (AC-13 part)', () => {
   it('emits the entity JSON-LD once', async () => {
     const html = await signedOut()
     expect(html.match(/<script type="application\/ld\+json">/g)).toHaveLength(1)
-    expect(html).toContain('"@type":"OnlineBusiness"')
+    expect(html).toContain('"@type":"ProfessionalService"')
   })
 })
 
