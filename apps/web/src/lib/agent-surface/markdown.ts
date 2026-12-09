@@ -2,12 +2,8 @@
 // is a 404 with links, so an assistant can recover. Legal pages use their own
 // documents, not the offers list.
 
-import { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-
-import PrivacyPolicyPage from '@/app/privacy-policy/page'
-import TermsOfServicePage from '@/app/terms-of-service/page'
 import { CARD_ORDER_TERMS } from '@/app/cards/terms/terms-content'
+import { privacyPolicyMarkdown, termsOfServiceMarkdown } from '@/lib/agent-surface/legal-markdown'
 import {
   ABOUT_PARAGRAPHS,
   CONTACT_PARAGRAPHS,
@@ -60,28 +56,6 @@ function document(path: string, title: string, lead: string, sections: string[])
     footer(),
     '',
   ].join('\n')
-}
-
-function htmlDocument(html: string): string {
-  return html
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<h1[^>]*>/gi, '\n# ')
-    .replace(/<h2[^>]*>/gi, '\n## ')
-    .replace(/<h3[^>]*>/gi, '\n### ')
-    .replace(/<li[^>]*>/gi, '\n- ')
-    .replace(/<\/(p|div|section|h1|h2|h3|li)>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&#8220;|&#8221;|&quot;/g, '"')
-    .replace(/&#8216;|&#8217;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
 }
 
 function offersBlock(env: Record<string, string | undefined>): string {
@@ -209,13 +183,13 @@ function legalPage(pathname: '/cards/terms' | '/privacy-policy' | '/terms-of-ser
     return {
       title: 'Privacy Policy',
       lead: 'How Unite Group handles personal information.',
-      sections: [htmlDocument(renderToStaticMarkup(createElement(PrivacyPolicyPage)))],
+      sections: [privacyPolicyMarkdown()],
     }
   }
   return {
     title: 'Terms of Service',
     lead: 'Terms for the Unite-Group Application.',
-    sections: [htmlDocument(renderToStaticMarkup(createElement(TermsOfServicePage)))],
+    sections: [termsOfServiceMarkdown()],
   }
 }
 

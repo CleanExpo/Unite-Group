@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -106,6 +108,14 @@ describe('markdown pages', () => {
     expect(service.body).toContain('Criminal Code Act 1995')
     expect(service.body).toContain('private, single-operator')
     expect(service.body).not.toContain('Offers available now')
+    for (const [file, body] of [
+      ['src/app/privacy-policy/page.tsx', privacy.body],
+      ['src/app/terms-of-service/page.tsx', service.body],
+    ] as const) {
+      const titles = [...readFileSync(file, 'utf8').matchAll(/title="(\d+\. [^"]+)"/g)].map((match) => match[1])
+      expect(titles.length).toBeGreaterThan(10)
+      for (const title of titles) expect(body, title).toContain(title)
+    }
   })
 
   it('a markdown 404 is a fixed message and never repeats the requested path', async () => {
