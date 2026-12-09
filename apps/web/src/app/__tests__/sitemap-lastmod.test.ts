@@ -59,6 +59,9 @@ describe('sitemap lastmod and priority (D28)', () => {
       '/privacy-policy': 0.2,
       '/get-a-website': 0.8,
       '/bots': 0.7,
+      '/about': 0.4,
+      '/contact': 0.5,
+      '/developers': 0.5,
       '/terms-of-service': 0.2,
     }
     expect([...m.keys()].sort()).toEqual(Object.keys(expected).sort())

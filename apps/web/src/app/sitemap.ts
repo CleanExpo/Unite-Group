@@ -20,6 +20,9 @@ const ROUTES: Record<PublicRoute, { lastModified: string; priority: number; chan
   '/pricing': { lastModified: '2026-11-07', priority: 0.8, changeFrequency: 'monthly' },
   '/signatures': { lastModified: '2026-11-06', priority: 0.7, changeFrequency: 'monthly' },
   '/cards/terms': { lastModified: '2026-11-06', priority: 0.3, changeFrequency: 'monthly' },
+  '/about': { lastModified: '2026-12-09', priority: 0.4, changeFrequency: 'monthly' },
+  '/contact': { lastModified: '2026-12-09', priority: 0.5, changeFrequency: 'monthly' },
+  '/developers': { lastModified: '2026-12-09', priority: 0.5, changeFrequency: 'monthly' },
   '/privacy-policy': { lastModified: '2026-11-06', priority: 0.2, changeFrequency: 'yearly' },
   '/terms-of-service': { lastModified: '2026-11-06', priority: 0.2, changeFrequency: 'yearly' },
 }

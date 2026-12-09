@@ -63,6 +63,9 @@ import ForgotPasswordPage from '../(auth)/forgot-password/page'
 import PortalJoinPage from '../(portal)/portal/join/page'
 import CardManagePage from '../cards/manage/page'
 import CardNotFound from '../c/[slug]/not-found'
+import AboutPage from '../about/page'
+import ContactPage from '../contact/page'
+import DevelopersPage from '../developers/page'
 
 const APP = join(__dirname, '..')
 const SRC = join(APP, '..')
@@ -87,6 +90,9 @@ const RENDERS: Record<string, () => Promise<ReactElement>> = {
   '/solutions/experience': sync(ExperiencePage),
   '/solutions/conversion': sync(ConversionPage),
   '/solutions/intelligence': sync(IntelligencePage),
+  '/about': sync(AboutPage),
+  '/contact': () => ContactPage({ searchParams: Promise.resolve({}) }),
+  '/developers': sync(DevelopersPage),
   '/privacy-policy': sync(PrivacyPolicyPage),
   '/terms-of-service': sync(TermsOfServicePage),
   'not-found': sync(NotFound),

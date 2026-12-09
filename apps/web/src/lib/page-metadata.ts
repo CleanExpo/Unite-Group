@@ -17,6 +17,9 @@ export type MarketingPath =
   | '/solutions/experience'
   | '/solutions/conversion'
   | '/solutions/intelligence'
+  | '/about'
+  | '/contact'
+  | '/developers'
   | '/privacy-policy'
   | '/terms-of-service'
   /** Public SMB offer; page metadata uses `robots: noindex`. */
@@ -48,7 +51,7 @@ export function publicPageMetadata(opts: IndexedPageMetadataOptions): Metadata {
   return {
     title: opts.title,
     description: opts.description,
-    alternates: { canonical: url },
+    alternates: { canonical: url, types: { 'text/markdown': url } },
     robots: opts.robots ?? { index: true, follow: true },
     openGraph: {
       type: 'website',

@@ -19,11 +19,23 @@ describe('entity JSON-LD (AC-8)', () => {
     expect(org.logo).toMatch(/^https:\/\/unite-group\.in\/.+\.png$/)
     expect(org.areaServed.map((a: { name: string }) => a.name)).toEqual(['Australia', 'New Zealand'])
     expect(org.sameAs).toEqual(['https://www.linkedin.com/company/unite-group-australia'])
+    expect(org.description).toMatch(/small businesses/i)
+    expect(org.address).toEqual({ '@type': 'PostalAddress', addressRegion: 'QLD', postalCode: '4305', addressCountry: 'AU' })
+    expect(org.contactPoint.email).toBe('contact@unite-group.in')
+    expect(org).not.toHaveProperty('telephone')
     expect(JSON.stringify(entityJsonLd())).not.toMatch(/LocalBusiness/)
   })
 
   it('has one WebSite', () => {
     expect(ofType('WebSite')).toHaveLength(1)
+  })
+
+  it('offers the Starter plan and email signatures, and answers the public questions', () => {
+    const services = ofType('Service')
+    expect(services.map((s) => s.offers.price).sort()).toEqual(['22', '99'])
+    const faq = ofType('FAQPage')
+    expect(faq).toHaveLength(1)
+    expect(faq[0].mainEntity.length).toBeGreaterThanOrEqual(3)
   })
 
   it('has a Product and an AUD Offer for each card tier, priced from CARD_TIERS', () => {

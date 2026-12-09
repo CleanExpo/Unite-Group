@@ -88,6 +88,14 @@ function scheduleCleanup(): void {
 // ---------------------------------------------------------------------------
 
 export function classifyTier(pathname: string): Tier | null {
+  // The public MCP server, the OpenAPI file and the well-known cards are not
+  // under /api, and they still share the public quota.
+  if (
+    pathname === '/mcp' || pathname.startsWith('/mcp/')
+    || pathname === '/openapi.json'
+    || pathname === '/.well-known' || pathname.startsWith('/.well-known/')
+  ) return 'standard';
+
   // Non-API routes — no rate limiting
   if (!pathname.startsWith('/api/') && !pathname.startsWith('/api')) return null;
 

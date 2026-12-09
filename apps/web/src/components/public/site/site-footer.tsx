@@ -13,6 +13,9 @@ const PRODUCT_LINKS = [
 ] as const
 
 const LEGAL_LINKS = [
+  { href: '/about', label: 'About' },
+  { href: '/contact', label: 'Contact' },
+  { href: '/developers', label: 'For assistants' },
   { href: '/privacy-policy', label: 'Privacy' },
   { href: '/terms-of-service', label: 'Terms' },
   { href: '/cards/terms', label: 'Card terms' },

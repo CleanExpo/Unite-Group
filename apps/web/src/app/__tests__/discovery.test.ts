@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 
 import { metadata as loginMeta } from '../(auth)/auth/login/layout'
-import robots from '../robots'
+import robots, { PUBLIC_AGENT_ALLOWS } from '../robots'
 import sitemap from '../sitemap'
 
 const llms = readFileSync(join(__dirname, '..', '..', '..', 'public', 'llms.txt'), 'utf8')
@@ -17,6 +17,7 @@ describe('sitemap (AC-7)', () => {
     expect(paths).toEqual([
       '/', '/cards', '/cards/order', '/cards/terms', '/video/ten-clips', '/get-a-website', '/bots', '/pricing', '/signatures',
       '/solutions/visibility', '/solutions/experience', '/solutions/conversion', '/solutions/intelligence',
+      '/about', '/contact', '/developers',
       '/privacy-policy', '/terms-of-service',
     ])
     expect(paths.some((p) => /^\/(founder|api|docs|auth)/.test(p))).toBe(false)
@@ -38,7 +39,7 @@ describe('robots (AC-7)', () => {
       const r = forAgent(agent)!
       expect(r, agent).toBeTruthy()
       expect(r.disallow, agent).toEqual(['/founder/', '/api/', '/docs', '/auth/', '/portal'])
-      expect(r.allow, agent).toBe('/')
+      expect(r.allow, agent).toEqual([...PUBLIC_AGENT_ALLOWS])
     }
   })
 

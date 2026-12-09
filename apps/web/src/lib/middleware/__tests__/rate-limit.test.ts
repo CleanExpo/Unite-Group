@@ -38,6 +38,11 @@ describe('classifyTier', () => {
 
   it('skips non-API routes', () => {
     expect(classifyTier('/dashboard')).toBeNull();
+    expect(classifyTier('/mcp')).toBe('standard');
+    expect(classifyTier('/mcp/server-card')).toBe('standard');
+    expect(classifyTier('/openapi.json')).toBe('standard');
+    expect(classifyTier('/.well-known/api-catalog')).toBe('standard');
+    expect(classifyTier('/mcpx')).toBeNull();
   });
 });
 

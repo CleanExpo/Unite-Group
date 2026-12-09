@@ -50,8 +50,9 @@ export default function PricingPage() {
                 </p>
                 <p className={m.planBody}>{STARTER_PLAN.line}</p>
                 <div className={m.actions}>
-                  <a href="/#contact" className={m.btnPrimary}>Ask about Starter</a>
+                  <a href="/contact?plan=starter" className={m.btnPrimary}>Ask about Starter</a>
                 </div>
+                <p className={m.planBody}>This opens an enquiry with the Starter plan already chosen. It does not take a payment.</p>
               </article>
 
               <div>

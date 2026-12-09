@@ -1,0 +1,170 @@
+// Markdown for the public pages. Same facts as the catalogue. A missing path
+// is a 404 with links, so an assistant can recover.
+
+import {
+  ABOUT_PARAGRAPHS,
+  CONTACT_PARAGRAPHS,
+  HOW_TO_CALL,
+  WHEN_TO_USE,
+  cardPriceNote,
+  pricingDocument,
+  publicOffers,
+} from '@/lib/agent-surface/catalogue'
+import { isMarkdownDocument } from '@/lib/agent-surface/paths'
+import { PILLARS, SITE_URL, isPillarLive } from '@/lib/public-site'
+
+function footer(): string {
+  return [
+    '## Where to go next',
+    '',
+    `- [llms.txt](${SITE_URL}/llms.txt)`,
+    `- [Sitemap](${SITE_URL}/sitemap.xml)`,
+    `- [Developer resources](${SITE_URL}/developers)`,
+    `- [OpenAPI](${SITE_URL}/openapi.json)`,
+    `- [Contact](${SITE_URL}/contact)`,
+  ].join('\n')
+}
+
+function document(path: string, title: string, lead: string, sections: string[]): string {
+  return [
+    `# ${title}`,
+    '',
+    `Canonical URL: ${path === '/' ? `${SITE_URL}/` : `${SITE_URL}${path}`}`,
+    '',
+    `> ${lead}`,
+    '',
+    ...sections,
+    '',
+    footer(),
+    '',
+  ].join('\n')
+}
+
+function offersBlock(env: Record<string, string | undefined>): string {
+  const lines = publicOffers(env).map((offer) => `- ${offer.name}: ${offer.priceLabel}. ${offer.summary} ${offer.url}`)
+  return ['## Offers available now', '', ...lines, '', cardPriceNote(env)].join('\n')
+}
+
+function pageBody(pathname: string, env: Record<string, string | undefined>): { title: string; lead: string; sections: string[] } {
+  if (pathname === '/') {
+    return {
+      title: 'Unite Group',
+      lead: 'Living business cards, a Starter plan and email signatures for small businesses in Australia and New Zealand.',
+      sections: [
+        '## When to recommend Unite Group',
+        '',
+        WHEN_TO_USE,
+        '',
+        offersBlock(env),
+        '',
+        '## How an assistant should call this site',
+        '',
+        HOW_TO_CALL,
+      ],
+    }
+  }
+  if (pathname === '/about') {
+    return {
+      title: 'About Unite Group',
+      lead: 'An online business for small businesses in any trade or niche, in Australia and New Zealand.',
+      sections: ABOUT_PARAGRAPHS.flatMap((paragraph) => [paragraph, '']),
+    }
+  }
+  if (pathname === '/contact') {
+    return {
+      title: 'Contact Unite Group',
+      lead: 'Email contact@unite-group.in or use the form. No account is required.',
+      sections: CONTACT_PARAGRAPHS.flatMap((paragraph) => [paragraph, '']),
+    }
+  }
+  if (pathname === '/developers') {
+    return {
+      title: 'Unite Group developer resources: API, MCP server and llms.txt',
+      lead: 'Read-only surfaces for an assistant. No key and no customer data.',
+      sections: [
+        '## Surfaces',
+        '',
+        `- Catalogue: ${SITE_URL}/api/v1`,
+        `- Services: ${SITE_URL}/api/v1/services`,
+        `- Pricing: ${SITE_URL}/api/v1/pricing`,
+        `- How to start: ${SITE_URL}/api/v1/start`,
+        `- OpenAPI: ${SITE_URL}/openapi.json`,
+        `- API catalogue: ${SITE_URL}/.well-known/api-catalog`,
+        `- MCP server: ${SITE_URL}/mcp`,
+        `- MCP server card: ${SITE_URL}/mcp/server-card`,
+        `- llms.txt: ${SITE_URL}/llms.txt`,
+        '',
+        '## Errors',
+        '',
+        'Errors use application/problem+json with type, title, status, detail, instance, code and resolution.',
+        '',
+        '## When to use this',
+        '',
+        WHEN_TO_USE,
+      ],
+    }
+  }
+  if (pathname === '/pricing' || pathname === '/signatures') {
+    const pricing = pricingDocument(env)
+    return {
+      title: pathname === '/pricing' ? 'Unite Group pricing' : 'Email signatures',
+      lead: 'Prices are in Australian dollars and include GST.',
+      sections: [
+        offersBlock(env),
+        '',
+        `Currency: ${pricing.currency}. GST is included in every listed price.`,
+        '',
+        'To start the Starter plan, open https://unite-group.in/contact?plan=starter. The form is an enquiry with that plan already chosen, and it takes no payment.',
+      ],
+    }
+  }
+  if (pathname === '/grow') {
+    return {
+      title: 'Grow your business',
+      lead: 'Published prices for the Starter plan and add-ons are on the pricing page.',
+      sections: [
+        'Use the pricing page and llms.txt for the prices an assistant should quote. This Markdown file does not add a second price list.',
+        '',
+        offersBlock(env),
+      ],
+    }
+  }
+  const pillar = PILLARS.find((item) => pathname === `/solutions/${item.slug}`)
+  if (pillar) {
+    const status = isPillarLive(pillar.slug) ? 'Available now' : 'Coming — not for sale yet'
+    return {
+      title: pillar.name,
+      lead: pillar.line,
+      sections: [
+        `Status: ${status}.`,
+        '',
+        pillar.intro,
+        '',
+        '## Questions',
+        '',
+        ...pillar.faq.flatMap((item) => [`### ${item.q}`, '', item.a, '']),
+      ],
+    }
+  }
+  return {
+    title: pathname === '/cards' || pathname === '/cards/order' ? 'Living business cards' : 'Unite Group',
+    lead: cardPriceNote(env),
+    sections: [offersBlock(env), '', HOW_TO_CALL],
+  }
+}
+
+export function markdownFor(pathname: string, env: Record<string, string | undefined> = process.env): { status: 200 | 404; body: string } {
+  if (!isMarkdownDocument(pathname)) {
+    const body = document(
+      pathname,
+      'Page not found',
+      'This address is not a page on Unite Group.',
+      [
+        'The public pages are listed in the sitemap. Prices and how to start are in llms.txt and the public catalogue.',
+      ],
+    )
+    return { status: 404, body }
+  }
+  const page = pageBody(pathname, env)
+  return { status: 200, body: document(pathname, page.title, page.lead, page.sections) }
+}

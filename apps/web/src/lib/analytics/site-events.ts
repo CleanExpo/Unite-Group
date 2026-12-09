@@ -54,6 +54,9 @@ export const TRACKED_PATHS: readonly string[] = [
   '/solutions/experience',
   '/solutions/conversion',
   '/solutions/intelligence',
+  '/about',
+  '/contact',
+  '/developers',
   '/privacy-policy',
   '/terms-of-service',
 ]
