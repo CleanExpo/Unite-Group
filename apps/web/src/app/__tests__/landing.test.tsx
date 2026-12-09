@@ -283,7 +283,7 @@ describe('/ copy rules (AC-13 part)', () => {
   it('emits the entity JSON-LD once', async () => {
     const html = await signedOut()
     expect(html.match(/<script type="application\/ld\+json">/g)).toHaveLength(1)
-    expect(html).toContain('"@type":"ProfessionalService"')
+    expect(html).toContain('"@type":"Organization"')
   })
 })
 

@@ -85,6 +85,7 @@ describe('signed-out visitors and the public landing page', () => {
     const res = await get('/')
     expect(updateSession).not.toHaveBeenCalled()
     expect(res.headers.get('cache-control')).toBe('public, s-maxage=300, stale-while-revalidate=86400')
+    expect(res.headers.get('vary')).toBe('Accept')
     expect(res.headers.get('vercel-cdn-cache-control')).toBe('public, s-maxage=300, stale-while-revalidate=86400')
     expect(res.headers.get('content-security-policy')).toContain("'unsafe-inline'")
     expect(res.headers.get('content-security-policy')).not.toContain('nonce-')

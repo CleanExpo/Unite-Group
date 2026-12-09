@@ -281,6 +281,10 @@ export async function proxy(request: NextRequest) {
     }
     response.headers.set('Content-Security-Policy', buildCSP('', true));
     response.headers.set('Cache-Control', PUBLIC_DOCUMENT_CACHE);
+    // The CDN must not reuse this HTML for Accept: text/markdown. Markdown
+    // leaves earlier with its own Vary, and Next may add router entries later.
+    const vary = response.headers.get('Vary');
+    response.headers.set('Vary', vary ? `${vary}, Accept` : 'Accept');
     // Next marks a dynamic render `private, no-store`. Vercel still honours this
     // header for the edge cache, which is what drops the repeat server wait.
     response.headers.set('Vercel-CDN-Cache-Control', PUBLIC_DOCUMENT_CACHE);

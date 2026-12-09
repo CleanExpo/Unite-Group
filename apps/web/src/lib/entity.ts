@@ -1,6 +1,7 @@
-// The single source of the public JSON-LD. ProfessionalService, service-area only:
+// The single source of the public JSON-LD. Organization, service-area only:
 // Brisbane and Queensland are named, and the address has no street (none is published).
-// Not LocalBusiness: that type reads as a premises, and this site has no shopfront.
+// Not LocalBusiness, and not ProfessionalService: that type is a LocalBusiness,
+// which reads as a premises, and this site has no shopfront.
 // sameAs lists only profiles confirmed as Unite-Group's own
 // (UNI-3061, 27/10/2026): the LinkedIn company page, whose listed homepage is unite-group.in.
 // Not listed: YouTube @UniteGroupAU (UNI-1747) did not resolve publicly on 27/10/2026, and
@@ -17,7 +18,7 @@ const ORG_ID = `${SITE_URL}/#organization`
 
 export function organizationJsonLd() {
   return {
-    '@type': 'ProfessionalService',
+    '@type': 'Organization',
     '@id': ORG_ID,
     name: COMPANY_NAME,
     description: 'AI marketing and video business cards for small businesses in Brisbane, Queensland, and online across Australia and New Zealand. Any trade or niche. No shopfront.',
@@ -111,6 +112,7 @@ function cardServiceJsonLd() {
       '@type': 'Offer',
       price: String(price),
       priceCurrency: 'AUD',
+      description: GST_INCLUDED,
       availability: 'https://schema.org/InStock',
       url: `${SITE_URL}/cards/order`,
     }

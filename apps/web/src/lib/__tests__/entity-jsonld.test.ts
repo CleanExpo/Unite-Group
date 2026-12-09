@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 
 import { entityJsonLd } from '../entity'
+import { GST_INCLUDED } from '../public-pricing'
 
 const graph = () => entityJsonLd()['@graph'] as Record<string, any>[]
 const ofType = (t: string) => graph().filter((n) => n['@type'] === t)
@@ -10,8 +11,8 @@ const ofType = (t: string) => graph().filter((n) => n['@type'] === t)
 afterEach(() => vi.unstubAllEnvs())
 
 describe('entity JSON-LD (AC-8)', () => {
-  it('has one ProfessionalService for Brisbane and Queensland, with no street and no LocalBusiness', () => {
-    const orgs = ofType('ProfessionalService')
+  it('has one Organization for Brisbane and Queensland, with no street and no LocalBusiness', () => {
+    const orgs = ofType('Organization')
     expect(orgs).toHaveLength(1)
     const org = orgs[0]
     expect(org.name).toBe('Unite-Group Nexus Pty Ltd')
@@ -24,7 +25,7 @@ describe('entity JSON-LD (AC-8)', () => {
     expect(org.address).not.toHaveProperty('streetAddress')
     expect(org.contactPoint.email).toBe('contact@unite-group.in')
     expect(org).not.toHaveProperty('telephone')
-    expect(JSON.stringify(entityJsonLd())).not.toMatch(/LocalBusiness|OnlineBusiness/)
+    expect(JSON.stringify(entityJsonLd())).not.toMatch(/LocalBusiness|OnlineBusiness|ProfessionalService/)
   })
 
   it('has one WebSite', () => {
@@ -69,7 +70,10 @@ describe('entity JSON-LD (AC-8)', () => {
     expect(ofType('Product')).toHaveLength(0)
     vi.stubEnv('STRIPE_PAYMENT_LINK_CARD_CUSTOM', 'https://buy.stripe.com/test_custom')
     expect(ofType('Product').map((p) => p.offers.price)).toEqual(['449'])
-    expect(ofType('Service').find((s) => s.name === 'Video business card')?.offers.price).toBe('449')
+    expect(ofType('Service').find((s) => s.name === 'Video business card')?.offers).toMatchObject({
+      price: '449',
+      description: GST_INCLUDED,
+    })
   })
 
   it('never names the internal agency', () => {
