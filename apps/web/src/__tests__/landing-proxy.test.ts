@@ -95,6 +95,16 @@ describe('signed-out visitors and the public landing page', () => {
     expect(founder.headers.get('cache-control')).toBeNull()
   })
 
+  it('does not cache a POST or an RSC read of a public document', async () => {
+    const post = await proxy(new NextRequest('https://app.test/', { method: 'POST' }))
+    expect(post.headers.get('cache-control')).toBeNull()
+    expect(updateSession).toHaveBeenCalledTimes(1)
+    vi.mocked(updateSession).mockClear()
+    const rsc = await proxy(new NextRequest('https://app.test/', { headers: { rsc: '1' } }))
+    expect(rsc.headers.get('cache-control')).toBeNull()
+    expect(updateSession).toHaveBeenCalledTimes(1)
+  })
+
   it.each(['/founder/command-centre', '/api/contacts', '/founder'])(
     'still sends a signed-out visitor at %s to the login page',
     async (path) => {

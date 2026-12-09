@@ -6,7 +6,7 @@ import { LegalPageShell } from '@/public/legal/legal-page-shell'
 import { COMPANY_NAME, companyAbnLabel } from '@/lib/legal/company'
 import { publicPageMetadata } from '@/lib/page-metadata'
 import { GST_INCLUDED, STARTER_PLAN } from '@/lib/public-pricing'
-import { CONTACT_EMAIL, SITE_URL } from '@/lib/public-site'
+import { SITE_URL } from '@/lib/public-site'
 
 export const revalidate = 300
 
