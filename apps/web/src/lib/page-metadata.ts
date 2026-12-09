@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 
+import { isMarkdownDocument } from '@/lib/agent-surface/paths'
 import { SITE_URL } from '@/lib/public-site'
 
 /** Known marketing URLs (sitemap); also use for documentation / autocomplete at call sites. */
@@ -51,7 +52,10 @@ export function publicPageMetadata(opts: IndexedPageMetadataOptions): Metadata {
   return {
     title: opts.title,
     description: opts.description,
-    alternates: { canonical: url, types: { 'text/markdown': url } },
+    alternates: {
+      canonical: url,
+      ...(isMarkdownDocument(opts.path) ? { types: { 'text/markdown': url } } : {}),
+    },
     robots: opts.robots ?? { index: true, follow: true },
     openGraph: {
       type: 'website',

@@ -44,9 +44,9 @@ export function matchMedia(header: string | null, mime: string): MediaMatch {
 }
 
 // Which representation to send.
-// Markdown only when it is acceptable and beats HTML. A more specific range
-// beats a wildcard even at the same q, so text/markdown plus a wildcard is
-// Markdown and text/html plus a weaker wildcard stays HTML. q=0 refuses a type.
+// Quality comes first. Specificity breaks a tie, and an equal tie stays HTML.
+// text/markdown plus */* at the same q is Markdown. A low-q exact type loses
+// to a higher-q wildcard. q=0 refuses a type.
 export function negotiateDocument(accept: string | null): Negotiation {
   if (!accept || !accept.trim()) return 'html'
   const markdown = matchMedia(accept, 'text/markdown')
@@ -56,10 +56,11 @@ export function negotiateDocument(accept: string | null): Negotiation {
   if (!markdownOk && !htmlOk) return 'none'
   if (!markdownOk) return 'html'
   if (!htmlOk) return 'markdown'
+  if (markdown.q !== html.q) return markdown.q > html.q ? 'markdown' : 'html'
   if (markdown.specificity !== html.specificity) {
     return markdown.specificity > html.specificity ? 'markdown' : 'html'
   }
-  return markdown.q > html.q ? 'markdown' : 'html'
+  return 'html'
 }
 
 export function isRscRequest(headers: { get(name: string): string | null }): boolean {

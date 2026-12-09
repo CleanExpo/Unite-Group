@@ -1,13 +1,14 @@
 import { publicJsonHeaders } from '@/lib/agent-surface/http'
 import { handleMcpMessage } from '@/lib/agent-surface/mcp'
 import { problemResponse } from '@/lib/agent-surface/problem'
-import { negotiateDocument } from '@/lib/agent-surface/negotiate'
+import { matchMedia } from '@/lib/agent-surface/negotiate'
 
 export const dynamic = 'force-dynamic'
 
 function acceptsJson(accept: string | null): boolean {
   if (!accept || !accept.trim()) return true
-  return negotiateDocument(accept) !== 'none' || /application\/json|\*\/\*/i.test(accept)
+  const match = matchMedia(accept, 'application/json')
+  return match.specificity > 0 && match.q > 0
 }
 
 function jsonRpc(status: number, body: unknown | null, request: Request): Response {
@@ -27,6 +28,7 @@ export async function POST(request: Request): Promise<Response> {
       status: 406,
       code: 'not_acceptable',
       detail: 'Send Accept: application/json.',
+      resolution: 'Send Accept: application/json.',
       instance: url.pathname,
       headers: publicJsonHeaders(request),
     })

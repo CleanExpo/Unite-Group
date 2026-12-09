@@ -35,4 +35,6 @@ export function isAgentApiPath(pathname: string): boolean {
     || pathname.startsWith('/mcp/')
     || pathname === '/openapi.json'
     || pathname === '/api/agent-markdown'
+    || pathname === '/.well-known'
+    || pathname.startsWith('/.well-known/')
 }

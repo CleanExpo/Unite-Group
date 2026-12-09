@@ -1,16 +1,15 @@
-import { apiCatalog } from '@/lib/agent-surface/discovery'
+import { apiCatalog, catalogueContentType } from '@/lib/agent-surface/discovery'
 import { allowGet, publicJsonHeaders } from '@/lib/agent-surface/http'
 
 export const dynamic = 'force-dynamic'
 
 const handlers = allowGet((request) => {
-  const accept = request.headers.get('accept') ?? ''
-  const asJson = accept.includes('application/json') && !accept.includes('application/linkset+json')
+  const type = catalogueContentType(request.headers.get('accept'))
   return new Response(JSON.stringify(apiCatalog()), {
     status: 200,
     headers: {
       ...publicJsonHeaders(request),
-      'Content-Type': asJson ? 'application/json; charset=utf-8' : 'application/linkset+json; charset=utf-8',
+      'Content-Type': `${type}; charset=utf-8`,
     },
   })
 })

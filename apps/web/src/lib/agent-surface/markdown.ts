@@ -1,6 +1,13 @@
 // Markdown for the public pages. Same facts as the catalogue. A missing path
-// is a 404 with links, so an assistant can recover.
+// is a 404 with links, so an assistant can recover. Legal pages use their own
+// documents, not the offers list.
 
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+
+import PrivacyPolicyPage from '@/app/privacy-policy/page'
+import TermsOfServicePage from '@/app/terms-of-service/page'
+import { CARD_ORDER_TERMS } from '@/app/cards/terms/terms-content'
 import {
   ABOUT_PARAGRAPHS,
   CONTACT_PARAGRAPHS,
@@ -11,6 +18,7 @@ import {
   publicOffers,
 } from '@/lib/agent-surface/catalogue'
 import { isMarkdownDocument } from '@/lib/agent-surface/paths'
+import { companyAbnLabel } from '@/lib/legal/company'
 import { PILLARS, SITE_URL, isPillarLive } from '@/lib/public-site'
 
 function footer(): string {
@@ -52,6 +60,28 @@ function document(path: string, title: string, lead: string, sections: string[])
     footer(),
     '',
   ].join('\n')
+}
+
+function htmlDocument(html: string): string {
+  return html
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<h1[^>]*>/gi, '\n# ')
+    .replace(/<h2[^>]*>/gi, '\n## ')
+    .replace(/<h3[^>]*>/gi, '\n### ')
+    .replace(/<li[^>]*>/gi, '\n- ')
+    .replace(/<\/(p|div|section|h1|h2|h3|li)>/gi, '\n')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#8220;|&#8221;|&quot;/g, '"')
+    .replace(/&#8216;|&#8217;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
 }
 
 function offersBlock(env: Record<string, string | undefined>): string {
@@ -167,9 +197,35 @@ function pageBody(pathname: string, env: Record<string, string | undefined>): { 
   }
 }
 
+function legalPage(pathname: '/cards/terms' | '/privacy-policy' | '/terms-of-service'): { title: string; lead: string; sections: string[] } {
+  if (pathname === '/cards/terms') {
+    return {
+      title: 'Living business card order terms',
+      lead: 'These terms cover a living business card order.',
+      sections: [CARD_ORDER_TERMS.replaceAll('{{ABN}}', companyAbnLabel())],
+    }
+  }
+  if (pathname === '/privacy-policy') {
+    return {
+      title: 'Privacy Policy',
+      lead: 'How Unite Group handles personal information.',
+      sections: [htmlDocument(renderToStaticMarkup(createElement(PrivacyPolicyPage)))],
+    }
+  }
+  return {
+    title: 'Terms of Service',
+    lead: 'Terms for the Unite-Group Application.',
+    sections: [htmlDocument(renderToStaticMarkup(createElement(TermsOfServicePage)))],
+  }
+}
+
 export function markdownFor(pathname: string, env: Record<string, string | undefined> = process.env): { status: 200 | 404; body: string } {
   if (!isMarkdownDocument(pathname)) {
     return { status: 404, body: NOT_FOUND_DOCUMENT }
+  }
+  if (pathname === '/cards/terms' || pathname === '/privacy-policy' || pathname === '/terms-of-service') {
+    const page = legalPage(pathname)
+    return { status: 200, body: document(pathname, page.title, page.lead, page.sections) }
   }
   const page = pageBody(pathname, env)
   return { status: 200, body: document(pathname, page.title, page.lead, page.sections) }

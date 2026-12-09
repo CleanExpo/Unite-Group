@@ -147,6 +147,8 @@ describe('markdown negotiation', () => {
     }
     const preferred = await ask('/', 'text/markdown, */*')
     expect(preferred.headers.get('x-middleware-rewrite') ?? '').toContain('/api/agent-markdown')
+    const weaker = await ask('/', 'text/markdown;q=0.1, text/*;q=1')
+    expect(weaker.headers.get('x-middleware-rewrite')).toBeNull()
   })
 
   it('answers 406 when the caller refuses both HTML and Markdown', async () => {

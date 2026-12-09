@@ -1,6 +1,7 @@
-// A small read-only MCP server over Streamable HTTP. One JSON-RPC message per
-// POST. No session, no auth, no writes. GET is refused: this server does not
-// hold an SSE stream open.
+// A small read-only MCP server over Streamable HTTP. One JSON-RPC message is
+// one response. A JSON-RPC batch, which MCP 2025-03-26 accepts, is one response
+// per message and skips notifications. No session, no auth, no writes. GET is
+// refused: this server does not hold an SSE stream open.
 
 import {
   HOW_TO_CALL,
@@ -21,6 +22,8 @@ type Rpc = {
   method?: unknown
   params?: unknown
 }
+
+const CATALOGUE_URI = 'unite-group://catalogue'
 
 const TOOLS = [
   {
@@ -69,17 +72,14 @@ function handle(message: Rpc, env: Record<string, string | undefined>): { status
   if (method === 'initialize') {
     const params = (message.params ?? {}) as { protocolVersion?: unknown }
     const requested = typeof params.protocolVersion === 'string' ? params.protocolVersion : ''
-    if (!MCP_PROTOCOL_VERSIONS.includes(requested as typeof MCP_PROTOCOL_VERSIONS[number])) {
-      return {
-        status: 200,
-        body: failure(id, -32602, 'Unsupported protocol version', { supported: [...MCP_PROTOCOL_VERSIONS] }),
-      }
-    }
+    const protocolVersion = MCP_PROTOCOL_VERSIONS.includes(requested as typeof MCP_PROTOCOL_VERSIONS[number])
+      ? requested
+      : MCP_PROTOCOL_VERSIONS[0]
     return {
       status: 200,
       body: result(id, {
-        protocolVersion: requested,
-        capabilities: { tools: { listChanged: false } },
+        protocolVersion,
+        capabilities: { tools: { listChanged: false }, resources: {} },
         serverInfo: { name: 'Unite Group public catalogue', version: '1.0.0' },
         instructions: `${WHEN_TO_USE} ${HOW_TO_CALL}`,
       }),
@@ -114,7 +114,7 @@ function handle(message: Rpc, env: Record<string, string | undefined>): { status
       body: result(id, {
         resources: [
           {
-            uri: 'unite-group://catalogue',
+            uri: CATALOGUE_URI,
             name: 'Public catalogue',
             description: 'Services, prices and how to start.',
             mimeType: 'application/json',
@@ -124,12 +124,17 @@ function handle(message: Rpc, env: Record<string, string | undefined>): { status
     }
   }
   if (method === 'resources/read') {
+    const params = (message.params ?? {}) as { uri?: unknown }
+    const uri = typeof params.uri === 'string' ? params.uri : ''
+    if (uri !== CATALOGUE_URI) {
+      return { status: 200, body: failure(id, -32002, 'Resource not found', { uri }) }
+    }
     return {
       status: 200,
       body: result(id, {
         contents: [
           {
-            uri: 'unite-group://catalogue',
+            uri: CATALOGUE_URI,
             mimeType: 'application/json',
             text: JSON.stringify({ catalogue: catalogueIndex(env), openapi: publicOpenApi(env).info }),
           },
@@ -141,7 +146,21 @@ function handle(message: Rpc, env: Record<string, string | undefined>): { status
 }
 
 export function handleMcpMessage(raw: unknown, env: Record<string, string | undefined> = process.env): { status: number; body: unknown | null } {
-  if (Array.isArray(raw) || !raw || typeof raw !== 'object') {
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) return { status: 200, body: failure(null, -32600, 'Invalid Request') }
+    const responses: unknown[] = []
+    for (const item of raw) {
+      if (Array.isArray(item) || !item || typeof item !== 'object') {
+        responses.push(failure(null, -32600, 'Invalid Request'))
+        continue
+      }
+      const outcome = handle(item as Rpc, env)
+      if (outcome.body !== null) responses.push(outcome.body)
+    }
+    if (responses.length === 0) return { status: 202, body: null }
+    return { status: 200, body: responses }
+  }
+  if (!raw || typeof raw !== 'object') {
     return { status: 200, body: failure(null, -32600, 'Invalid Request') }
   }
   return handle(raw as Rpc, env)

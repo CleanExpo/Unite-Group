@@ -192,6 +192,7 @@ function markdownResponse(request: NextRequest, pathname: string, rate: { limit:
       status: 406,
       code: 'not_acceptable',
       detail: 'This page is available as text/html or text/markdown.',
+      resolution: 'Ask again with Accept: text/html or Accept: text/markdown.',
       instance: pathname,
       headers: { Vary: 'Accept' },
     });

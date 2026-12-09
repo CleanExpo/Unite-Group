@@ -35,7 +35,7 @@ const RESOLUTIONS: Record<ProblemCode, string> = {
   unauthorized: 'This public catalogue does not use a key. The site chat uses its own site key, issued to the site owner.',
   not_found: 'The public endpoints are listed at https://unite-group.in/openapi.json and described at https://unite-group.in/developers.',
   method_not_allowed: 'Use the method in the Allow header. The public catalogue is read-only.',
-  not_acceptable: 'Ask again with Accept: text/html or Accept: text/markdown.',
+  not_acceptable: 'For a public page, send Accept: text/html or Accept: text/markdown. For the catalogue, OpenAPI and the MCP server, send Accept: application/json.',
   rate_limited: 'Wait for the number of seconds in Retry-After, then send the same request again.',
   bad_gateway: 'The reply could not be prepared. Try again shortly, or email contact@unite-group.in.',
   unavailable: 'This action is not available right now. Use the form or email contact@unite-group.in.',
@@ -49,6 +49,8 @@ export type ProblemInit = {
   headers?: HeadersInit
   /** Fields a current client already reads, such as `error` or `fallback`. */
   extra?: Record<string, unknown>
+  /** Replaces the shared resolution when this endpoint accepts a different type. */
+  resolution?: string
 }
 
 export function problemGuide(): { code: ProblemCode; title: string; resolution: string }[] {
@@ -67,7 +69,7 @@ export function problemBody(init: ProblemInit): Record<string, unknown> {
     detail: init.detail,
     instance: init.instance,
     code: init.code,
-    resolution: RESOLUTIONS[init.code],
+    resolution: init.resolution ?? RESOLUTIONS[init.code],
     ...init.extra,
   }
 }

@@ -66,6 +66,14 @@ describe('Vercel Web Analytics paths', () => {
 })
 
 describe('signed-out visitors and the public landing page', () => {
+  it('answers a throttled discovery document with problem+json', async () => {
+    vi.mocked(checkRateLimit).mockReturnValue({ success: false, limit: 120, remaining: 0, reset: Math.floor(Date.now() / 1000) + 30 })
+    const res = await get('/.well-known/api-catalog')
+    expect(res.status).toBe(429)
+    expect(res.headers.get('content-type')).toContain('application/problem+json')
+    expect((await res.json()).code).toBe('rate_limited')
+  })
+
   it('lets a signed-out visitor reach exactly /', async () => {
     expect(isPublicPath('/')).toBe(true)
     const res = await get('/')

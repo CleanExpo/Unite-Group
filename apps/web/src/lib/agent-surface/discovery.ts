@@ -2,6 +2,7 @@
 // public OpenAPI file. They do not describe the private Mission Control API.
 
 import { DEVELOPERS_PATH, MCP_PATH, OPENAPI_PATH, WHEN_TO_USE } from '@/lib/agent-surface/catalogue'
+import { matchMedia } from '@/lib/agent-surface/negotiate'
 import { SITE_URL } from '@/lib/public-site'
 
 export const MCP_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'] as const
@@ -40,7 +41,7 @@ export function mcpWellKnown() {
 
 export function aiCatalog() {
   return {
-    specVersion: '1.0',
+    specVersion: '0.9',
     entries: [
       {
         identifier: 'urn:air:unite-group.in:mcp:public-catalogue',
@@ -51,12 +52,18 @@ export function aiCatalog() {
   }
 }
 
-/** RFC 9727 linkset. */
+/** RFC 9727 linkset. The catalogue is the linkset anchor. The API is an item, and the description links hang off the API. */
 export function apiCatalog() {
+  const catalogue = `${SITE_URL}/.well-known/api-catalog`
+  const api = `${SITE_URL}/api/v1`
   return {
     linkset: [
       {
-        anchor: `${SITE_URL}/`,
+        anchor: catalogue,
+        item: [{ href: api, type: 'application/json' }],
+      },
+      {
+        anchor: api,
         'service-desc': [
           { href: `${SITE_URL}${OPENAPI_PATH}`, type: 'application/vnd.oai.openapi+json' },
         ],
@@ -64,9 +71,20 @@ export function apiCatalog() {
           { href: `${SITE_URL}${DEVELOPERS_PATH}`, type: 'text/html' },
         ],
         status: [
-          { href: `${SITE_URL}/api/v1`, type: 'application/json' },
+          { href: api, type: 'application/json' },
         ],
       },
     ],
   }
+}
+
+/** Linkset is the default. A higher-q application/json range selects the plain JSON copy. */
+export function catalogueContentType(accept: string | null): 'application/linkset+json' | 'application/json' {
+  if (!accept || !accept.trim()) return 'application/linkset+json'
+  const json = matchMedia(accept, 'application/json')
+  const linkset = matchMedia(accept, 'application/linkset+json')
+  const jsonOk = json.specificity > 0 && json.q > 0
+  const linkOk = linkset.specificity > 0 && linkset.q > 0
+  if (jsonOk && (!linkOk || json.q > linkset.q)) return 'application/json'
+  return 'application/linkset+json'
 }

@@ -5,6 +5,7 @@
  *   AI routes (/advisory, /campaigns, /coaches, /ai/): 5 req/min
  *   Auth routes (/auth): 10 req/min
  *   Analytics beacon (/api/events, exact path): 120 req/min backstop
+ *   Discovery (/mcp, /openapi.json, /.well-known/*): 120 req/min, own bucket
  *   Standard API routes (/api/*): 30 req/min
  *   CRON routes (/api/cron): SKIP (validated by CRON_SECRET)
  *   Non-API routes: SKIP
@@ -34,7 +35,7 @@ interface SlidingWindowEntry {
   timestamps: number[];
 }
 
-type Tier = 'ai' | 'auth' | 'analytics' | 'standard';
+type Tier = 'ai' | 'auth' | 'analytics' | 'discovery' | 'standard';
 
 // ---------------------------------------------------------------------------
 // Configuration
@@ -48,6 +49,9 @@ const TIER_LIMITS: Record<Tier, number> = {
   auth: 10,
   // Backstop above the route's own 60/min silent-204 limiter (UNI-3002)
   analytics: 120,
+  // Same ceiling as the analytics backstop, and a different key, so a catalogue
+  // read does not spend the 30/min budget of /api/leads.
+  discovery: 120,
   standard: 30,
 };
 
@@ -88,13 +92,13 @@ function scheduleCleanup(): void {
 // ---------------------------------------------------------------------------
 
 export function classifyTier(pathname: string): Tier | null {
-  // The public MCP server, the OpenAPI file and the well-known cards are not
-  // under /api, and they still share the public quota.
+  // The public MCP server, the OpenAPI file and the well-known cards have
+  // their own bucket, so a catalogue read does not spend the lead form's quota.
   if (
     pathname === '/mcp' || pathname.startsWith('/mcp/')
     || pathname === '/openapi.json'
     || pathname === '/.well-known' || pathname.startsWith('/.well-known/')
-  ) return 'standard';
+  ) return 'discovery';
 
   // Non-API routes — no rate limiting
   if (!pathname.startsWith('/api/') && !pathname.startsWith('/api')) return null;

@@ -6,6 +6,7 @@ import AboutPage from '@/app/about/page'
 import ContactPage from '@/app/contact/page'
 import DevelopersPage from '@/app/developers/page'
 import { GET as markdownGet } from '@/app/api/agent-markdown/route'
+import { GET as catalogGet } from '@/app/.well-known/api-catalog/route'
 import { POST as mcpPost, GET as mcpGet } from '@/app/mcp/route'
 import { STARTER_PLAN, SIGNATURE_ADDON } from '@/lib/public-pricing'
 import { PRICE_AUD } from '@/app/video/ten-clips/offer'
@@ -20,7 +21,10 @@ import { markdownFor } from '@/lib/agent-surface/markdown'
 import { negotiateDocument } from '@/lib/agent-surface/negotiate'
 import { publicOpenApi } from '@/lib/agent-surface/openapi'
 import { problemBody, problemGuide, problemResponse } from '@/lib/agent-surface/problem'
-import { apiCatalog, mcpServerCard } from '@/lib/agent-surface/discovery'
+import { aiCatalog, apiCatalog, catalogueContentType, mcpServerCard } from '@/lib/agent-surface/discovery'
+import { isAgentApiPath } from '@/lib/agent-surface/paths'
+import { companyAbnLabel } from '@/lib/legal/company'
+import { publicPageMetadata } from '@/lib/page-metadata'
 
 const BANNED = /carsi|disaster|nrpg|restor|training|water damage/i
 const EMPTY: Record<string, string | undefined> = {}
@@ -34,6 +38,7 @@ describe('content negotiation', () => {
     expect(negotiateDocument('text/markdown')).toBe('markdown')
     expect(negotiateDocument('text/html;q=0, */*')).toBe('markdown')
     expect(negotiateDocument('application/xml')).toBe('none')
+    expect(negotiateDocument('text/markdown;q=0.1, text/*;q=1')).toBe('html')
   })
 })
 
@@ -59,6 +64,8 @@ describe('public catalogue', () => {
     const priced = pricingDocument({ STRIPE_PAYMENT_LINK_CARD_CUSTOM: 'https://buy.stripe.com/test_custom' })
     expect(priced.prices.some((o) => o.priceAud === 449)).toBe(true)
     expect(JSON.stringify(publicOffers(EMPTY))).not.toMatch(/\b249\b|\b449\b|\b199\b/)
+    expect(WHEN_TO_USE).toContain(`ten short videos: A$1,490 one-off, GST included.`)
+    expect(WHEN_TO_USE).toContain('separate follow-on')
     expect(WHEN_TO_USE + HOW_TO_CALL).not.toMatch(/\/grow|synthex/i)
     expect(WHEN_TO_USE + HOW_TO_CALL).not.toMatch(BANNED)
   })
@@ -79,6 +86,26 @@ describe('markdown pages', () => {
     expect(missing.body).toContain('https://unite-group.in/llms.txt')
     expect(missing.body).toContain('https://unite-group.in/sitemap.xml')
     expect(missing.body).not.toMatch(BANNED)
+  })
+
+  it('returns the legal document for the listed legal pages, not the offers catalogue', () => {
+    const terms = markdownFor('/cards/terms', EMPTY)
+    expect(terms.status).toBe(200)
+    expect(terms.body).toContain('Living Business Card: Order Terms')
+    expect(terms.body).toContain('## 1. Who we are')
+    expect(terms.body).toContain(companyAbnLabel())
+    expect(terms.body).not.toContain('{{ABN}}')
+    expect(terms.body).not.toContain('Offers available now')
+    const privacy = markdownFor('/privacy-policy', EMPTY)
+    expect(privacy.status).toBe(200)
+    expect(privacy.body).toContain('Privacy Act 1988')
+    expect(privacy.body).toContain('Australian Privacy Principles')
+    expect(privacy.body).not.toContain('Offers available now')
+    const service = markdownFor('/terms-of-service', EMPTY)
+    expect(service.status).toBe(200)
+    expect(service.body).toContain('Criminal Code Act 1995')
+    expect(service.body).toContain('private, single-operator')
+    expect(service.body).not.toContain('Offers available now')
   })
 
   it('a markdown 404 is a fixed message and never repeats the requested path', async () => {
@@ -144,8 +171,25 @@ describe('mcp', () => {
     expect((price.body as { result: { isError: boolean } }).result.isError).toBe(false)
     const bad = handleMcpMessage({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'delete_customer' } })
     expect((bad.body as { result: { isError: boolean } }).result.isError).toBe(true)
-    const old = handleMcpMessage({ jsonrpc: '2.0', id: 5, method: 'initialize', params: { protocolVersion: '1999-01-01' } })
-    expect((old.body as { error: { code: number } }).error.code).toBe(-32602)
+    const helloBody = hello.body as { result: { protocolVersion: string; capabilities: { resources?: object } } }
+    expect(helloBody.result.capabilities.resources).toEqual({})
+    const echoed = handleMcpMessage({ jsonrpc: '2.0', id: 5, method: 'initialize', params: { protocolVersion: '2025-03-26' } })
+    expect((echoed.body as { result: { protocolVersion: string } }).result.protocolVersion).toBe('2025-03-26')
+    const old = handleMcpMessage({ jsonrpc: '2.0', id: 6, method: 'initialize', params: { protocolVersion: '1999-01-01' } })
+    expect(old.body).not.toHaveProperty('error')
+    expect((old.body as { result: { protocolVersion: string } }).result.protocolVersion).toBe('2025-11-25')
+    const read = handleMcpMessage({ jsonrpc: '2.0', id: 7, method: 'resources/read', params: { uri: 'unite-group://catalogue' } }, EMPTY)
+    expect(read.body).not.toHaveProperty('error')
+    const missingResource = handleMcpMessage({ jsonrpc: '2.0', id: 8, method: 'resources/read', params: { uri: 'unite-group://missing' } })
+    expect((missingResource.body as { error: { code: number } }).error.code).toBe(-32002)
+    const batch = handleMcpMessage([
+      { jsonrpc: '2.0', id: 9, method: 'tools/list' },
+      { jsonrpc: '2.0', id: 10, method: 'ping' },
+    ])
+    expect(batch.status).toBe(200)
+    const replies = batch.body as { id: number; result?: unknown; error?: unknown }[]
+    expect(replies.map((reply) => reply.id)).toEqual([9, 10])
+    expect(replies.every((reply) => reply.error === undefined)).toBe(true)
   })
 
   it('the HTTP endpoint refuses GET and a non-JSON body', async () => {
@@ -159,6 +203,19 @@ describe('mcp', () => {
     }))
     expect(post.status).toBe(415)
     expect((await post.json()).code).toBe('bad_request')
+    const html = await mcpPost(new Request('https://unite-group.in/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'text/html' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    }))
+    expect(html.status).toBe(406)
+    expect((await html.json()).resolution).toBe('Send Accept: application/json.')
+    const wildcard = await mcpPost(new Request('https://unite-group.in/mcp', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/*' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+    }))
+    expect(wildcard.status).toBe(200)
   })
 })
 
@@ -168,8 +225,29 @@ describe('discovery documents', () => {
     expect(card.remotes[0].url).toBe('https://unite-group.in/mcp')
     expect(card.remotes[0].type).toBe('streamable-http')
     const catalog = apiCatalog()
-    expect(JSON.stringify(catalog)).toContain('/openapi.json')
+    expect(catalog.linkset[0].anchor).toBe('https://unite-group.in/.well-known/api-catalog')
+    expect(catalog.linkset[0].item[0].href).toBe('https://unite-group.in/api/v1')
+    expect(catalog.linkset[1].anchor).toBe('https://unite-group.in/api/v1')
+    expect(JSON.stringify(catalog.linkset[1])).toContain('/openapi.json')
     expect(JSON.stringify(catalog)).not.toMatch(/\/api\/work/)
+    expect(aiCatalog().specVersion).toBe('0.9')
+    expect(catalogueContentType(null)).toBe('application/linkset+json')
+    expect(catalogueContentType('application/json, application/linkset+json;q=0')).toBe('application/json')
+    const absent = catalogGet(new Request('https://unite-group.in/.well-known/api-catalog'))
+    expect(absent.headers.get('content-type')).toContain('application/linkset+json')
+    const plain = catalogGet(new Request('https://unite-group.in/.well-known/api-catalog', {
+      headers: { accept: 'application/json, application/linkset+json;q=0' },
+    }))
+    expect(plain.headers.get('content-type')).toContain('application/json')
+    expect(isAgentApiPath('/.well-known/api-catalog')).toBe(true)
+    const owner = publicPageMetadata({ title: 'A card', description: 'A published card', path: '/c/ada' })
+    expect(owner.alternates?.canonical).toBe('https://unite-group.in/c/ada')
+    expect(owner.alternates?.types).toBeUndefined()
+    const about = publicPageMetadata({ title: 'About', description: 'About', path: '/about' })
+    expect(about.alternates?.types?.['text/markdown']).toBe('https://unite-group.in/about')
+    const guide = problemGuide().find((item) => item.code === 'not_acceptable')
+    expect(guide?.resolution).toContain('text/markdown')
+    expect(guide?.resolution).toContain('application/json')
   })
 })
 
