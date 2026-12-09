@@ -25,6 +25,20 @@ function footer(): string {
   ].join('\n')
 }
 
+// One body for every missing address. It never includes the requested path
+// or any other caller input: a crafted path must not become headings or links
+// on this host.
+const NOT_FOUND_DOCUMENT = [
+  '# Page not found',
+  '',
+  'This address is not a page on Unite Group.',
+  '',
+  'The public pages are listed in the sitemap. Prices and how to start are in llms.txt and the public catalogue.',
+  '',
+  footer(),
+  '',
+].join('\n')
+
 function document(path: string, title: string, lead: string, sections: string[]): string {
   return [
     `# ${title}`,
@@ -155,15 +169,7 @@ function pageBody(pathname: string, env: Record<string, string | undefined>): { 
 
 export function markdownFor(pathname: string, env: Record<string, string | undefined> = process.env): { status: 200 | 404; body: string } {
   if (!isMarkdownDocument(pathname)) {
-    const body = document(
-      pathname,
-      'Page not found',
-      'This address is not a page on Unite Group.',
-      [
-        'The public pages are listed in the sitemap. Prices and how to start are in llms.txt and the public catalogue.',
-      ],
-    )
-    return { status: 404, body }
+    return { status: 404, body: NOT_FOUND_DOCUMENT }
   }
   const page = pageBody(pathname, env)
   return { status: 200, body: document(pathname, page.title, page.lead, page.sections) }
