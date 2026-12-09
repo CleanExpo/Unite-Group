@@ -1,0 +1,10 @@
+/* The page behind the proposal cards: soft grey, bright, never dark. */
+.page { background: #f4f5f7; color: #14171f; min-height: 100vh; padding: 24px 12px 64px; }
+.wrap { max-width: 1120px; margin: 0 auto; display: grid; gap: 16px; }
+.empty { background: #fff; border-radius: 22px; padding: clamp(24px, 5vw, 56px); display: grid; gap: 10px; }
+.empty h1 { margin: 0; font-family: var(--font-fraunces), Georgia, serif; font-weight: 500; font-size: clamp(28px, 5vw, 44px); }
+.empty p { margin: 0; color: #4a5263; max-width: 60ch; }
+.err { margin: 0; color: #b3261e; font-weight: 600; }
+.retry { justify-self: start; font: inherit; font-weight: 700; padding: 10px 20px; border-radius: 999px; border: 1px solid #b9c0cc; background: #fff; cursor: pointer; }
+.retry:focus-visible { outline: 3px solid #0b3d8c; outline-offset: 2px; }
+.skeleton { background: #fff; border-radius: 22px; height: 220px; }

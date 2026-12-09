@@ -76,13 +76,16 @@ describe('portal owner guard (/portal guards itself)', () => {
     expect(page).not.toMatch(/href="\/founder/)
   })
 
-  it('shows the six pipeline stages in order, links the two live portal pages, and the no-password line', async () => {
+  it('shows the seven pipeline stages in order, links the three live portal pages, and the no-password line', async () => {
     given({ user: { id: 'u1', email: null }, owner: { ...OWNER, plan: 'none' } })
     const page = await render()
-    expect(PORTAL_STEPS.map((s) => s.id)).toEqual(['account', 'details', 'connections', 'build', 'changes', 'launch'])
+    expect(PORTAL_STEPS.map((s) => s.id)).toEqual(['account', 'details', 'proposal', 'connections', 'build', 'changes', 'launch'])
     for (const step of PORTAL_STEPS) expect(page).toContain(step.title)
     expect(page).toContain('href="/portal/setup"')
     expect(page).toContain('href="/portal/changes"')
+    expect(page).toContain('href="/portal/proposal"')
+    // the introduction states the same count as the checklist (Codex discovery 09/12/2026: it still said six)
+    expect(page).toContain(`${['', '', '', '', '', 'Five', 'Six', 'Seven', 'Eight'][PORTAL_STEPS.length]} steps from first hello`)
     expect(page).toContain('No plan yet')
     expect(page).toContain(promise)
     expect(NO_PASSWORD_LINE).toBe("You never give us your password. You click Allow on Google's or Microsoft's own screen.")

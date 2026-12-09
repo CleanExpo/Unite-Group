@@ -6,7 +6,7 @@ export { NO_PASSWORD_LINE } from '@/lib/portal/setup/items'
 export type StepStatus = 'done' | 'up-next' | 'not-started'
 
 export interface PortalStep {
-  id: 'account' | 'details' | 'connections' | 'build' | 'changes' | 'launch'
+  id: 'account' | 'details' | 'proposal' | 'connections' | 'build' | 'changes' | 'launch'
   title: string
   body: string
   status: StepStatus
@@ -30,6 +30,14 @@ export const PORTAL_STEPS: readonly PortalStep[] = [
     title: 'Your business details',
     body: 'What you do, who you do it for and where you work. It shapes the words and pictures on your new site.',
     status: 'up-next',
+  },
+  {
+    id: 'proposal',
+    title: 'Your proposal and scope',
+    body: 'What we will deliver, how we will prove it works, who signs off and what it costs. You accept it here, and the scope locks.',
+    status: 'not-started',
+    href: '/portal/proposal',
+    linkText: 'Read your proposal',
   },
   {
     id: 'connections',
