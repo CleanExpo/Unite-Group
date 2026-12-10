@@ -58,12 +58,24 @@ const INVOICE_SOURCE_LINE =
   '4. Your order starts when your payment clears. Unite-Group Nexus Pty Ltd emails you a tax invoice when you pay.'
 const INVOICE_TRUE_LINE = '4. Your order starts when your payment clears. We send a tax invoice on request.'
 
+/**
+ * UNI-3855: Phill, 10/12/2026: the card is sold by CARSI Pty Ltd, which takes the payment. Declared deviations in 1.2
+ * and 13.4 only; every other sentence stays as approved.
+ */
+const SELLER_DEVIATIONS: Record<string, string> = {
+  '2. Payment is processed by our related company, CARSI Pty Ltd. That name appears on the checkout page and on your bank statement. Unite-Group Nexus Pty Ltd is responsible for your order and any refund.':
+    '2. Unite-Group Business Card is sold by CARSI Pty Ltd, which takes your payment. That name appears on the checkout page and on your bank statement. Unite-Group Nexus Pty Ltd is responsible for your order and any refund.',
+  '4. Our related company CARSI Pty Ltd handles your payment and sees your payment details. We do not sell your personal information.':
+    '4. Unite-Group Business Card is sold by CARSI Pty Ltd, which handles your payment and sees your payment details. We do not sell your personal information.',
+}
+
 /** An independent reading of the approved source: drop the draft header line and the draft note, strip markers. */
 const expectedBlocks = (abn: string) =>
   SOURCE.split('\n')
     .slice(1) // line 1 is the DRAFT header line
     .filter((l) => l.trim() !== '' && !l.startsWith('Draft dated 25 October 2026.'))
     .map((l) => TIER_NAME_DEVIATIONS[l] ?? l)
+    .map((l) => SELLER_DEVIATIONS[l] ?? l)
     .map((l) => (l === ENQUIRY_SOURCE_LINE ? ENQUIRY_TRUE_LINE : l === RETENTION_SOURCE_LINE ? RETENTION_TRUE_LINE : l === INVOICE_SOURCE_LINE ? INVOICE_TRUE_LINE : l))
     .flatMap((l) => (l.startsWith('6. We keep order and enquiry records') ? [l, PRIVACY_LINE] : [l]))
     .flatMap((l) => (l === MADE_FOR_YOU_LAST ? [l, EXTRA_BUSINESS_LINE, STAFF_CONTROL_LINE] : [l]))

@@ -168,8 +168,10 @@ const offending = (html: string) => {
 }
 
 describe('rendered public pages carry no restoration-industry content', () => {
-  it('the one allowed line is the unchanged payment-entity disclosure', () => {
-    expect(PAYMENT_ENTITY_LINE).toBe('Payment is taken by our related company CARSI Pty Ltd, which appears on your statement.')
+  it('the one allowed line is the approved payment-entity disclosure (Phill, 10/12/2026)', () => {
+    expect(PAYMENT_ENTITY_LINE).toBe(
+      'Unite-Group Business Card is sold by CARSI Pty Ltd, which takes your payment and appears on your statement.',
+    )
   })
 
   it.each(pages.slice(0, 3))('%s', async (_p, render) => {
@@ -184,6 +186,6 @@ describe('rendered public pages carry no restoration-industry content', () => {
   it('the guard can fail: planted copy is caught, the payment line is allowed', () => {
     expect(offending('<main><p>CARSI restoration training</p></main>')).not.toEqual([])
     expect(offending(`<p>${PAYMENT_ENTITY_LINE}</p>`)).toEqual([])
-    expect(offending('<p>Payment is taken by our related company CARSI Pty Ltd, and Restoration training is advertised.</p>')).not.toEqual([])
+    expect(offending('<p>Unite-Group Business Card is sold by CARSI Pty Ltd, and Restoration training is advertised.</p>')).not.toEqual([])
   })
 })

@@ -160,18 +160,30 @@ describe('createCardCheckoutSession', () => {
     expect(create.mock.calls[0][1]).toBeUndefined()
   })
 
-  it('still creates the session without the GST tax rate, and warns', async () => {
+  it('GST fallback (the intended production path): creates every session, logs one info line per process, never warns', async () => {
+    // A fresh module, so the once-per-process note has not been used by an earlier test.
+    vi.resetModules()
+    const fresh = await import('../checkout')
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {})
     create.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' })
-    const out = await createCardCheckoutSession(req(), {})
-    expect(out.ok).toBe(true)
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('STRIPE_GST_TAX_RATE_ID is not set'))
+    for (let i = 0; i < 3; i++) expect((await fresh.createCardCheckoutSession(req(), {})).ok).toBe(true)
+    expect(create).toHaveBeenCalledTimes(3)
+    expect(info).toHaveBeenCalledTimes(1)
+    expect(info).toHaveBeenCalledWith(expect.stringContaining('STRIPE_GST_TAX_RATE_ID is not set'))
+    expect(warn).not.toHaveBeenCalled()
+    expect(error).not.toHaveBeenCalled()
   })
 
-  it('does not warn when the tax rate is set', async () => {
+  it('logs nothing about GST when the tax rate is set', async () => {
+    vi.resetModules()
+    const fresh = await import('../checkout')
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     create.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' })
-    await createCardCheckoutSession(req(), { STRIPE_GST_TAX_RATE_ID: TAX })
+    await fresh.createCardCheckoutSession(req(), { STRIPE_GST_TAX_RATE_ID: TAX })
+    expect(info).not.toHaveBeenCalled()
     expect(warn).not.toHaveBeenCalled()
   })
 
@@ -208,6 +220,23 @@ describe('products defined in code', () => {
     expect(extra.description).toContain('One card per staff member, no limit.')
     for (const p of Object.values(CHECKOUT_PRODUCTS)) {
       expect(`${p.name} ${p.description}`).not.toMatch(/up to (5|five)/i)
+    }
+  })
+
+  it('brands every checkout line "Unite-Group Business Card" and says GST is included (Phill, 10/12/2026)', () => {
+    expect(Object.fromEntries(Object.entries(CHECKOUT_PRODUCTS).map(([k, p]) => [k, p.name]))).toEqual({
+      ready: 'Unite-Group Business Card - Starter pack',
+      custom: 'Unite-Group Business Card - Business Pack',
+      extra: 'Unite-Group Business Card - Staff card',
+    })
+    for (const p of Object.values(CHECKOUT_PRODUCTS)) expect(p.description).toMatch(/GST included\.$/)
+  })
+
+  it('every session says on Stripe who sells it: "Sold by CARSI Pty Ltd."', () => {
+    for (const tier of ['ready', 'custom', 'extra'] as const) {
+      expect(buildCheckoutSessionParams(req({ tier }), {}).custom_text).toEqual({
+        submit: { message: 'Sold by CARSI Pty Ltd.' },
+      })
     }
   })
 })

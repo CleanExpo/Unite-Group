@@ -14,22 +14,23 @@ export function isCheckoutTier(value: unknown): value is CheckoutTier {
 }
 
 /**
- * The product name and description shown on Stripe's checkout page. The staff card wording matches the order page and
- * the order terms section 2 (Business Pack 4): one card per staff member, no limit.
+ * The product name and description shown on Stripe's checkout page and receipt. Every name starts with "Unite-Group
+ * Business Card" (Phill, 10/12/2026), then the tier name the order page uses. The staff card wording matches the order
+ * page and the order terms section 2 (Business Pack 4): one card per staff member, no limit.
  */
 export const CHECKOUT_PRODUCTS: Record<CheckoutTier, { name: string; description: string }> = {
   ready: {
-    name: 'Living business card: Starter pack',
+    name: 'Unite-Group Business Card - Starter pack',
     description:
       'Pick one of our ten card films. It ends on your logo and details. Includes 3 rounds of changes and 12 months of hosting. GST included.',
   },
   custom: {
-    name: 'Living business card: Business Pack',
+    name: 'Unite-Group Business Card - Business Pack',
     description:
       'We make a film for your business. You approve a private preview before it goes live. Includes 10 rounds of changes and 12 months of hosting. GST included.',
   },
   extra: {
-    name: 'Living business card: Staff card',
+    name: 'Unite-Group Business Card - Staff card',
     description:
       'A staff card for a Business Pack account. One card per staff member, no limit. Includes 3 rounds of changes. GST included.',
   },

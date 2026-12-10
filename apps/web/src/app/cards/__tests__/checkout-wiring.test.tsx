@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // UNI-3855. The return page reads the Stripe session; the SDK is never called, retrieve is a fake.
@@ -18,7 +18,7 @@ import { liveCardTiers } from '@/lib/public-pricing'
 
 import CardsShowroomPage from '../page'
 import CardThanksPage from '../thanks/page'
-import { ExtraBusiness } from '../order/extra-business'
+import { ExtraBusiness, newPurchaseNonce } from '../order/extra-business'
 import { OrderView } from '../order/order-view'
 
 /**
@@ -52,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
 
@@ -136,6 +137,56 @@ describe('staff-card add-on through the checkout route', () => {
     fireEvent.click(screen.getByLabelText('One fewer staff card'))
     expect(plus.disabled).toBe(false)
     expect(document.querySelector('[data-staff-max]')).toBeNull()
+  })
+
+  const payHref = (label: string) =>
+    new URL(screen.getByText(label).closest('a')!.getAttribute('href')!, 'https://x.invalid')
+
+  it('works on Safari 15.0-15.3, which has no crypto.randomUUID: a getRandomValues nonce the route accepts (Codex r3)', () => {
+    // Simulate the old browser: an own property shadows the inherited method, so randomUUID reads as absent.
+    expect(Object.prototype.hasOwnProperty.call(globalThis.crypto, 'randomUUID')).toBe(false)
+    Object.defineProperty(globalThis.crypto, 'randomUUID', { value: undefined, configurable: true })
+    expect(globalThis.crypto.randomUUID).toBeUndefined()
+    try {
+      expect(newPurchaseNonce()).toMatch(/^[0-9a-f]{32}$/)
+      render(createElement(ExtraBusiness, { link: '/api/cards/checkout?tier=extra', priceAud: 199 }))
+      fireEvent.click(screen.getByLabelText('One more staff card'))
+      const url = payHref('Pay for 1 staff card')
+      expect(url.searchParams.get('nonce')).toMatch(/^[0-9a-f]{32}$/)
+      const parsed = parseCheckoutRequest({ tier: 'extra', quantity: url.searchParams.get('quantity'), nonce: url.searchParams.get('nonce') })
+      expect(parsed.ok && parsed.value.nonce).toBe(url.searchParams.get('nonce'))
+    } finally {
+      delete (globalThis.crypto as { randomUUID?: unknown }).randomUUID
+    }
+    expect(typeof globalThis.crypto.randomUUID).toBe('function')
+  })
+
+  it('still renders and pays without any Web Crypto: the link simply carries no nonce', () => {
+    vi.stubGlobal('crypto', undefined)
+    expect(newPurchaseNonce()).toBeNull()
+    render(createElement(ExtraBusiness, { link: '/api/cards/checkout?tier=extra', priceAud: 199 }))
+    fireEvent.click(screen.getByLabelText('One more staff card'))
+    const url = payHref('Pay for 1 staff card')
+    expect(url.searchParams.get('quantity')).toBe('1')
+    expect(url.searchParams.has('nonce')).toBe(false)
+  })
+
+  it('a buyer back from paying (back-forward cache) gets a fresh nonce for the same count, so Stripe cannot replay the paid session (Codex r3)', () => {
+    render(createElement(ExtraBusiness, { link: '/api/cards/checkout?tier=extra', priceAud: 199 }))
+    fireEvent.click(screen.getByLabelText('One more staff card'))
+    const paid = payHref('Pay for 1 staff card').searchParams.get('nonce')
+    // A normal pageshow (first load) keeps the nonce: only a restore from the cache starts a new purchase attempt.
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
+    })
+    expect(payHref('Pay for 1 staff card').searchParams.get('nonce')).toBe(paid)
+    act(() => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    })
+    const again = payHref('Pay for 1 staff card')
+    expect(again.searchParams.get('quantity')).toBe('1')
+    expect(again.searchParams.get('nonce')).toMatch(/^[0-9a-f-]{32,36}$/)
+    expect(again.searchParams.get('nonce')).not.toBe(paid)
   })
 
   it('keeps the old new-tab behaviour for a legacy Payment Link', () => {

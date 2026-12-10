@@ -2,13 +2,18 @@
 // already uses (STRIPE_SECRET_KEY). Replaces the three dashboard Payment Links, so the product words and prices come
 // from this repo. The only Stripe call is checkout.sessions.create: no product, price or tax rate is ever created here.
 //
-// GST: prices are GST inclusive. Stripe takes no inline tax rate, so the 10% inclusive GST TaxRate id is read from
-// STRIPE_GST_TAX_RATE_ID and attached to the line item. Unset: the session is still created (sales never stop on a
-// missing tax setting) and a warning is logged, so the receipt simply shows no GST line until it is set.
+// GST: prices are GST inclusive. When STRIPE_GST_TAX_RATE_ID names a 10% inclusive GST TaxRate it is attached to the line
+// item. Phill, 10/12/2026: it stays unset in every environment, so the intended production path is the fallback: no
+// tax_rates, the price already includes GST and the product description says "GST included". That path logs one info
+// line per process, never a warning per session.
+//
+// Seller: the connected Stripe account's registered entity is CARSI Pty Ltd (Phill, 10/12/2026). The checkout page is
+// branded "Unite-Group Business Card" through the product names and says who sells it through custom_text.submit.
 
 import type Stripe from 'stripe'
 
 import { EDITIONS } from '@/app/cards/editions'
+import { CHECKOUT_SELLER_TEXT } from '@/app/cards/payment-entity'
 import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
 import { getStripe } from '@/lib/integrations/stripe/client'
 import { SITE_URL } from '@/lib/public-site'
@@ -100,6 +105,7 @@ export function buildCheckoutSessionParams(
     // still-processing payment never gets a form whose order does not exist yet.
     success_url: `${origin}/cards/thanks?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/cards/order`,
+    custom_text: { submit: { message: CHECKOUT_SELLER_TEXT } },
     metadata,
     payment_intent_data: { metadata: { ...metadata } },
   }
@@ -138,6 +144,9 @@ export type CheckoutOutcome =
   | { ok: true; url: string }
   | { ok: false; reason: 'not_configured' | 'stripe_error' | 'bad_session_url' }
 
+/** The GST fallback note is logged once per server process, not on every session. */
+let gstFallbackNoted = false
+
 /** Create the session. Never throws. */
 export async function createCardCheckoutSession(
   req: CardCheckoutRequest,
@@ -145,9 +154,10 @@ export async function createCardCheckoutSession(
 ): Promise<CheckoutOutcome> {
   const stripe = getStripe()
   if (!stripe) return { ok: false, reason: 'not_configured' }
-  if (!env.STRIPE_GST_TAX_RATE_ID?.trim()) {
-    console.warn(
-      '[cards/checkout] STRIPE_GST_TAX_RATE_ID is not set: the session is created without the 10% inclusive GST tax rate, so the receipt shows no GST line. Set it to the account\'s GST tax rate id.',
+  if (!env.STRIPE_GST_TAX_RATE_ID?.trim() && !gstFallbackNoted) {
+    gstFallbackNoted = true
+    console.info(
+      '[cards/checkout] STRIPE_GST_TAX_RATE_ID is not set: sessions use the GST-inclusive price with no tax rate attached (the intended setup).',
     )
   }
   const params = buildCheckoutSessionParams(req, env)

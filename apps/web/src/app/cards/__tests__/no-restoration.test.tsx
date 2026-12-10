@@ -10,21 +10,24 @@ import { stripePaymentLink } from '@/app/grow/packages'
 import { PublicHome } from '@/public/home/public-home'
 import { OrderView } from '../order/order-view'
 import { EDITIONS, resolveEdition } from '../editions'
-import { PAYMENT_ENTITY_LINE } from '../payment-entity'
+import { CHECKOUT_SELLER_TEXT, PAYMENT_ENTITY_LINE } from '../payment-entity'
 
 /**
  * Phill's hard rule (26/10/2026): the Unite-Group website never shows his own businesses or restoration,
  * training, CARSI, Disaster Recovery, NRPG or RestoreAssist content. These are the public card routes.
- * The one allowed mention is CARSI Pty Ltd as the related company that takes card payments (founder decision
- * 26/10/2026). Only these exact payment sentences are removed before the scan, and only where they belong; any
+ * The one allowed mention is CARSI Pty Ltd as the seller that takes card payments (founder decisions 26/10/2026 and
+ * 10/12/2026). Only these exact payment sentences are removed before the scan, and only where they belong; any
  * other sentence naming CARSI, or a payment sentence anywhere else, still fails.
  */
 const BANNED = /restor|training|disaster\s*recovery|nrpg|restoreassist|synthex|trade\s*hall|carsi/i
 // Fixed here, not imported: an edit to the production constant must not widen its own exemption.
-const APPROVED_PAYMENT_LINE = 'Payment is taken by our related company CARSI Pty Ltd, which appears on your statement.'
+const APPROVED_PAYMENT_LINE =
+  'Unite-Group Business Card is sold by CARSI Pty Ltd, which takes your payment and appears on your statement.'
+/** Stripe's checkout page only (custom_text.submit); the source may hold it, no card route may render it. */
+const CHECKOUT_SELLER_LINE = 'Sold by CARSI Pty Ltd.'
 const TERMS_PAYMENT_LINES = [
-  'Payment is processed by our related company, CARSI Pty Ltd.',
-  'Our related company CARSI Pty Ltd handles your payment and sees your payment details.',
+  'Unite-Group Business Card is sold by CARSI Pty Ltd, which takes your payment.',
+  'Unite-Group Business Card is sold by CARSI Pty Ltd, which handles your payment and sees your payment details.',
 ]
 const ALLOWED_PAYMENT_SENTENCES = [APPROVED_PAYMENT_LINE, ...TERMS_PAYMENT_LINES]
 
@@ -38,7 +41,7 @@ const PAYMENT_ROUTES: Record<string, readonly string[]> = {
   'terms/page.tsx': TERMS_PAYMENT_LINES,
 }
 const PAYMENT_SOURCES: Record<string, readonly string[]> = {
-  'app/cards/payment-entity.ts': [APPROVED_PAYMENT_LINE],
+  'app/cards/payment-entity.ts': [APPROVED_PAYMENT_LINE, CHECKOUT_SELLER_LINE],
   'app/cards/terms/terms-content.ts': TERMS_PAYMENT_LINES,
 }
 
@@ -285,6 +288,13 @@ describe('public card routes carry no restoration or sister-business content', (
 
   it('the payment line on /cards/order is the approved sentence, word for word', () => {
     expect(PAYMENT_ENTITY_LINE).toBe(APPROVED_PAYMENT_LINE)
+    expect(CHECKOUT_SELLER_TEXT).toBe(CHECKOUT_SELLER_LINE)
+  })
+
+  it('the checkout seller line is allowed in its source file only, never on a card route', () => {
+    expect(scan(`<p>${CHECKOUT_SELLER_LINE}</p>`, PAYMENT_SOURCES['app/cards/payment-entity.ts'])).toBeNull()
+    for (const path of discoverRouteFiles())
+      expect(scan(`<main><p>${CHECKOUT_SELLER_LINE}</p></main>`, PAYMENT_ROUTES[path] ?? []), path).toBe('CARSI')
   })
 
   it('every source file the card routes load, including client-only form states and CSS', () => {
@@ -328,7 +338,7 @@ describe('public card routes carry no restoration or sister-business content', (
     expect(scan(`<p>${PAYMENT_ENTITY_LINE}</p><p>Thank you</p>`, PAYMENT_ROUTES['order/page.tsx'])).toBeNull()
     expect(scan('<p>Our related company CARSI Pty Ltd runs courses.</p>', all)).toBe('CARSI')
     expect(scan(`<p>${PAYMENT_ENTITY_LINE} Our CARSI course</p>`, all)).toBe('CARSI')
-    expect(scan('<p>Payment is processed by our related company, CARSI Pty Ltd, a training provider.</p>', all)).not.toBeNull()
+    expect(scan('<p>Unite-Group Business Card is sold by CARSI Pty Ltd, a training provider.</p>', all)).not.toBeNull()
     expect(scan('<p>CARSI Pty Ltd runs the course.</p>', all)).toBe('CARSI')
     expect(scan('<p title="restoration">x</p>', all)).toBe('restor')
     expect(scan('<p>Book a training course</p>', all)).toBe('training')

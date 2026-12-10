@@ -294,7 +294,7 @@ export default function PrivacyPolicyPage() {
           <ul>
             <li>Enquiry forms on cards are not switched on yet. When they are, messages will be stored and passed to the card owner.</li>
             <li>
-              Stripe, and our related company CARSI Pty Ltd, which processes card payments. Stripe collects your payment
+              Stripe, and CARSI Pty Ltd, which sells the Unite-Group Business Card and takes card payments. Stripe collects your payment
               details at checkout; we do not see your full card number.
             </li>
             <li>Supabase, which hosts our database.</li>
