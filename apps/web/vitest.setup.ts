@@ -8,6 +8,16 @@ vi.mock('next/font/google', () => ({
   JetBrains_Mono: () => ({ variable: '--font-jetbrains-mono', className: 'font-jetbrains-mono-mock' }),
 }));
 
+// UNI-3871: the public fonts are self-hosted (src/app/public-display-fonts.ts) and load through
+// next/font/local, which Vitest cannot transform either. Echo each call's CSS variable back.
+vi.mock('next/font/local', () => ({
+  default: (options: { variable?: string }) => ({
+    variable: options?.variable ?? '',
+    className: 'font-local-mock',
+    style: { fontFamily: 'font-local-mock' },
+  }),
+}));
+
 // Voice mission provenance is an HMAC keyed on a server-side secret, and
 // verification fails closed when the key is absent — a mission that cannot be
 // proved authentic is never admitted to an execution lane. Tests therefore need
