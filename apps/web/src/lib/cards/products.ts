@@ -35,6 +35,15 @@ export const CHECKOUT_PRODUCTS: Record<CheckoutTier, { name: string; description
   },
 }
 
+/**
+ * Staff cards in one payment through the checkout route. A sanity bound, not a sales limit: a buyer needing more pays
+ * again. Here (not in checkout.ts) so the client-side staff-card selector stops at the same number the route accepts.
+ */
+export const MAX_STAFF_CARDS_PER_PAYMENT = 100
+
+/** The query value that tells /cards/thanks a staff-card payment arrived (no intake form for add-on orders). */
+export const STAFF_CARDS_PAID = 'staff-cards'
+
 /** The public route that creates a Checkout Session and redirects to Stripe. */
 export const CHECKOUT_PATH = '/api/cards/checkout'
 

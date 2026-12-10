@@ -46,6 +46,7 @@ describe('GET /api/cards/checkout', () => {
     await get(`?tier=extra&quantity=3&nonce=${nonce}`)
     expect(create.mock.calls[0][0].line_items[0].quantity).toBe(3)
     expect(create.mock.calls[0][1]).toEqual({ idempotencyKey: `card-checkout:extra:3:-:${nonce}` })
+    expect(create.mock.calls[0][0].success_url).toBe('https://unite-group.in/cards/thanks?purchase=staff-cards')
     await get('?tier=ready&edition=blueprint')
     expect(create.mock.calls[1][0].metadata).toEqual({ card_tier: 'ready', card_edition: 'blueprint' })
   })

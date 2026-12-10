@@ -5,9 +5,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { liveCardOffers } from '@/app/grow/living-card'
+import { parseCheckoutRequest } from '@/lib/cards/checkout'
+import { MAX_STAFF_CARDS_PER_PAYMENT } from '@/lib/cards/products'
 import { liveCardTiers } from '@/lib/public-pricing'
 
 import CardsShowroomPage from '../page'
+import CardThanksPage from '../thanks/page'
 import { ExtraBusiness } from '../order/extra-business'
 import { OrderView } from '../order/order-view'
 
@@ -91,12 +94,55 @@ describe('staff-card add-on through the checkout route', () => {
     expect(second.searchParams.get('nonce')).toBe(first.searchParams.get('nonce'))
   })
 
+  it('stops at the most the route accepts in one payment and says how to buy more (Codex review)', () => {
+    render(createElement(ExtraBusiness, { link: '/api/cards/checkout?tier=extra', priceAud: 199 }))
+    const plus = screen.getByLabelText('One more staff card') as HTMLButtonElement
+    for (let i = 0; i < MAX_STAFF_CARDS_PER_PAYMENT + 5; i += 1) fireEvent.click(plus)
+    expect(plus.disabled).toBe(true)
+    const a = screen.getByText(`Pay for ${MAX_STAFF_CARDS_PER_PAYMENT} staff cards`).closest('a')!
+    const url = new URL(a.getAttribute('href')!, 'https://x.invalid')
+    const quantity = url.searchParams.get('quantity')
+    expect(quantity).toBe(String(MAX_STAFF_CARDS_PER_PAYMENT))
+    // The link the selector builds is one the route accepts.
+    expect(parseCheckoutRequest({ tier: 'extra', quantity, nonce: url.searchParams.get('nonce') }).ok).toBe(true)
+    expect(screen.getByText(/is the most in one payment\. For more, pay for these, then come back/)).toBeTruthy()
+    fireEvent.click(screen.getByLabelText('One fewer staff card'))
+    expect(plus.disabled).toBe(false)
+    expect(document.querySelector('[data-staff-max]')).toBeNull()
+  })
+
   it('keeps the old new-tab behaviour for a legacy Payment Link', () => {
     render(createElement(ExtraBusiness, { link: LINKS.STRIPE_PAYMENT_LINK_CARD_EXTRA_BUSINESS, priceAud: 199 }))
     fireEvent.click(screen.getByLabelText('One more staff card'))
     const a = screen.getByText('Pay for 1 staff card').closest('a')!
     expect(a.getAttribute('href')).toBe(LINKS.STRIPE_PAYMENT_LINK_CARD_EXTRA_BUSINESS)
     expect(a.getAttribute('target')).toBe('_blank')
+  })
+})
+
+describe('return page after paying (Codex review)', () => {
+  const thanks = async (params: Record<string, string>) =>
+    renderToStaticMarkup(await CardThanksPage({ searchParams: Promise.resolve(params) }))
+
+  it('shows a staff-card confirmation and no intake form after a staff-card payment', async () => {
+    const h = await thanks({ purchase: 'staff-cards' })
+    expect(h).toContain('data-state="staff-cards-paid"')
+    expect(h).toContain('Your staff card payment came through.')
+    expect(h).not.toContain('<form')
+    expect(h).not.toContain('Order reference')
+  })
+
+  it('never shows the intake form for a staff purchase, even if a session id is added to the URL', async () => {
+    const h = await thanks({ purchase: 'staff-cards', session_id: 'cs_test_abc123' })
+    expect(h).toContain('data-state="staff-cards-paid"')
+    expect(h).not.toContain('<form')
+  })
+
+  it('still shows the intake form for a card order', async () => {
+    const h = await thanks({ session_id: 'cs_test_abc123' })
+    expect(h).toContain('Order reference: cs_test_abc123')
+    expect(h).toContain('<form')
+    expect(h).not.toContain('data-state="staff-cards-paid"')
   })
 })
 

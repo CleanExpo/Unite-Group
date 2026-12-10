@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 
-import { CHECKOUT_PATH } from '@/lib/cards/products'
+import { CHECKOUT_PATH, MAX_STAFF_CARDS_PER_PAYMENT } from '@/lib/cards/products'
 
 import { PAYMENT_ENTITY_LINE } from '../payment-entity'
 import s from './extra-business.module.css'
@@ -19,6 +19,9 @@ export function ExtraBusiness({ link, priceAud }: { link: string; priceAud: numb
   const [quantity, setQuantity] = useState(0)
   const [nonce] = useState(() => globalThis.crypto.randomUUID())
   const viaCheckout = link.startsWith(`${CHECKOUT_PATH}?`)
+  // The checkout route accepts at most this many per payment; the selector stops there so it never builds a link the
+  // route refuses. A legacy Payment Link sets its own limit on Stripe, so no cap is applied to it here.
+  const atMax = viaCheckout && quantity >= MAX_STAFF_CARDS_PER_PAYMENT
   const href = viaCheckout ? `${link}&${new URLSearchParams({ quantity: String(quantity), nonce })}` : link
 
   return (
@@ -46,11 +49,18 @@ export function ExtraBusiness({ link, priceAud }: { link: string; priceAud: numb
           type="button"
           className={s.step}
           aria-label="One more staff card"
-          onClick={() => setQuantity((q) => q + 1)}
+          disabled={atMax}
+          onClick={() => setQuantity((q) => (viaCheckout ? Math.min(MAX_STAFF_CARDS_PER_PAYMENT, q + 1) : q + 1))}
         >
           +
         </button>
       </div>
+      {atMax ? (
+        <p className={s.note} data-staff-max>
+          {MAX_STAFF_CARDS_PER_PAYMENT} staff cards is the most in one payment. For more, pay for these, then come back and
+          make another payment.
+        </p>
+      ) : null}
       {quantity > 0 ? (
         <div className={s.pay}>
           <p className={s.total}>

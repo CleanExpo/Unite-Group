@@ -84,6 +84,14 @@ describe('buildCheckoutSessionParams', () => {
     expect(p.cancel_url).toBe('https://unite-group.in/cards/order')
   })
 
+  it('sends a staff-card buyer to the staff confirmation, never to the intake form URL with a session id', () => {
+    const p = buildCheckoutSessionParams(req({ tier: 'extra', quantity: 2 }), {})
+    expect(p.success_url).toBe('https://unite-group.in/cards/thanks?purchase=staff-cards')
+    expect(p.success_url).not.toContain('session_id')
+    expect(p.cancel_url).toBe('https://unite-group.in/cards/order')
+    expect(buildCheckoutSessionParams(req({ tier: 'custom' }), {}).success_url).toContain('session_id={CHECKOUT_SESSION_ID}')
+  })
+
   it('carries the staff-card count and lets the buyer adjust it on Stripe; tiers are fixed at one', () => {
     const extra = buildCheckoutSessionParams(req({ tier: 'extra', quantity: 4 }), {}).line_items![0]
     expect(extra.quantity).toBe(4)

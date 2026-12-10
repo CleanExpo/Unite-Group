@@ -10,6 +10,8 @@
 // (STRIPE_CARD_PAYMENT_LINK_IDS); the price match alone never creates an order.
 // UNI-3855: a session from our own checkout route carries metadata.card_tier (ready | custom | extra) and is
 // classified by that first, with the amount still checked; the Payment Link rules above remain the fallback.
+// checkout.session.async_payment_succeeded is handled like a paid completion, so a delayed payment method records
+// its order when the money arrives. The Stripe webhook endpoint must be subscribed to that event as well.
 
 import type Stripe from 'stripe'
 
@@ -113,9 +115,20 @@ export type PaidOrderOutcome = 'created' | 'duplicate' | 'ignored'
  * webhook answers 500 and Stripe retries. An email problem never throws.
  */
 export async function recordPaidCardOrder(admin: Admin, event: Stripe.Event): Promise<PaidOrderOutcome> {
-  if (event.type !== 'checkout.session.completed') return 'ignored'
+  // A delayed payment method (UNI-3855 review: the checkout leaves methods to the Stripe dashboard) completes the
+  // checkout unpaid, then sends checkout.session.async_payment_succeeded once the money arrives. Both events go through
+  // here; UNIQUE(stripe_session_id) keeps it to one order whichever arrives, and an unpaid completion records nothing.
+  if (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') return 'ignored'
   const session = event.data?.object as Stripe.Checkout.Session | undefined
-  if (!session || session.payment_status !== 'paid') return 'ignored'
+  if (!session) return 'ignored'
+  if (session.payment_status !== 'paid') {
+    if (event.type === 'checkout.session.completed' && isCheckoutTier(session.metadata?.card_tier)) {
+      console.warn(
+        '[cards] card checkout completed with payment still processing: the order is recorded on checkout.session.async_payment_succeeded',
+      )
+    }
+    return 'ignored'
+  }
   // A session our checkout route created (UNI-3855) names its tier in metadata: that wins. Otherwise classify by
   // Payment Link, so links already handed out still record: the add-on link is add-on only, every other link is tier only.
   let purchase: CardPurchase

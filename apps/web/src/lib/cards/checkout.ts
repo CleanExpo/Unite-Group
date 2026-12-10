@@ -13,10 +13,9 @@ import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
 import { getStripe } from '@/lib/integrations/stripe/client'
 import { SITE_URL } from '@/lib/public-site'
 
-import { CHECKOUT_PRODUCTS, type CheckoutTier } from './products'
+import { CHECKOUT_PRODUCTS, MAX_STAFF_CARDS_PER_PAYMENT, STAFF_CARDS_PAID, type CheckoutTier } from './products'
 
-/** Staff cards in one payment. A sanity bound, not a sales limit: a buyer needing more pays again. */
-export const MAX_STAFF_CARDS_PER_PAYMENT = 100
+export { MAX_STAFF_CARDS_PER_PAYMENT }
 
 /** A client nonce for the idempotency key: letters, digits and dashes (a UUID fits). */
 const NONCE = /^[A-Za-z0-9-]{16,64}$/
@@ -96,7 +95,13 @@ export function buildCheckoutSessionParams(
           : {}),
       },
     ],
-    success_url: `${origin}/cards/thanks?session_id={CHECKOUT_SESSION_ID}`,
+    // A card order returns to the intake form, which needs the session id. A staff-card payment does not: the intake
+    // form would attach a film brief to the add-on order (docs/guides/card-payment-links.md, staff-card step 3), so it
+    // gets a staff-card confirmation with no session id in the URL.
+    success_url:
+      req.tier === 'extra'
+        ? `${origin}/cards/thanks?purchase=${STAFF_CARDS_PAID}`
+        : `${origin}/cards/thanks?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/cards/order`,
     metadata,
     payment_intent_data: { metadata: { ...metadata } },

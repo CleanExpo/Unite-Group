@@ -8,6 +8,7 @@ import { ThanksFilm } from './thanks-film'
 import { IntakeForm } from './intake-form'
 import { checkoutSessionId } from './session-id'
 import { noIndexPageMetadata } from '@/lib/page-metadata'
+import { STAFF_CARDS_PAID } from '@/lib/cards/products'
 
 export const metadata: Metadata = noIndexPageMetadata({
   path: '/cards/thanks',
@@ -22,7 +23,11 @@ type SearchParams = Record<string, string | string[] | undefined>
  * checkout session id in the URL; the form posts it with the details so they land on the right order.
  */
 export default async function CardThanksPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const reference = checkoutSessionId(await searchParams)
+  const params = await searchParams
+  // A staff-card payment (UNI-3855) arrives with no session id and gets its own confirmation, never the intake form:
+  // that form asks for a film and logo and would attach them to the add-on order.
+  const staffCards = params.purchase === STAFF_CARDS_PAID
+  const reference = staffCards ? null : checkoutSessionId(params)
   return (
     <div className={`${s.page} ${r.page}`}>
       <header className={s.header}>
@@ -37,7 +42,18 @@ export default async function CardThanksPage({ searchParams }: { searchParams: P
           </div>
           <p className={s.eyebrow}>LIVING BUSINESS CARD</p>
           <h1 className={s.title}>Thank you</h1>
-          {reference ? (
+          {staffCards ? (
+            <div data-state="staff-cards-paid">
+              <p className={s.lead}>Your staff card payment came through.</p>
+              <p className={s.buyLine}>
+                Staff cards are added to the Business Pack account that uses the email you paid with. You then send each staff
+                member their own link, and they add their own name, photo and mobile.
+              </p>
+              <p className={s.buyLine}>
+                If you paid with a different email, reply to your payment receipt email and we will link them for you.
+              </p>
+            </div>
+          ) : reference ? (
             <>
               <p className={s.lead}>Your payment came through. Tell us what goes on your card and we will take it from here.</p>
               <p className={`${s.buyLine} ${r.reference}`}>Order reference: {reference}</p>

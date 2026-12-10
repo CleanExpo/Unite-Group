@@ -93,6 +93,71 @@ describe('recordPaidCardOrder with checkout-route metadata', () => {
     expect((insert.mock.calls[0][0] as Record<string, unknown>).tier).toBe('custom')
   })
 
+  describe('delayed payment methods (Codex review, UNI-3855)', () => {
+    const typed = (type: string, over: Record<string, unknown>) =>
+      ({ ...(event(over) as unknown as Record<string, unknown>), type }) as never
+
+    it('records nothing on an unpaid completion, then records the order once the async payment succeeds', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const unpaid = typed('checkout.session.completed', {
+        amount_total: 24900,
+        payment_status: 'unpaid',
+        metadata: { card_tier: 'ready' },
+      })
+      expect(await recordPaidCardOrder(admin, unpaid)).toBe('ignored')
+      expect(insert).not.toHaveBeenCalled()
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('async_payment_succeeded'))
+
+      const succeeded = typed('checkout.session.async_payment_succeeded', {
+        amount_total: 24900,
+        payment_status: 'paid',
+        metadata: { card_tier: 'ready' },
+      })
+      expect(await recordPaidCardOrder(admin, succeeded)).toBe('created')
+      expect(insert).toHaveBeenCalledTimes(1)
+      expect((insert.mock.calls[0][0] as Record<string, unknown>).tier).toBe('ready')
+      expect(sendEmail).toHaveBeenCalled()
+      warn.mockRestore()
+    })
+
+    it('records a delayed staff-card payment and a delayed legacy Payment Link payment', async () => {
+      vi.stubEnv('STRIPE_CARD_PAYMENT_LINK_IDS', 'plink_card')
+      const staff = typed('checkout.session.async_payment_succeeded', {
+        amount_total: 2 * 19900,
+        payment_status: 'paid',
+        metadata: { card_tier: 'extra' },
+      })
+      expect(await recordPaidCardOrder(admin, staff)).toBe('created')
+      const legacy = typed('checkout.session.async_payment_succeeded', {
+        id: 'cs_test_legacy',
+        amount_total: 44900,
+        payment_status: 'paid',
+        payment_link: 'plink_card',
+        metadata: {},
+      })
+      expect(await recordPaidCardOrder(admin, legacy)).toBe('created')
+      expect(insert.mock.calls.map((c) => (c[0] as Record<string, unknown>).tier)).toEqual(['extra_business', 'custom'])
+    })
+
+    it('a paid completion followed by an async success records one order (the second is a duplicate)', async () => {
+      const paid = { amount_total: 24900, payment_status: 'paid', metadata: { card_tier: 'ready' } }
+      expect(await recordPaidCardOrder(admin, typed('checkout.session.completed', paid))).toBe('created')
+      insert.mockResolvedValueOnce({ error: { code: '23505', message: 'duplicate' } })
+      sendEmail.mockClear()
+      expect(await recordPaidCardOrder(admin, typed('checkout.session.async_payment_succeeded', paid))).toBe('duplicate')
+      expect(sendEmail).not.toHaveBeenCalled()
+    })
+
+    it.each(['checkout.session.async_payment_failed', 'checkout.session.expired'])('records nothing on %s', async (type) => {
+      const out = await recordPaidCardOrder(
+        admin,
+        typed(type, { amount_total: 24900, payment_status: 'unpaid', metadata: { card_tier: 'ready' } }),
+      )
+      expect(out).toBe('ignored')
+      expect(insert).not.toHaveBeenCalled()
+    })
+  })
+
   it('a duplicate delivery of a metadata session inserts once and sends no second email', async () => {
     insert.mockResolvedValueOnce({ error: { code: '23505', message: 'duplicate' } })
     const out = await recordPaidCardOrder(admin, event({ amount_total: 24900, metadata: { card_tier: 'ready' } }))
