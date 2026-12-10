@@ -39,7 +39,7 @@ export default async function CardThanksPage({ searchParams }: { searchParams: P
           <h1 className={s.title}>Thank you</h1>
           {reference ? (
             <>
-              <p className={s.lead}>Your payment came through. Tell us what goes on your card and we will take it from here.</p>
+              <p className={s.lead}>Thank you. Once your payment is confirmed, tell us what goes on your card. We will take it from here.</p>
               <p className={`${s.buyLine} ${r.reference}`}>Order reference: {reference}</p>
               <div className={r.panel}>
                 <IntakeForm reference={reference} />
@@ -47,8 +47,8 @@ export default async function CardThanksPage({ searchParams }: { searchParams: P
             </>
           ) : (
             <p className={s.lead}>
-              Your payment came through, but this page did not get your order reference. Please reply to your payment receipt email
-              and we will sort it out.
+              This page did not get your order reference. If you have paid, please reply to your payment receipt email and we will
+              sort it out.
             </p>
           )}
         </section>

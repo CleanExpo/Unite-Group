@@ -179,6 +179,12 @@ export function OrderView({ edition, referrer }: { edition: string | null; refer
                 {payLink ? 'By paying you agree to our order terms.' : 'Our order terms apply when we build your card.'}{' '}
                 <a href="/cards/terms" className={s.navLink}>
                   Order terms
+                </a>{' '}
+                <a href="/privacy-policy" className={s.navLink}>
+                  Privacy
+                </a>{' '}
+                <a href="/cards/terms#refunds" className={s.navLink}>
+                  Refunds
                 </a>
               </p>
             </div>

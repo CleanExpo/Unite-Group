@@ -55,7 +55,12 @@ export default function CardTermsPage() {
     }
     if (b.kind === 'h1') out.push(<h1 key={i}>{b.text}</h1>)
     else if (b.kind === 'h2') {
-      out.push(<h2 key={i}>{b.text}</h2>)
+      // Stable anchor for the order page's Refunds link (UNI-3848). Matched on the title, not the section number.
+      out.push(
+        <h2 key={i} id={/^\d+\. Refunds\b/.test(b.text) ? 'refunds' : undefined}>
+          {b.text}
+        </h2>,
+      )
       inPrivacy = b.text.startsWith('13. ')
     } else if (b.kind === 'lead') {
       out.push(

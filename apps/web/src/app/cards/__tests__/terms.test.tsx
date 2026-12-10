@@ -121,6 +121,13 @@ describe('/cards/terms', () => {
     expect(h2[11]).toBe('12. Your rights under the Australian Consumer Law')
   })
 
+  // CARD-12 (UNI-3848): the order page links /cards/terms#refunds, so the refunds heading carries that id, text unchanged.
+  it('gives the refunds heading, and only that heading, the stable id the order page links to', () => {
+    const html = page()
+    expect(html.match(/id="refunds"/g)).toHaveLength(1)
+    expect(html).toContain('<h2 id="refunds">9. Refunds and cancellations</h2>')
+  })
+
   it('links the privacy policy from section 13 and nowhere else in the article', () => {
     const html = page()
     const article = /<article[^>]*>([\s\S]*)<\/article>/.exec(html)?.[1] ?? ''

@@ -43,6 +43,16 @@ describe('/cards/thanks', () => {
     expect(html).toContain('payment receipt')
   })
 
+  // CARD-18 (UNI-3848): the page does not check the payment, so it must not say the payment went through.
+  it.each([[{ session_id: 'cs_test_a1' }], [{ ref: 'sample-plumbing-2610' }], [{}]])('does not claim the payment succeeded (%j)', async (p) => {
+    const html = await render(p)
+    expect(html).not.toMatch(/came through|payment (was )?(successful|received|confirmed\.)/i)
+  })
+
+  it('tells a buyer with a reference to send their details once the payment is confirmed', async () => {
+    expect(await render({ session_id: 'cs_test_a1' })).toContain('Thank you. Once your payment is confirmed, tell us what goes on your card.')
+  })
+
   it('is not indexed', async () => {
     const mod = await import('../page')
     expect(mod.metadata.robots).toMatchObject({ index: false })
