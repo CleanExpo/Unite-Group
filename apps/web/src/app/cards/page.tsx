@@ -45,7 +45,7 @@ export const metadata: Metadata = publicPageMetadata({
   path: '/cards',
   title: 'Living business cards Australia | Video card with QR | Unite Group',
   description:
-    'Order a living business card that opens on a short film and ends on your logo. Nine editions, QR and vCard for Australian businesses. From $249 GST included.',
+    'Order a living business card that opens on a short film and ends on your logo. Ten films to choose from, QR and vCard for Australian businesses. From $249 GST included.',
   openGraphTitle: 'Living business cards | Unite Group',
   openGraphDescription: 'A business card that opens like a film and ends on your logo.',
 })
@@ -180,7 +180,7 @@ export default function CardsShowroomPage() {
           <section id="editions" className={`${m.section} ${p.editionsBand}`}>
             <div className={m.wrap}>
               <SectionIntro
-                title="Nine editions"
+                title="Nine editions plus the Signature reveal"
                 lead="Every example ends on the Unite Group logo. Yours ends on your own. Each clip is AI-generated and runs for about four seconds."
               />
               <p className={p.editionsHint}>Hover or tap a tile to play the clip. Your card uses your logo and colours instead of ours.</p>
