@@ -47,6 +47,7 @@ describe('collection notice parity with the privacy policy', () => {
     expect(policy).toContain('Supabase, which hosts our database.')
     expect(policy).toContain('Vercel, which hosts the website and keeps request logs.')
     expect(policy).toContain('SendGrid, which delivers the emails our system sends.')
+    expect(policy).toContain('Mailtrap, which delivers the emails sent when you buy a card')
     expect(policy).toContain('We do not sell')
     expect(policy).toMatch(/see, correct or delete|access, correct or delete/)
   })
@@ -70,9 +71,15 @@ describe('collection notice parity with the privacy policy', () => {
   })
 
   it('pins the recipient and access sentences to the wording the policy sentences above back', () => {
-    expect(COLLECTION_RECIPIENTS).toBe(
-      'We store your details in a database hosted by Supabase. Vercel hosts this website and keeps request logs. Email we send you is delivered by SendGrid. We do not sell your information.',
-    )
+    const store = 'We store your details in a database hosted by Supabase. Vercel hosts this website and keeps request logs.'
+    const sendgrid = `${store} Email we send you is delivered by SendGrid. We do not sell your information.`
+    expect(COLLECTION_RECIPIENTS).toEqual({
+      grow: sendgrid,
+      home: sendgrid,
+      'card-enquiry': sendgrid,
+      // UNI-3179: card order and intake emails are sent through Mailtrap, not SendGrid.
+      'card-intake': `${store} Email about your card order is delivered by Mailtrap. We do not sell your information.`,
+    })
     expect(COLLECTION_ACCESS).toBe(
       'You may request access to, correction of, or deletion of your information at any time by emailing contact@unite-group.in.',
     )
@@ -83,8 +90,30 @@ describe('collection notice parity with the privacy policy', () => {
     expect(existsSync(join(__dirname, '..', '..', '..', 'app', 'privacy-policy', 'page.tsx'))).toBe(true)
   })
 
+  /**
+   * The provider that actually sends each form's email (UNI-3179). The lead forms (/grow, home, /cards/order) post to
+   * /api/leads, whose alert goes through src/lib/integrations/sendgrid.ts (src/lib/notifications/lead-alert.ts). The
+   * /cards/thanks intake form posts to /api/cards/intake, and every card order email goes through
+   * src/lib/integrations/mailtrap.ts (route.ts there, src/lib/cards/paid-order.ts).
+   */
+  const EMAIL_PROVIDER: Record<CollectionNoticeForm, 'SendGrid' | 'Mailtrap'> = {
+    grow: 'SendGrid',
+    home: 'SendGrid',
+    'card-enquiry': 'SendGrid',
+    'card-intake': 'Mailtrap',
+  }
+
+  it('maps every form to an email provider', () => {
+    expect(Object.keys(EMAIL_PROVIDER).sort()).toEqual([...forms].sort())
+  })
+
   it.each(forms)('the %s notice states its purpose, the recipients and the contact', (form) => {
     const text = collectionNoticeText(form)
-    for (const w of [COLLECTION_PURPOSES[form], 'Supabase', 'Vercel', 'SendGrid', PRIVACY_CONTACT_EMAIL, 'We do not sell']) expect(text, w).toContain(w)
+    for (const w of [COLLECTION_PURPOSES[form], 'Supabase', 'Vercel', EMAIL_PROVIDER[form], PRIVACY_CONTACT_EMAIL, 'We do not sell']) expect(text, w).toContain(w)
+  })
+
+  it.each(forms)('the %s notice names only the provider that sends its email', (form) => {
+    const other = EMAIL_PROVIDER[form] === 'SendGrid' ? 'Mailtrap' : 'SendGrid'
+    expect(collectionNoticeText(form)).not.toContain(other)
   })
 })
