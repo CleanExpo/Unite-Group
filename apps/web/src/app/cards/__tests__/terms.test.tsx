@@ -125,7 +125,15 @@ describe('/cards/terms', () => {
   it('gives the refunds heading, and only that heading, the stable id the order page links to', () => {
     const html = page()
     expect(html.match(/id="refunds"/g)).toHaveLength(1)
-    expect(html).toContain('<h2 id="refunds">9. Refunds and cancellations</h2>')
+    expect(html).toContain('<h2 id="refunds" style="scroll-margin-top:5rem">9. Refunds and cancellations</h2>')
+  })
+
+  it('offsets the refunds anchor below the sticky site header, at least as far as the header is tall', () => {
+    const header = readFileSync(join(__dirname, '../../../components/public/site/site-nav.module.css'), 'utf8')
+    expect(header).toMatch(/\.header\s*\{[^}]*position:\s*sticky/)
+    const margin = /<h2 id="refunds" style="scroll-margin-top:(\d+(?:\.\d+)?)rem"/.exec(page())?.[1]
+    // The header's minimum height is 52px; 1rem = 16px.
+    expect(Number(margin) * 16).toBeGreaterThanOrEqual(52)
   })
 
   it('links the privacy policy from section 13 and nowhere else in the article', () => {

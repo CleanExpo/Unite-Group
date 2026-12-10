@@ -56,8 +56,10 @@ export default function CardTermsPage() {
     if (b.kind === 'h1') out.push(<h1 key={i}>{b.text}</h1>)
     else if (b.kind === 'h2') {
       // Stable anchor for the order page's Refunds link (UNI-3848). Matched on the title, not the section number.
+      // The site header is sticky (top: 0), so offset the jump like the order page's own anchors (5rem).
+      const refunds = /^\d+\. Refunds\b/.test(b.text)
       out.push(
-        <h2 key={i} id={/^\d+\. Refunds\b/.test(b.text) ? 'refunds' : undefined}>
+        <h2 key={i} id={refunds ? 'refunds' : undefined} style={refunds ? { scrollMarginTop: '5rem' } : undefined}>
           {b.text}
         </h2>,
       )
