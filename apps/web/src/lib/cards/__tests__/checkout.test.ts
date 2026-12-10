@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // UNI-3855. The Stripe SDK is never called: getStripe is replaced by a fake whose sessions.create records its input.
 const create = vi.hoisted(() => vi.fn())
+const retrieve = vi.hoisted(() => vi.fn())
 const getStripe = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/integrations/stripe/client', () => ({ getStripe }))
 
@@ -14,9 +15,10 @@ import {
   createCardCheckoutSession,
   MAX_STAFF_CARDS_PER_PAYMENT,
   parseCheckoutRequest,
+  readReturnSession,
   type CardCheckoutRequest,
 } from '../checkout'
-import { CHECKOUT_PRODUCTS, cardBuyHref, checkoutHref } from '../products'
+import { CHECKOUT_PRODUCTS, cardBuyHref, cardCheckoutArmed, checkoutHref } from '../products'
 
 const req = (over: Partial<CardCheckoutRequest> = {}): CardCheckoutRequest => ({
   tier: 'ready',
@@ -31,7 +33,8 @@ const NONCE = '0b6f6f2a-7c1e-4b8e-9a51-2f1d3c4e5a6b'
 
 beforeEach(() => {
   create.mockReset()
-  getStripe.mockReset().mockReturnValue({ checkout: { sessions: { create } } })
+  retrieve.mockReset()
+  getStripe.mockReset().mockReturnValue({ checkout: { sessions: { create, retrieve } } })
 })
 afterEach(() => vi.restoreAllMocks())
 
@@ -84,12 +87,12 @@ describe('buildCheckoutSessionParams', () => {
     expect(p.cancel_url).toBe('https://unite-group.in/cards/order')
   })
 
-  it('sends a staff-card buyer to the staff confirmation, never to the intake form URL with a session id', () => {
-    const p = buildCheckoutSessionParams(req({ tier: 'extra', quantity: 2 }), {})
-    expect(p.success_url).toBe('https://unite-group.in/cards/thanks?purchase=staff-cards')
-    expect(p.success_url).not.toContain('session_id')
-    expect(p.cancel_url).toBe('https://unite-group.in/cards/order')
-    expect(buildCheckoutSessionParams(req({ tier: 'custom' }), {}).success_url).toContain('session_id={CHECKOUT_SESSION_ID}')
+  it('returns every tier with its session id; the thanks page reads the session to tell staff cards apart', () => {
+    for (const tier of ['ready', 'custom', 'extra'] as const) {
+      expect(buildCheckoutSessionParams(req({ tier }), {}).success_url).toBe(
+        'https://unite-group.in/cards/thanks?session_id={CHECKOUT_SESSION_ID}',
+      )
+    }
   })
 
   it('carries the staff-card count and lets the buyer adjust it on Stripe; tiers are fixed at one', () => {
@@ -209,23 +212,72 @@ describe('products defined in code', () => {
   })
 })
 
+describe('cardCheckoutArmed (dormant by default)', () => {
+  it('is armed only with CARD_CHECKOUT_ENABLED exactly "1" and a Stripe key', () => {
+    expect(cardCheckoutArmed({ CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: 'sk_test_placeholder' })).toBe(true)
+    expect(cardCheckoutArmed({ CARD_CHECKOUT_ENABLED: ' 1 ', STRIPE_SECRET_KEY: 'sk_test_placeholder' })).toBe(true)
+    for (const env of [
+      {},
+      { STRIPE_SECRET_KEY: 'sk_test_placeholder' },
+      { CARD_CHECKOUT_ENABLED: '1' },
+      { CARD_CHECKOUT_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test_placeholder' },
+      { CARD_CHECKOUT_ENABLED: '0', STRIPE_SECRET_KEY: 'sk_test_placeholder' },
+      { CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: '  ' },
+    ]) {
+      expect(cardCheckoutArmed(env), JSON.stringify(env)).toBe(false)
+    }
+  })
+})
+
+describe('readReturnSession', () => {
+  it.each([
+    ['paid', { payment_status: 'paid', metadata: { card_tier: 'ready' } }, { payment: 'paid', tier: 'ready' }],
+    ['a settled staff payment', { payment_status: 'paid', metadata: { card_tier: 'extra' } }, { payment: 'paid', tier: 'extra' }],
+    ['a delayed payment', { payment_status: 'unpaid', metadata: { card_tier: 'custom' } }, { payment: 'processing', tier: 'custom' }],
+    ['a Payment Link session', { payment_status: 'paid', metadata: {} }, { payment: 'paid', tier: null }],
+    ['an unknown tier', { payment_status: 'paid', metadata: { card_tier: 'gold' } }, { payment: 'paid', tier: null }],
+  ])('reads %s from the Stripe session', async (_n, session, expected) => {
+    retrieve.mockResolvedValue(session)
+    expect(await readReturnSession('cs_test_ret')).toEqual(expected)
+    expect(retrieve).toHaveBeenCalledWith('cs_test_ret')
+  })
+
+  it('is unknown, never paid, when Stripe cannot be read or is not configured', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    retrieve.mockRejectedValue(new Error('No such checkout.session'))
+    expect(await readReturnSession('cs_test_ret')).toEqual({ payment: 'unknown', tier: null })
+    getStripe.mockReturnValue(null)
+    expect(await readReturnSession('cs_test_ret')).toEqual({ payment: 'unknown', tier: null })
+  })
+})
+
 describe('cardBuyHref', () => {
   const LEGACY = 'STRIPE_PAYMENT_LINK_CARD_READY'
 
-  it('uses the checkout route whenever STRIPE_SECRET_KEY is set, even with an old link present', () => {
+  it('keeps the old link while checkout is not armed, even with the Stripe key set (merging arms nothing)', () => {
     const env = { STRIPE_SECRET_KEY: 'sk_test_placeholder', [LEGACY]: 'https://buy.stripe.com/test_ready' }
+    expect(cardBuyHref('ready', LEGACY, env)).toBe('https://buy.stripe.com/test_ready')
+    expect(cardBuyHref('ready', LEGACY, { STRIPE_SECRET_KEY: 'sk_test_placeholder' })).toBeNull()
+  })
+
+  it('uses the checkout route once armed, even with an old link present', () => {
+    const env = {
+      CARD_CHECKOUT_ENABLED: '1',
+      STRIPE_SECRET_KEY: 'sk_test_placeholder',
+      [LEGACY]: 'https://buy.stripe.com/test_ready',
+    }
     expect(cardBuyHref('ready', LEGACY, env)).toBe('/api/cards/checkout?tier=ready')
     expect(cardBuyHref('ready', LEGACY, env, { edition: 'blueprint', skip: null })).toBe(
       '/api/cards/checkout?tier=ready&edition=blueprint',
     )
   })
 
-  it('falls back to a valid old Payment Link only without the key, else null', () => {
+  it('falls back to a valid old Payment Link only while not armed, else null', () => {
     expect(cardBuyHref('ready', LEGACY, { [LEGACY]: 'https://buy.stripe.com/test_ready' })).toBe(
       'https://buy.stripe.com/test_ready',
     )
     expect(cardBuyHref('ready', LEGACY, { [LEGACY]: 'https://evil.example/pay' })).toBeNull()
-    expect(cardBuyHref('ready', LEGACY, { STRIPE_SECRET_KEY: '  ' })).toBeNull()
+    expect(cardBuyHref('ready', LEGACY, { CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: '  ' })).toBeNull()
   })
 
   it('builds encoded query strings', () => {

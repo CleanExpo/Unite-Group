@@ -9,12 +9,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 
 import { createCardCheckoutSession, parseCheckoutRequest } from '@/lib/cards/checkout'
+import { cardCheckoutArmed } from '@/lib/cards/products'
 import { SITE_URL } from '@/lib/public-site'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export async function GET(request: NextRequest) {
+  // Dormant until armed (CARD_CHECKOUT_ENABLED=1 with STRIPE_SECRET_KEY): no Stripe call, nothing created.
+  if (!cardCheckoutArmed()) return NextResponse.json({ error: 'Card checkout is not enabled' }, { status: 404 })
   const q = request.nextUrl.searchParams
   const parsed = parseCheckoutRequest({
     tier: q.get('tier'),

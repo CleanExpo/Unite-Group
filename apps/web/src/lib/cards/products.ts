@@ -41,8 +41,15 @@ export const CHECKOUT_PRODUCTS: Record<CheckoutTier, { name: string; description
  */
 export const MAX_STAFF_CARDS_PER_PAYMENT = 100
 
-/** The query value that tells /cards/thanks a staff-card payment arrived (no intake form for add-on orders). */
-export const STAFF_CARDS_PAID = 'staff-cards'
+/**
+ * The arming flag for code-created checkout (nexus-conventions "dormant by default"): merging arms nothing. Checkout
+ * runs only when CARD_CHECKOUT_ENABLED is exactly "1" AND STRIPE_SECRET_KEY is set. Off, every buy button keeps its
+ * old Payment Link (or stays hidden) and the route answers 404 without calling Stripe. Turning it on is Phill's go-live
+ * step, after STRIPE_GST_TAX_RATE_ID is set and the webhook listens for checkout.session.async_payment_succeeded.
+ */
+export function cardCheckoutArmed(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CARD_CHECKOUT_ENABLED?.trim() === '1' && Boolean(env.STRIPE_SECRET_KEY?.trim())
+}
 
 /** The public route that creates a Checkout Session and redirects to Stripe. */
 export const CHECKOUT_PATH = '/api/cards/checkout'
@@ -58,9 +65,9 @@ export function checkoutHref(tier: CheckoutTier, params: Record<string, string |
 
 /**
  * Where a buy button for this tier points, or null when the tier cannot be bought online right now.
- * With STRIPE_SECRET_KEY set (the key the webhook already uses), every tier goes through the checkout route.
- * Without it the route cannot create a session, so the old Payment Link env value, when still set, keeps sales open
- * (documented fallback; the webhook still records those payments by their plink_ id). Neither set: hidden.
+ * Armed (cardCheckoutArmed: CARD_CHECKOUT_ENABLED=1 and STRIPE_SECRET_KEY set), every tier goes through the checkout
+ * route. Not armed, the old Payment Link env value, when still set, keeps sales exactly as before this change (the
+ * webhook still records those payments by their plink_ id). Neither: hidden.
  */
 export function cardBuyHref(
   tier: CheckoutTier,
@@ -68,6 +75,6 @@ export function cardBuyHref(
   env: Record<string, string | undefined> = process.env,
   params: Record<string, string | number | null | undefined> = {},
 ): string | null {
-  if (env.STRIPE_SECRET_KEY?.trim()) return checkoutHref(tier, params)
+  if (cardCheckoutArmed(env)) return checkoutHref(tier, params)
   return stripePaymentLink(env[legacyLinkEnv])
 }

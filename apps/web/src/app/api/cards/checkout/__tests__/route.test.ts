@@ -15,6 +15,8 @@ const get = (query: string, headers: Record<string, string> = {}) =>
 
 beforeEach(() => {
   vi.stubEnv('STRIPE_GST_TAX_RATE_ID', 'txr_test_gst10')
+  vi.stubEnv('CARD_CHECKOUT_ENABLED', '1')
+  vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_placeholder')
   create.mockReset().mockResolvedValue({ url: STRIPE_URL })
   getStripe.mockReset().mockReturnValue({ checkout: { sessions: { create } } })
 })
@@ -24,6 +26,20 @@ afterEach(() => {
 })
 
 describe('GET /api/cards/checkout', () => {
+  it.each([
+    ['the flag is unset', undefined, 'sk_test_placeholder'],
+    ['the flag is not exactly 1', 'true', 'sk_test_placeholder'],
+    ['the Stripe key is unset', '1', ''],
+  ])('answers 404 and creates no session while %s (dormant by default)', async (_n, flag, key) => {
+    if (flag === undefined) vi.stubEnv('CARD_CHECKOUT_ENABLED', undefined)
+    else vi.stubEnv('CARD_CHECKOUT_ENABLED', flag)
+    vi.stubEnv('STRIPE_SECRET_KEY', key)
+    const res = await get('?tier=ready')
+    expect(res.status).toBe(404)
+    expect(create).not.toHaveBeenCalled()
+    expect(getStripe).not.toHaveBeenCalled()
+  })
+
   it.each(['', '?tier=', '?tier=gold', '?tier=extra_business', '?tier=extra&quantity=0', '?tier=extra&quantity=101'])(
     'answers 400 and creates no session for %j',
     async (query) => {
@@ -46,7 +62,7 @@ describe('GET /api/cards/checkout', () => {
     await get(`?tier=extra&quantity=3&nonce=${nonce}`)
     expect(create.mock.calls[0][0].line_items[0].quantity).toBe(3)
     expect(create.mock.calls[0][1]).toEqual({ idempotencyKey: `card-checkout:extra:3:-:${nonce}` })
-    expect(create.mock.calls[0][0].success_url).toBe('https://unite-group.in/cards/thanks?purchase=staff-cards')
+    expect(create.mock.calls[0][0].success_url).toBe('https://unite-group.in/cards/thanks?session_id={CHECKOUT_SESSION_ID}')
     await get('?tier=ready&edition=blueprint')
     expect(create.mock.calls[1][0].metadata).toEqual({ card_tier: 'ready', card_edition: 'blueprint' })
   })

@@ -136,6 +136,8 @@ export async function POST(request: NextRequest) {
   const order = orders[0]
   const notFound = () => NextResponse.json({ error: 'We could not find that order' }, { status: 404 })
   if (!order) return notFound()
+  // A staff-card add-on has no film to brief (UNI-3855): the card intake never attaches to one, whatever page sent it.
+  if (order.tier === CARD_EXTRA_BUSINESS.id) return notFound()
   // Bind to the checkout email when Stripe recorded one. Same response as an unknown order.
   const paidEmail = typeof order.customer_email === 'string' ? order.customer_email.trim().toLowerCase() : ''
   if (paidEmail && paidEmail !== email.toLowerCase()) return notFound()

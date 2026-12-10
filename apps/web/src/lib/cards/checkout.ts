@@ -13,7 +13,7 @@ import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
 import { getStripe } from '@/lib/integrations/stripe/client'
 import { SITE_URL } from '@/lib/public-site'
 
-import { CHECKOUT_PRODUCTS, MAX_STAFF_CARDS_PER_PAYMENT, STAFF_CARDS_PAID, type CheckoutTier } from './products'
+import { CHECKOUT_PRODUCTS, isCheckoutTier, MAX_STAFF_CARDS_PER_PAYMENT, type CheckoutTier } from './products'
 
 export { MAX_STAFF_CARDS_PER_PAYMENT }
 
@@ -95,13 +95,10 @@ export function buildCheckoutSessionParams(
           : {}),
       },
     ],
-    // A card order returns to the intake form, which needs the session id. A staff-card payment does not: the intake
-    // form would attach a film brief to the add-on order (docs/guides/card-payment-links.md, staff-card step 3), so it
-    // gets a staff-card confirmation with no session id in the URL.
-    success_url:
-      req.tier === 'extra'
-        ? `${origin}/cards/thanks?purchase=${STAFF_CARDS_PAID}`
-        : `${origin}/cards/thanks?session_id={CHECKOUT_SESSION_ID}`,
+    // Every tier returns with its session id. The thanks page reads that session back from Stripe (readReturnSession) to
+    // learn what was bought and whether it is paid yet, so a staff-card payment never gets the card intake form and a
+    // still-processing payment never gets a form whose order does not exist yet.
+    success_url: `${origin}/cards/thanks?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/cards/order`,
     metadata,
     payment_intent_data: { metadata: { ...metadata } },
@@ -112,6 +109,29 @@ export function buildCheckoutSessionParams(
 export function checkoutIdempotencyKey(req: CardCheckoutRequest): string | null {
   if (!req.nonce) return null
   return ['card-checkout', req.tier, String(req.quantity), req.edition ?? '-', req.nonce].join(':')
+}
+
+/**
+ * What the buyer's return page may say, read from Stripe's own session (the one source of payment state; the webhook
+ * reads the same payment_status). 'paid': the money is in. 'processing': the checkout finished but a delayed method has
+ * not settled, so no order exists yet. 'unknown': Stripe could not be asked (no key, error, not found). tier is the
+ * session's metadata.card_tier, or null for a Payment Link session. Never throws.
+ */
+export type ReturnSession = { payment: 'paid' | 'processing' | 'unknown'; tier: CheckoutTier | null }
+
+export async function readReturnSession(sessionId: string): Promise<ReturnSession> {
+  const stripe = getStripe()
+  if (!stripe) return { payment: 'unknown', tier: null }
+  try {
+    const session = await stripe.checkout.sessions.retrieve(sessionId)
+    const named = session.metadata?.card_tier
+    const tier = isCheckoutTier(named) ? named : null
+    const paid = session.payment_status === 'paid' || session.payment_status === 'no_payment_required'
+    return { payment: paid ? 'paid' : 'processing', tier }
+  } catch (err) {
+    console.error('[cards/thanks] could not read the checkout session:', err instanceof Error ? err.message : err)
+    return { payment: 'unknown', tier: null }
+  }
 }
 
 export type CheckoutOutcome =

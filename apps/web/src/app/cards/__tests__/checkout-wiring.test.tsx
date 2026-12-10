@@ -2,7 +2,14 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// UNI-3855. The return page reads the Stripe session; the SDK is never called, retrieve is a fake.
+const retrieve = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/integrations/stripe/client', () => ({
+  getStripe: () => ({ checkout: { sessions: { retrieve } } }),
+  isStripeConfigured: () => true,
+}))
 
 import { liveCardOffers } from '@/app/grow/living-card'
 import { parseCheckoutRequest } from '@/lib/cards/checkout'
@@ -15,14 +22,19 @@ import { ExtraBusiness } from '../order/extra-business'
 import { OrderView } from '../order/order-view'
 
 /**
- * UNI-3855. With STRIPE_SECRET_KEY set, every card buy button goes to the checkout route, never to a Payment Link.
- * Without it, an old Payment Link (when still set) is the fallback. Placeholder values only; no real key or link.
+ * UNI-3855. Card checkout is dormant until CARD_CHECKOUT_ENABLED=1 and STRIPE_SECRET_KEY are both set; then every
+ * card buy button goes to the checkout route, never to a Payment Link. Until then the old Payment Link (when still
+ * set) stays. Placeholder values only; no real key or link.
  */
 const KEY = 'sk_test_placeholder_not_a_key'
 const LINKS = {
   STRIPE_PAYMENT_LINK_CARD_READY: 'https://buy.stripe.com/test_ready',
   STRIPE_PAYMENT_LINK_CARD_CUSTOM: 'https://buy.stripe.com/test_custom',
   STRIPE_PAYMENT_LINK_CARD_EXTRA_BUSINESS: 'https://buy.stripe.com/test_extra',
+}
+const arm = () => {
+  vi.stubEnv('CARD_CHECKOUT_ENABLED', '1')
+  vi.stubEnv('STRIPE_SECRET_KEY', KEY)
 }
 
 const order = (edition: string | null = null) => renderToStaticMarkup(createElement(OrderView, { edition, referrer: null }))
@@ -33,14 +45,19 @@ const tierHref = (h: string, id: string) => {
   return /href="([^"]+)"[^>]*data-track-label="order-tier-/.exec(slice)?.[1]?.replace(/&amp;/g, '&')
 }
 
+beforeEach(() => {
+  retrieve.mockReset()
+  vi.stubEnv('CARD_CHECKOUT_ENABLED', '')
+})
 afterEach(() => {
   cleanup()
   vi.unstubAllEnvs()
+  vi.restoreAllMocks()
 })
 
 describe('order page buy buttons', () => {
-  it('link each tier to the checkout route when the Stripe key is set, even with old links still set', () => {
-    vi.stubEnv('STRIPE_SECRET_KEY', KEY)
+  it('link each tier to the checkout route once armed, even with old links still set', () => {
+    arm()
     for (const [k, v] of Object.entries(LINKS)) vi.stubEnv(k, v)
     const h = order()
     expect(tierHref(h, 'ready')).toBe('/api/cards/checkout?tier=ready')
@@ -49,14 +66,24 @@ describe('order page buy buttons', () => {
     expect(h).toContain('data-extra-business')
   })
 
-  it('carries the chosen edition on the Starter pack link only', () => {
+  it('stay on the old Payment Links when only the Stripe key is set (merging arms nothing)', () => {
     vi.stubEnv('STRIPE_SECRET_KEY', KEY)
+    for (const [k, v] of Object.entries(LINKS)) vi.stubEnv(k, v)
+    const h = order()
+    expect(tierHref(h, 'ready')).toBe(LINKS.STRIPE_PAYMENT_LINK_CARD_READY)
+    expect(tierHref(h, 'custom')).toBe(LINKS.STRIPE_PAYMENT_LINK_CARD_CUSTOM)
+    expect(h).not.toContain('/api/cards/checkout')
+  })
+
+  it('carries the chosen edition on the Starter pack link only', () => {
+    arm()
     const h = order('blueprint')
     expect(tierHref(h, 'ready')).toBe('/api/cards/checkout?tier=ready&edition=blueprint')
     expect(tierHref(h, 'custom')).toBe('/api/cards/checkout?tier=custom')
   })
 
-  it('fall back to the old Payment Links only while no Stripe key is set', () => {
+  it('fall back to the old Payment Links while no Stripe key is set', () => {
+    vi.stubEnv('CARD_CHECKOUT_ENABLED', '1')
     vi.stubEnv('STRIPE_SECRET_KEY', '')
     for (const [k, v] of Object.entries(LINKS)) vi.stubEnv(k, v)
     const h = order()
@@ -65,7 +92,7 @@ describe('order page buy buttons', () => {
   })
 
   it('stay enquiry-only with neither', () => {
-    vi.stubEnv('STRIPE_SECRET_KEY', '')
+    vi.stubEnv('STRIPE_SECRET_KEY', KEY)
     expect(order()).toContain('data-state="orders-offline"')
   })
 })
@@ -123,38 +150,75 @@ describe('staff-card add-on through the checkout route', () => {
 describe('return page after paying (Codex review)', () => {
   const thanks = async (params: Record<string, string>) =>
     renderToStaticMarkup(await CardThanksPage({ searchParams: Promise.resolve(params) }))
+  const session = (payment_status: string, card_tier?: string) =>
+    retrieve.mockResolvedValue({ payment_status, metadata: card_tier ? { card_tier } : {} })
 
-  it('shows a staff-card confirmation and no intake form after a staff-card payment', async () => {
-    const h = await thanks({ purchase: 'staff-cards' })
-    expect(h).toContain('data-state="staff-cards-paid"')
-    expect(h).toContain('Your staff card payment came through.')
-    expect(h).not.toContain('<form')
-    expect(h).not.toContain('Order reference')
-  })
-
-  it('never shows the intake form for a staff purchase, even if a session id is added to the URL', async () => {
-    const h = await thanks({ purchase: 'staff-cards', session_id: 'cs_test_abc123' })
-    expect(h).toContain('data-state="staff-cards-paid"')
-    expect(h).not.toContain('<form')
-  })
-
-  it('still shows the intake form for a card order', async () => {
+  it('shows the intake form for a paid card order', async () => {
+    session('paid', 'ready')
     const h = await thanks({ session_id: 'cs_test_abc123' })
+    expect(retrieve).toHaveBeenCalledWith('cs_test_abc123')
     expect(h).toContain('Order reference: cs_test_abc123')
     expect(h).toContain('<form')
+    expect(h).not.toContain('data-state="payment-processing"')
+  })
+
+  it('shows a processing state and no intake form while a delayed card payment clears', async () => {
+    session('unpaid', 'custom')
+    const h = await thanks({ session_id: 'cs_test_delayed' })
+    expect(h).toContain('data-state="payment-processing"')
+    expect(h).toContain('still being processed')
+    expect(h).toContain('Order reference: cs_test_delayed')
+    expect(h).not.toContain('<form')
+    expect(h).not.toContain('Your payment came through')
+  })
+
+  it('shows the staff confirmation, not the intake form, only once a staff payment is paid', async () => {
+    session('paid', 'extra')
+    const paid = await thanks({ session_id: 'cs_test_staff' })
+    expect(paid).toContain('data-state="staff-cards-paid"')
+    expect(paid).toContain('Your staff card payment came through.')
+    expect(paid).not.toContain('<form')
+
+    session('unpaid', 'extra')
+    const pending = await thanks({ session_id: 'cs_test_staff' })
+    expect(pending).toContain('data-state="payment-processing"')
+    expect(pending).toContain('staff cards are added')
+    expect(pending).not.toContain('came through')
+    expect(pending).not.toContain('<form')
+  })
+
+  it('ignores a purchase hint in the URL; only the Stripe session decides', async () => {
+    session('paid', 'ready')
+    const h = await thanks({ purchase: 'staff-cards', session_id: 'cs_test_abc123' })
     expect(h).not.toContain('data-state="staff-cards-paid"')
+    expect(h).toContain('<form')
+  })
+
+  it('keeps the old page when Stripe cannot be read (the intake route still refuses unknown orders)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    retrieve.mockRejectedValue(new Error('No such checkout.session'))
+    const h = await thanks({ session_id: 'cs_live_unreadable' })
+    expect(retrieve).toHaveBeenCalledWith('cs_live_unreadable')
+    expect(h).toContain('<form')
+    expect(h).not.toContain('data-state="staff-cards-paid"')
+  })
+
+  it('asks the buyer to reply when there is no order reference, and calls Stripe for nothing', async () => {
+    const h = await thanks({})
+    expect(h).toContain('did not get your order reference')
+    expect(retrieve).not.toHaveBeenCalled()
   })
 })
 
 describe('the other card price surfaces follow the same rule', () => {
-  it('/cards hero one-click buy goes to the checkout route', () => {
-    vi.stubEnv('STRIPE_SECRET_KEY', KEY)
+  it('/cards hero one-click buy goes to the checkout route once armed', () => {
+    arm()
     const h = renderToStaticMarkup(createElement(CardsShowroomPage))
     expect(h).toMatch(/href="\/api\/cards\/checkout\?tier=ready"[^>]*data-track-label="cards-hero-buy-ready"/)
   })
 
-  it('/pricing and /grow count the tiers as live and link them to the route', () => {
-    const env = { STRIPE_SECRET_KEY: KEY }
+  it('/pricing and /grow count the tiers as live and link them to the route once armed', () => {
+    const env = { STRIPE_SECRET_KEY: KEY, CARD_CHECKOUT_ENABLED: '1' }
     expect(liveCardTiers(env).map((t) => t.id)).toEqual(['ready', 'custom'])
     const offers = liveCardOffers(env)
     expect(offers.map((o) => [o.id, o.link])).toEqual([
@@ -162,5 +226,11 @@ describe('the other card price surfaces follow the same rule', () => {
       ['custom', '/api/cards/checkout?tier=custom'],
       ['extra_business', '/api/cards/checkout?tier=extra'],
     ])
+  })
+
+  it('/pricing and /grow stay dormant with only the Stripe key', () => {
+    const env = { STRIPE_SECRET_KEY: KEY }
+    expect(liveCardTiers(env)).toEqual([])
+    expect(liveCardOffers(env).every((o) => !o.link?.startsWith('/api/cards/checkout'))).toBe(true)
   })
 })

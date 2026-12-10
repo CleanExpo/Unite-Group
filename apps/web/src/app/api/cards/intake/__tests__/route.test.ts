@@ -209,6 +209,15 @@ describe('POST /api/cards/intake', () => {
     expect(db.insert).not.toHaveBeenCalled()
   })
 
+  it('refuses a staff-card add-on order exactly like an unknown one, and stores and sends nothing (UNI-3855)', async () => {
+    const db = mockDb({ data: [{ ...ORDER, tier: 'extra_business' }] })
+    const res = await POST(req(BODY))
+    expect(res.status).toBe(404)
+    expect(await res.json()).toEqual({ error: 'We could not find that order' })
+    expect(db.insert).not.toHaveBeenCalled()
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
+
   it('returns 409 on a second submission for the same order, without emailing again', async () => {
     mockDb({ data: [ORDER] }, { error: null }, [{ id: 'intake-1' }])
     expect((await POST(req(BODY))).status).toBe(409)
