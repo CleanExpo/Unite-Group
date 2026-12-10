@@ -135,7 +135,7 @@ export function privacyPolicyMarkdown(): string {
     '### 13.2 Who receives it',
     '',
     '- Enquiry forms on cards are not switched on yet. When they are, messages will be stored and passed to the card owner.',
-    '- Stripe, and our related company CARSI Pty Ltd, which processes card payments. Stripe collects your payment details at checkout; we do not see your full card number.',
+    `- Stripe, and ${COMPANY_NAME}, which takes the card payment. Stripe collects your payment details at checkout; we do not see your full card number.`,
     '- Supabase, which hosts our database.',
     '- Vercel, which hosts the website and keeps request logs.',
     '- SendGrid, which delivers the emails our system sends.',

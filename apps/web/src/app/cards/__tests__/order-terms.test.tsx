@@ -37,7 +37,7 @@ const TERMS_ONLINE =
 const TERMS_OFFLINE =
   '<p class="_chosen">Our order terms apply when we build your card. <a href="/cards/terms" class="_navLink">Order terms</a></p>'
 const terms = (on: boolean) => (on ? TERMS_ONLINE : TERMS_OFFLINE)
-/** The CARSI Pty Ltd payment line under each Order button (UNI-3017). */
+/** The Unite-Group Nexus Pty Ltd payment line under each Order button (UNI-3843). */
 const PAYMENT_ADDITION = /<p class="_payEntity">[^<]*<\/p>/g
 /** The shared APP 5 notice, inside the enquiry form directly before the submit button. */
 const NOTICE_ADDITION = /<aside[^>]*data-collection-notice="card-enquiry"[^>]*>[\s\S]*?<\/aside>/

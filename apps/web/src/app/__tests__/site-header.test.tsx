@@ -153,8 +153,8 @@ describe('film and business counts (UNI-3034 review)', () => {
   })
 })
 
-// UNI-3034 review: scan the rendered pages, not only the data. The only allowed match is the payment-entity line
-// (terms section 1.2, ABN 95 691 477 844), shown wherever a pay button is.
+// UNI-3034 review: scan the rendered pages, not only the data. Nothing is stripped. The payment line
+// names Unite-Group Nexus Pty Ltd (UNI-3843, Phill 10/12/2026) and must not name another business.
 const BANNED = /carsi|disaster|nrpg|restor|training|water damage/i
 const visible = (html: string) =>
   html
@@ -164,12 +164,13 @@ const visible = (html: string) =>
     .replace(/\s+/g, ' ')
 const offending = (html: string) => {
   const attrs = [...html.matchAll(/(?:href|src|alt|title|content|aria-label|value)="([^"]*)"/g)].map((m) => m[1])
-  return [visible(html).replaceAll(PAYMENT_ENTITY_LINE, ''), ...attrs].filter((t) => BANNED.test(t))
+  return [visible(html), ...attrs].filter((t) => BANNED.test(t))
 }
 
 describe('rendered public pages carry no restoration-industry content', () => {
-  it('the one allowed line is the unchanged payment-entity disclosure', () => {
-    expect(PAYMENT_ENTITY_LINE).toBe('Payment is taken by our related company CARSI Pty Ltd, which appears on your statement.')
+  it('the payment line names Unite-Group Nexus Pty Ltd and no other business', () => {
+    expect(PAYMENT_ENTITY_LINE).toBe('Payment is taken by Unite-Group Nexus Pty Ltd. Your statement shows Unite-Group Nexus.')
+    expect(PAYMENT_ENTITY_LINE).not.toMatch(BANNED)
   })
 
   it.each(pages.slice(0, 3))('%s', async (_p, render) => {
@@ -181,9 +182,9 @@ describe('rendered public pages carry no restoration-industry content', () => {
     for (const m of metas) expect(JSON.stringify(m ?? {})).not.toMatch(BANNED)
   })
 
-  it('the guard can fail: planted copy is caught, the payment line is allowed', () => {
+  it('the guard can fail: planted copy is caught, and the payment line is clean', () => {
     expect(offending('<main><p>CARSI restoration training</p></main>')).not.toEqual([])
     expect(offending(`<p>${PAYMENT_ENTITY_LINE}</p>`)).toEqual([])
-    expect(offending('<p>Payment is taken by our related company CARSI Pty Ltd, and Restoration training is advertised.</p>')).not.toEqual([])
+    expect(offending('<p>Payment is taken by Unite-Group Nexus Pty Ltd, and Restoration training is advertised.</p>')).not.toEqual([])
   })
 })
