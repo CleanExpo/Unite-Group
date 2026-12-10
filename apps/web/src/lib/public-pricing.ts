@@ -2,7 +2,7 @@
 // The one source for the public plan and add-on prices shown on /pricing and /signatures.
 // Card prices are read from CARD_TIERS so the card order page and this page can never disagree.
 import { CARD_TIERS } from '@/app/cards/order/order-view'
-import { stripePaymentLink } from '@/app/grow/packages'
+import { cardBuyHref } from '@/lib/cards/products'
 
 /**
  * Every public plan and add-on price is the full price the customer pays, GST included
@@ -28,11 +28,11 @@ export const SIGNATURE_ADDON = {
 } as const
 
 /**
- * The card tiers a buyer can pay for right now. Same gate as the order page: a tier counts only while
- * its Stripe Payment Link is set. Every public page that names a card price reads this, never CARD_TIERS.
+ * The card tiers a buyer can pay for right now. Same gate as the order page (cardBuyHref): the checkout route when
+ * STRIPE_SECRET_KEY is set, else the tier's old Payment Link. Every public page that names a card price reads this.
  */
 export function liveCardTiers(env: Record<string, string | undefined> = process.env) {
-  return CARD_TIERS.filter((t) => stripePaymentLink(env[t.paymentLinkEnv]) !== null)
+  return CARD_TIERS.filter((t) => cardBuyHref(t.id, t.paymentLinkEnv, env) !== null)
 }
 
 /** The lowest card price a buyer can pay right now, or null while online ordering is off. */

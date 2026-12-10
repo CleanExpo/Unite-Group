@@ -96,6 +96,7 @@ const EXACT_PUBLIC_FILES: ReadonlySet<string> = new Set([
   '/get-a-website/thanks', // Thank-you page after the intake form; static, no data. Exact path only
   '/cards/thanks', // Post-payment thank-you with the intake form; the buyer is signed out. Exact: no sub-routes
   '/api/cards/intake', // The intake form's POST, service-role insert against an order reference; rate-limited above. Exact: no siblings
+  '/api/cards/checkout', // The card buy link (UNI-3855): creates a Stripe Checkout Session and redirects; reads and stores no buyer data; rate-limited above. Exact: no siblings
   '/cards/manage', // Card owner and staff edit page (UNI-3146); shows nothing until a private link's token is posted. Exact path only
   '/api/cards/manage', // That page's POST; the token in the body is the authority, checked in the route; rate-limited above. Exact: no siblings
   '/portal/join', // Portal invite claim (UNI-3167): the holder may have no account yet. Its actions check the code, a database rate limit, and an aal2 session themselves. Exact: the rest of /portal is not opened here

@@ -1,0 +1,226 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// UNI-3855. The Stripe SDK is never called: getStripe is replaced by a fake whose sessions.create records its input.
+const create = vi.hoisted(() => vi.fn())
+const getStripe = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/integrations/stripe/client', () => ({ getStripe }))
+
+import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
+import { SITE_URL } from '@/lib/public-site'
+
+import {
+  buildCheckoutSessionParams,
+  checkoutIdempotencyKey,
+  createCardCheckoutSession,
+  MAX_STAFF_CARDS_PER_PAYMENT,
+  parseCheckoutRequest,
+  type CardCheckoutRequest,
+} from '../checkout'
+import { CHECKOUT_PRODUCTS, cardBuyHref, checkoutHref } from '../products'
+
+const req = (over: Partial<CardCheckoutRequest> = {}): CardCheckoutRequest => ({
+  tier: 'ready',
+  quantity: 1,
+  edition: null,
+  nonce: null,
+  ...over,
+})
+// Test-mode shapes only; no real key, tax rate or session.
+const TAX = 'txr_test_gst10'
+const NONCE = '0b6f6f2a-7c1e-4b8e-9a51-2f1d3c4e5a6b'
+
+beforeEach(() => {
+  create.mockReset()
+  getStripe.mockReset().mockReturnValue({ checkout: { sessions: { create } } })
+})
+afterEach(() => vi.restoreAllMocks())
+
+describe('buildCheckoutSessionParams', () => {
+  it.each([
+    ['ready', CARD_TIERS[0].priceAud],
+    ['custom', CARD_TIERS[1].priceAud],
+    ['extra', CARD_EXTRA_BUSINESS.priceAud],
+  ] as const)('%s: one AUD payment line at the shown price, in cents, GST inclusive', (tier, priceAud) => {
+    const p = buildCheckoutSessionParams(req({ tier }), { STRIPE_GST_TAX_RATE_ID: TAX })
+    expect(p.mode).toBe('payment')
+    expect(p.currency).toBe('aud')
+    expect(p.line_items).toHaveLength(1)
+    const line = p.line_items![0]
+    expect(line.price_data?.currency).toBe('aud')
+    expect(line.price_data?.unit_amount).toBe(priceAud * 100)
+    expect(line.price_data?.tax_behavior).toBe('inclusive')
+    expect(line.price_data?.product_data?.name).toBe(CHECKOUT_PRODUCTS[tier].name)
+    expect(line.price_data?.product_data?.description).toBe(CHECKOUT_PRODUCTS[tier].description)
+    expect(line.tax_rates).toEqual([TAX])
+  })
+
+  it('pins the prices the order page shows (A$249, A$449, A$199)', () => {
+    const cents = (['ready', 'custom', 'extra'] as const).map(
+      (tier) => buildCheckoutSessionParams(req({ tier }), {}).line_items![0].price_data?.unit_amount,
+    )
+    expect(cents).toEqual([24900, 44900, 19900])
+  })
+
+  it('leaves tax_rates off when STRIPE_GST_TAX_RATE_ID is unset or blank', () => {
+    for (const env of [{}, { STRIPE_GST_TAX_RATE_ID: '   ' }]) {
+      const line = buildCheckoutSessionParams(req(), env).line_items![0]
+      expect('tax_rates' in line).toBe(false)
+    }
+  })
+
+  it('puts the same metadata on the session and on the payment intent', () => {
+    const p = buildCheckoutSessionParams(req({ tier: 'ready', edition: 'blueprint' }), {})
+    expect(p.metadata).toEqual({ card_tier: 'ready', card_edition: 'blueprint' })
+    expect(p.payment_intent_data?.metadata).toEqual({ card_tier: 'ready', card_edition: 'blueprint' })
+    const q = buildCheckoutSessionParams(req({ tier: 'custom' }), {})
+    expect(q.metadata).toEqual({ card_tier: 'custom' })
+    expect(q.payment_intent_data?.metadata).toEqual({ card_tier: 'custom' })
+  })
+
+  it('returns to fixed site URLs with the session id placeholder', () => {
+    const p = buildCheckoutSessionParams(req(), {})
+    expect(SITE_URL).toBe('https://unite-group.in')
+    expect(p.success_url).toBe('https://unite-group.in/cards/thanks?session_id={CHECKOUT_SESSION_ID}')
+    expect(p.cancel_url).toBe('https://unite-group.in/cards/order')
+  })
+
+  it('carries the staff-card count and lets the buyer adjust it on Stripe; tiers are fixed at one', () => {
+    const extra = buildCheckoutSessionParams(req({ tier: 'extra', quantity: 4 }), {}).line_items![0]
+    expect(extra.quantity).toBe(4)
+    expect(extra.adjustable_quantity).toEqual({ enabled: true, minimum: 1, maximum: MAX_STAFF_CARDS_PER_PAYMENT })
+    const ready = buildCheckoutSessionParams(req(), {}).line_items![0]
+    expect(ready.quantity).toBe(1)
+    expect(ready.adjustable_quantity).toBeUndefined()
+  })
+})
+
+describe('parseCheckoutRequest', () => {
+  it.each([null, '', 'gold', 'READY', 'extra_business', ['ready']])('rejects tier %j', (tier) => {
+    expect(parseCheckoutRequest({ tier }).ok).toBe(false)
+  })
+
+  it.each(['0', '-1', '1.5', 'abc', String(MAX_STAFF_CARDS_PER_PAYMENT + 1), '1e2'])('rejects staff quantity %s', (quantity) => {
+    expect(parseCheckoutRequest({ tier: 'extra', quantity }).ok).toBe(false)
+  })
+
+  it('accepts a staff quantity and ignores quantity on a tier', () => {
+    expect(parseCheckoutRequest({ tier: 'extra', quantity: '7' })).toEqual({
+      ok: true,
+      value: { tier: 'extra', quantity: 7, edition: null, nonce: null },
+    })
+    const tier = parseCheckoutRequest({ tier: 'custom', quantity: '7' })
+    expect(tier.ok && tier.value.quantity).toBe(1)
+  })
+
+  it('keeps only a real edition name and only a safe nonce', () => {
+    const ok = parseCheckoutRequest({ tier: 'ready', edition: 'blueprint', nonce: NONCE })
+    expect(ok.ok && ok.value).toEqual({ tier: 'ready', quantity: 1, edition: 'blueprint', nonce: NONCE })
+    const bad = parseCheckoutRequest({ tier: 'ready', edition: 'restoration', nonce: 'short' })
+    expect(bad.ok && bad.value).toEqual({ tier: 'ready', quantity: 1, edition: null, nonce: null })
+    const spaced = parseCheckoutRequest({ tier: 'ready', nonce: `${NONCE} ` })
+    expect(spaced.ok && spaced.value.nonce).toBeNull()
+  })
+})
+
+describe('checkoutIdempotencyKey', () => {
+  it('is null without a nonce, and binds tier, quantity, edition and nonce', () => {
+    expect(checkoutIdempotencyKey(req())).toBeNull()
+    const a = checkoutIdempotencyKey(req({ nonce: NONCE }))
+    expect(a).toBe(`card-checkout:ready:1:-:${NONCE}`)
+    expect(checkoutIdempotencyKey(req({ nonce: NONCE }))).toBe(a)
+    expect(checkoutIdempotencyKey(req({ tier: 'custom', nonce: NONCE }))).not.toBe(a)
+    expect(checkoutIdempotencyKey(req({ tier: 'extra', quantity: 2, nonce: NONCE }))).toBe(`card-checkout:extra:2:-:${NONCE}`)
+  })
+})
+
+describe('createCardCheckoutSession', () => {
+  it('creates one session with the built params and the idempotency key, and returns the Stripe URL', async () => {
+    create.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' })
+    const out = await createCardCheckoutSession(req({ nonce: NONCE }), { STRIPE_GST_TAX_RATE_ID: TAX })
+    expect(out).toEqual({ ok: true, url: 'https://checkout.stripe.com/c/pay/cs_test_x' })
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create.mock.calls[0][0]).toEqual(buildCheckoutSessionParams(req({ nonce: NONCE }), { STRIPE_GST_TAX_RATE_ID: TAX }))
+    expect(create.mock.calls[0][1]).toEqual({ idempotencyKey: `card-checkout:ready:1:-:${NONCE}` })
+  })
+
+  it('sends no request options when there is no nonce', async () => {
+    create.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' })
+    await createCardCheckoutSession(req(), { STRIPE_GST_TAX_RATE_ID: TAX })
+    expect(create.mock.calls[0][1]).toBeUndefined()
+  })
+
+  it('still creates the session without the GST tax rate, and warns', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    create.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' })
+    const out = await createCardCheckoutSession(req(), {})
+    expect(out.ok).toBe(true)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('STRIPE_GST_TAX_RATE_ID is not set'))
+  })
+
+  it('does not warn when the tax rate is set', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    create.mockResolvedValue({ url: 'https://checkout.stripe.com/c/pay/cs_test_x' })
+    await createCardCheckoutSession(req(), { STRIPE_GST_TAX_RATE_ID: TAX })
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('reports not_configured without a Stripe client, and calls nothing', async () => {
+    getStripe.mockReturnValue(null)
+    expect(await createCardCheckoutSession(req(), {})).toEqual({ ok: false, reason: 'not_configured' })
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('reports a Stripe error instead of throwing', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    create.mockRejectedValue(new Error('idempotency key reused with other parameters'))
+    expect(await createCardCheckoutSession(req({ nonce: NONCE }), {})).toEqual({ ok: false, reason: 'stripe_error' })
+  })
+
+  it.each([null, '', 'https://evil.example/c/pay', 'http://checkout.stripe.com/c/pay'])(
+    'refuses to redirect to a session URL of %j',
+    async (url) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {})
+      create.mockResolvedValue({ url })
+      expect(await createCardCheckoutSession(req(), { STRIPE_GST_TAX_RATE_ID: TAX })).toEqual({
+        ok: false,
+        reason: 'bad_session_url',
+      })
+    },
+  )
+})
+
+describe('products defined in code', () => {
+  it('describes the A$199 item as a staff card, one per staff member, no limit, never "up to 5"', () => {
+    const extra = CHECKOUT_PRODUCTS.extra
+    expect(extra.name).toContain('Staff card')
+    expect(extra.description).toContain('One card per staff member, no limit.')
+    for (const p of Object.values(CHECKOUT_PRODUCTS)) {
+      expect(`${p.name} ${p.description}`).not.toMatch(/up to (5|five)/i)
+    }
+  })
+})
+
+describe('cardBuyHref', () => {
+  const LEGACY = 'STRIPE_PAYMENT_LINK_CARD_READY'
+
+  it('uses the checkout route whenever STRIPE_SECRET_KEY is set, even with an old link present', () => {
+    const env = { STRIPE_SECRET_KEY: 'sk_test_placeholder', [LEGACY]: 'https://buy.stripe.com/test_ready' }
+    expect(cardBuyHref('ready', LEGACY, env)).toBe('/api/cards/checkout?tier=ready')
+    expect(cardBuyHref('ready', LEGACY, env, { edition: 'blueprint', skip: null })).toBe(
+      '/api/cards/checkout?tier=ready&edition=blueprint',
+    )
+  })
+
+  it('falls back to a valid old Payment Link only without the key, else null', () => {
+    expect(cardBuyHref('ready', LEGACY, { [LEGACY]: 'https://buy.stripe.com/test_ready' })).toBe(
+      'https://buy.stripe.com/test_ready',
+    )
+    expect(cardBuyHref('ready', LEGACY, { [LEGACY]: 'https://evil.example/pay' })).toBeNull()
+    expect(cardBuyHref('ready', LEGACY, { STRIPE_SECRET_KEY: '  ' })).toBeNull()
+  })
+
+  it('builds encoded query strings', () => {
+    expect(checkoutHref('extra', { quantity: 3, nonce: 'a b' })).toBe('/api/cards/checkout?tier=extra&quantity=3&nonce=a+b')
+  })
+})

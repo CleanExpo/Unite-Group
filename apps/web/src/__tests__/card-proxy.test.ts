@@ -40,3 +40,18 @@ describe('owner card routes for signed-out visitors', () => {
     expect(isPublicPath('/founder')).toBe(false)
   })
 })
+
+describe('card checkout route (UNI-3855)', () => {
+  it('lets a signed-out buyer reach the exact checkout path', async () => {
+    expect(isPublicPath('/api/cards/checkout')).toBe(true)
+    expect(deniedTo(await get('/api/cards/checkout?tier=ready'))).toBe('served')
+  })
+
+  it.each(['/api/cards/checkout/x', '/api/cards/checkouts', '/api/cards', '/api/cards/other'])(
+    'opens no sibling or child: %s stays private',
+    async (p) => {
+      expect(isPublicPath(p)).toBe(false)
+      expect(deniedTo(await get(p))).not.toBe('served')
+    },
+  )
+})

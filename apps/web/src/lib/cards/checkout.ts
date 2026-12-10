@@ -1,0 +1,143 @@
+// Living-card checkout (UNI-3855): one Stripe Checkout Session per buy click, created in code with the key the webhook
+// already uses (STRIPE_SECRET_KEY). Replaces the three dashboard Payment Links, so the product words and prices come
+// from this repo. The only Stripe call is checkout.sessions.create: no product, price or tax rate is ever created here.
+//
+// GST: prices are GST inclusive. Stripe takes no inline tax rate, so the 10% inclusive GST TaxRate id is read from
+// STRIPE_GST_TAX_RATE_ID and attached to the line item. Unset: the session is still created (sales never stop on a
+// missing tax setting) and a warning is logged, so the receipt simply shows no GST line until it is set.
+
+import type Stripe from 'stripe'
+
+import { EDITIONS } from '@/app/cards/editions'
+import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
+import { getStripe } from '@/lib/integrations/stripe/client'
+import { SITE_URL } from '@/lib/public-site'
+
+import { CHECKOUT_PRODUCTS, type CheckoutTier } from './products'
+
+/** Staff cards in one payment. A sanity bound, not a sales limit: a buyer needing more pays again. */
+export const MAX_STAFF_CARDS_PER_PAYMENT = 100
+
+/** A client nonce for the idempotency key: letters, digits and dashes (a UUID fits). */
+const NONCE = /^[A-Za-z0-9-]{16,64}$/
+
+export type CardCheckoutRequest = {
+  tier: CheckoutTier
+  quantity: number
+  edition: string | null
+  nonce: string | null
+}
+
+/** Unit price in AUD for a checkout tier, from the same constants the order page shows. */
+export function unitPriceAud(tier: CheckoutTier): number {
+  if (tier === 'extra') return CARD_EXTRA_BUSINESS.priceAud
+  const found = CARD_TIERS.find((t) => t.id === tier)
+  if (!found) throw new Error(`no price for tier ${tier}`)
+  return found.priceAud
+}
+
+/**
+ * Parse untrusted query values into a request, or an error message. Quantity applies only to staff cards; an edition is
+ * kept only when it names a real showroom film; a nonce is kept only when it has the safe shape.
+ */
+export function parseCheckoutRequest(input: {
+  tier: unknown
+  quantity?: unknown
+  edition?: unknown
+  nonce?: unknown
+}): { ok: true; value: CardCheckoutRequest } | { ok: false; error: string } {
+  const tier = input.tier
+  if (tier !== 'ready' && tier !== 'custom' && tier !== 'extra') return { ok: false, error: 'Unknown card tier' }
+
+  let quantity = 1
+  if (tier === 'extra' && input.quantity !== undefined && input.quantity !== null && input.quantity !== '') {
+    const n = typeof input.quantity === 'string' && /^\d{1,3}$/.test(input.quantity) ? Number(input.quantity) : NaN
+    if (!Number.isInteger(n) || n < 1 || n > MAX_STAFF_CARDS_PER_PAYMENT) {
+      return { ok: false, error: `Staff cards must be a whole number from 1 to ${MAX_STAFF_CARDS_PER_PAYMENT}` }
+    }
+    quantity = n
+  }
+
+  const edition =
+    tier === 'extra' || typeof input.edition !== 'string' ? null : (EDITIONS.find((e) => e.name === input.edition)?.name ?? null)
+  const nonce = typeof input.nonce === 'string' && NONCE.test(input.nonce) ? input.nonce : null
+  return { ok: true, value: { tier, quantity, edition, nonce } }
+}
+
+/** The session parameters. Pure: the tests check every field without calling Stripe. */
+export function buildCheckoutSessionParams(
+  req: CardCheckoutRequest,
+  env: Record<string, string | undefined> = process.env,
+): Stripe.Checkout.SessionCreateParams {
+  // Fixed origin, never a request header: a forged Host or Origin cannot move the buyer's return address.
+  const origin = SITE_URL
+  const product = CHECKOUT_PRODUCTS[req.tier]
+  const taxRate = env.STRIPE_GST_TAX_RATE_ID?.trim() || null
+  const metadata: Record<string, string> = { card_tier: req.tier }
+  if (req.edition) metadata.card_edition = req.edition
+
+  return {
+    mode: 'payment',
+    currency: 'aud',
+    line_items: [
+      {
+        quantity: req.quantity,
+        price_data: {
+          currency: 'aud',
+          unit_amount: unitPriceAud(req.tier) * 100,
+          tax_behavior: 'inclusive',
+          product_data: { name: product.name, description: product.description },
+        },
+        ...(taxRate ? { tax_rates: [taxRate] } : {}),
+        // Staff cards: the buyer can still change the count on Stripe (the /grow link carries none). The webhook reads
+        // the count back from the amount paid, so it never trusts this number.
+        ...(req.tier === 'extra'
+          ? { adjustable_quantity: { enabled: true, minimum: 1, maximum: MAX_STAFF_CARDS_PER_PAYMENT } }
+          : {}),
+      },
+    ],
+    success_url: `${origin}/cards/thanks?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${origin}/cards/order`,
+    metadata,
+    payment_intent_data: { metadata: { ...metadata } },
+  }
+}
+
+/** Same click, same session: Stripe returns the first session for a repeated key within 24 hours. */
+export function checkoutIdempotencyKey(req: CardCheckoutRequest): string | null {
+  if (!req.nonce) return null
+  return ['card-checkout', req.tier, String(req.quantity), req.edition ?? '-', req.nonce].join(':')
+}
+
+export type CheckoutOutcome =
+  | { ok: true; url: string }
+  | { ok: false; reason: 'not_configured' | 'stripe_error' | 'bad_session_url' }
+
+/** Create the session. Never throws. */
+export async function createCardCheckoutSession(
+  req: CardCheckoutRequest,
+  env: Record<string, string | undefined> = process.env,
+): Promise<CheckoutOutcome> {
+  const stripe = getStripe()
+  if (!stripe) return { ok: false, reason: 'not_configured' }
+  if (!env.STRIPE_GST_TAX_RATE_ID?.trim()) {
+    console.warn(
+      '[cards/checkout] STRIPE_GST_TAX_RATE_ID is not set: the session is created without the 10% inclusive GST tax rate, so the receipt shows no GST line. Set it to the account\'s GST tax rate id.',
+    )
+  }
+  const params = buildCheckoutSessionParams(req, env)
+  const key = checkoutIdempotencyKey(req)
+  let session: Stripe.Checkout.Session
+  try {
+    session = await stripe.checkout.sessions.create(params, key ? { idempotencyKey: key } : undefined)
+  } catch (err) {
+    console.error('[cards/checkout] session create failed:', err instanceof Error ? err.message : err)
+    return { ok: false, reason: 'stripe_error' }
+  }
+  const url = session.url ?? ''
+  if (!url.startsWith('https://checkout.stripe.com/')) {
+    console.error('[cards/checkout] session has no Stripe checkout URL')
+    return { ok: false, reason: 'bad_session_url' }
+  }
+  return { ok: true, url }
+}

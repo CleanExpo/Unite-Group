@@ -6,8 +6,9 @@ import { SiteNav } from '@/public/site/site-nav'
 import m from '@/public/layout/marketing-page.module.css'
 import { COMPANY_NAME, companyAbnLabel } from '@/lib/legal/company'
 import { readMargotPhoneNumber } from '@/lib/margot/phone-line'
+import { cardBuyHref } from '@/lib/cards/products'
 
-import { formatAud, stripePaymentLink } from '../../grow/packages'
+import { formatAud } from '../../grow/packages'
 import { EDITIONS } from '../editions'
 import { PAYMENT_ENTITY_LINE } from '../payment-entity'
 import { CardEnquiryForm } from './enquiry-form'
@@ -18,7 +19,8 @@ import s from './order.module.css'
 
 /**
  * The two card tiers (Phill, 23/10/2026, renamed with round counts 02/11/2026). Prices are AUD, one-off, GST included.
- * A tier is shown, with its price, only while its own Stripe Payment Link is set.
+ * A tier is shown, with its price, only while it can be bought: STRIPE_SECRET_KEY is set (checkout route, UNI-3855),
+ * or else its old Stripe Payment Link is still set (fallback). paymentLinkEnv names that fallback only.
  */
 export const CARD_TIERS = [
   {
@@ -42,8 +44,8 @@ export const CARD_TIERS = [
 /**
  * The staff-card add-on (Phill, 02/11/2026, was "extra business, up to five" from 25/10/2026): AUD 199
  * each, one-off, GST included, no limit, 3 rounds each, linked to the owner's Business Pack account. The id and env names keep their
- * original extra_business spelling so live payment links, the webhook and stored orders are unchanged. Kept out of CARD_TIERS: it is not a card on its own. Shown only while its
- * own Stripe Payment Link is set; that link is a separate payment with an adjustable quantity.
+ * original extra_business spelling so live payment links, the webhook and stored orders are unchanged. Kept out of CARD_TIERS: it is not a card on its own. Shown on the
+ * same rule as the tiers (checkout route, tier "extra", carrying the quantity; else its old Payment Link). It is a separate payment.
  */
 export const CARD_EXTRA_BUSINESS = {
   id: 'extra_business',
@@ -59,11 +61,12 @@ export const CARD_EXTRA_BUSINESS = {
  * Layout follows the locked Wave gold standard (evidence/business-card-gold/gold/recipe.md).
  */
 export function OrderView({ edition, referrer }: { edition: string | null; referrer: string | null }) {
+  // Each button goes to the checkout route (UNI-3855), or to the old Payment Link only while no Stripe key is set.
   const tiers = CARD_TIERS.flatMap((t) => {
-    const link = stripePaymentLink(process.env[t.paymentLinkEnv])
+    const link = cardBuyHref(t.id, t.paymentLinkEnv, process.env, t.id === 'ready' ? { edition } : {})
     return link ? [{ ...t, link }] : []
   })
-  const extraLink = stripePaymentLink(process.env[CARD_EXTRA_BUSINESS.paymentLinkEnv])
+  const extraLink = cardBuyHref('extra', CARD_EXTRA_BUSINESS.paymentLinkEnv)
   const payLink = tiers.length > 0
   const fromPrice = payLink ? formatAud(Math.min(...tiers.map((t) => t.priceAud))) : null
   const signature = EDITIONS[0]

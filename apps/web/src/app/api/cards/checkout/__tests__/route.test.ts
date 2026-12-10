@@ -1,0 +1,81 @@
+import { NextRequest } from 'next/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// UNI-3855. The Stripe SDK is never called: getStripe returns a fake whose sessions.create records its input.
+const create = vi.hoisted(() => vi.fn())
+const getStripe = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/integrations/stripe/client', () => ({ getStripe }))
+
+import { GET } from '../route'
+
+const STRIPE_URL = 'https://checkout.stripe.com/c/pay/cs_test_route'
+
+const get = (query: string, headers: Record<string, string> = {}) =>
+  GET(new NextRequest(`https://unite-group.in/api/cards/checkout${query}`, { headers }))
+
+beforeEach(() => {
+  vi.stubEnv('STRIPE_GST_TAX_RATE_ID', 'txr_test_gst10')
+  create.mockReset().mockResolvedValue({ url: STRIPE_URL })
+  getStripe.mockReset().mockReturnValue({ checkout: { sessions: { create } } })
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
+  vi.restoreAllMocks()
+})
+
+describe('GET /api/cards/checkout', () => {
+  it.each(['', '?tier=', '?tier=gold', '?tier=extra_business', '?tier=extra&quantity=0', '?tier=extra&quantity=101'])(
+    'answers 400 and creates no session for %j',
+    async (query) => {
+      const res = await get(query)
+      expect(res.status).toBe(400)
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
+
+  it.each(['ready', 'custom', 'extra'])('creates one %s session and redirects 303 to Stripe', async (tier) => {
+    const res = await get(`?tier=${tier}`)
+    expect(res.status).toBe(303)
+    expect(res.headers.get('location')).toBe(STRIPE_URL)
+    expect(create).toHaveBeenCalledTimes(1)
+    expect(create.mock.calls[0][0].metadata).toMatchObject({ card_tier: tier })
+  })
+
+  it('passes the staff-card count, the edition and the nonce through', async () => {
+    const nonce = '0b6f6f2a-7c1e-4b8e-9a51-2f1d3c4e5a6b'
+    await get(`?tier=extra&quantity=3&nonce=${nonce}`)
+    expect(create.mock.calls[0][0].line_items[0].quantity).toBe(3)
+    expect(create.mock.calls[0][1]).toEqual({ idempotencyKey: `card-checkout:extra:3:-:${nonce}` })
+    await get('?tier=ready&edition=blueprint')
+    expect(create.mock.calls[1][0].metadata).toEqual({ card_tier: 'ready', card_edition: 'blueprint' })
+  })
+
+  it('never takes the return address from request headers', async () => {
+    await get('?tier=ready', {
+      host: 'evil.example',
+      origin: 'https://evil.example',
+      referer: 'https://evil.example/cards/order',
+      'x-forwarded-host': 'evil.example',
+      'x-forwarded-proto': 'http',
+    })
+    const params = create.mock.calls[0][0]
+    expect(params.success_url).toBe('https://unite-group.in/cards/thanks?session_id={CHECKOUT_SESSION_ID}')
+    expect(params.cancel_url).toBe('https://unite-group.in/cards/order')
+    expect(JSON.stringify(params)).not.toContain('evil.example')
+  })
+
+  it('sends the buyer back to the order page enquiry form when Stripe is not configured', async () => {
+    getStripe.mockReturnValue(null)
+    const res = await get('?tier=ready', { host: 'evil.example' })
+    expect(res.status).toBe(303)
+    expect(res.headers.get('location')).toBe('https://unite-group.in/cards/order?checkout=unavailable#enquire')
+  })
+
+  it('sends the buyer back to the order page when Stripe fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    create.mockRejectedValue(new Error('stripe down'))
+    const res = await get('?tier=custom')
+    expect(res.status).toBe(303)
+    expect(res.headers.get('location')).toBe('https://unite-group.in/cards/order?checkout=unavailable#enquire')
+  })
+})

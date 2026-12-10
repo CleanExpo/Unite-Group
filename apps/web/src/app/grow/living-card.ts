@@ -1,6 +1,8 @@
 // The Living Business Card offers shown on /grow. They reuse the card order page's own Stripe
 // Payment Link env vars, so one value in Vercel drives both pages. Prices are AUD, one-off, GST included.
 import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '../cards/order/order-view'
+import { cardBuyHref, type CheckoutTier } from '@/lib/cards/products'
+
 import { stripePaymentLink } from './packages'
 
 export type GrowCardOffer = {
@@ -68,10 +70,21 @@ export const GROW_CARD_OFFERS: readonly GrowCardOffer[] = [
     benefits: ['Works with most phones', 'No app needed'],
   },
 ]
-/** Offers whose Payment Link is set, each with its link. The NFC price is shown by Stripe checkout, not here. */
+/** The checkout route tier for each card offer (UNI-3855). The NFC tap card has none: it stays on its Payment Link. */
+const CHECKOUT_TIER: Partial<Record<GrowCardOffer['id'], CheckoutTier>> = {
+  ready: 'ready',
+  custom: 'custom',
+  extra_business: 'extra',
+}
+
+/**
+ * Offers a buyer can pay for now, each with its link. Card offers use the order page's rule (cardBuyHref: checkout
+ * route when STRIPE_SECRET_KEY is set, else the old Payment Link). The NFC price is shown by Stripe checkout, not here.
+ */
 export function liveCardOffers(env: Record<string, string | undefined> = process.env) {
   return GROW_CARD_OFFERS.flatMap((o) => {
-    const link = stripePaymentLink(env[o.paymentLinkEnv])
+    const tier = CHECKOUT_TIER[o.id]
+    const link = tier ? cardBuyHref(tier, o.paymentLinkEnv, env) : stripePaymentLink(env[o.paymentLinkEnv])
     return link ? [{ ...o, link }] : []
   })
 }

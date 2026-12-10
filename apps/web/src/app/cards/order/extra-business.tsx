@@ -2,17 +2,24 @@
 
 import { useState } from 'react'
 
+import { CHECKOUT_PATH } from '@/lib/cards/products'
+
 import { PAYMENT_ENTITY_LINE } from '../payment-entity'
 import s from './extra-business.module.css'
 
 const plural = (n: number) => `${n} staff ${n === 1 ? 'card' : 'cards'}`
 
 /**
- * The staff-card add-on on the Business Pack tier (one card per staff member, no limit). Stripe Payment Link URLs take no quantity, so the
- * add-on is a second payment: the buyer's count is shown here and set again on Stripe. At zero no link renders.
+ * The staff-card add-on on the Business Pack tier (one card per staff member, no limit). It is a second payment. Through the
+ * checkout route (UNI-3855) the count chosen here goes with the link, plus a per-visit nonce so a double click opens one
+ * session. Through an old Payment Link (fallback only) a URL takes no quantity, so the buyer sets it again on Stripe.
+ * At zero no link renders.
  */
 export function ExtraBusiness({ link, priceAud }: { link: string; priceAud: number }) {
   const [quantity, setQuantity] = useState(0)
+  const [nonce] = useState(() => globalThis.crypto.randomUUID())
+  const viaCheckout = link.startsWith(`${CHECKOUT_PATH}?`)
+  const href = viaCheckout ? `${link}&${new URLSearchParams({ quantity: String(quantity), nonce })}` : link
 
   return (
     <div id="extra-business" role="group" aria-labelledby="extra-business-label" className={s.box} data-extra-business>
@@ -50,9 +57,8 @@ export function ExtraBusiness({ link, priceAud }: { link: string; priceAud: numb
             {plural(quantity)}: AUD {priceAud * quantity}, GST included.
           </p>
           <a
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
+            href={href}
+            {...(viaCheckout ? { rel: 'nofollow' } : { target: '_blank', rel: 'noopener noreferrer' })}
             data-track="cta"
             data-track-label="order-extra-business"
             className={s.payLink}
@@ -61,7 +67,9 @@ export function ExtraBusiness({ link, priceAud }: { link: string; priceAud: numb
           </a>
           <p className={s.note}>{PAYMENT_ENTITY_LINE}</p>
           <p className={s.note}>
-            This is a second payment on Stripe and opens in a new tab. Set the quantity to {quantity} there.
+            {viaCheckout
+              ? 'This is a second payment, separate from your Business Pack, on Stripe’s secure checkout.'
+              : `This is a second payment on Stripe and opens in a new tab. Set the quantity to ${quantity} there.`}
           </p>
         </div>
       ) : null}
