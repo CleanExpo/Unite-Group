@@ -48,6 +48,24 @@ grant execute on function pg_temp.expect_raise(text, text, text), pg_temp.expect
 -- ===== the tables are locked down =====
 select pg_temp.expect_value($$select bool_and(relforcerowsecurity)::text from pg_class
   where oid in ('public.portal_proposals'::regclass, 'public.portal_proposal_events'::regclass)$$, 'true', 'FORCE row level security on both tables');
+-- Table-level rights of the API roles, read from the catalogue (so platform default privileges count). The only
+-- table-level right is the founder's SELECT; everything else is column grants, the triggers and the functions.
+select pg_temp.expect_value($$select coalesce(string_agg(coalesce(g.rolname, 'PUBLIC') || ':' || c.relname || ':' || a.privilege_type,
+    ',' order by coalesce(g.rolname, 'PUBLIC'), c.relname, a.privilege_type), 'none')
+  from pg_class c cross join lateral aclexplode(c.relacl) a left join pg_roles g on g.oid = a.grantee
+  where c.oid in ('public.portal_proposals'::regclass, 'public.portal_proposal_events'::regclass)
+    and (a.grantee = 0 or g.rolname in ('anon', 'authenticated', 'service_role'))$$,
+  'service_role:portal_proposal_events:SELECT,service_role:portal_proposals:SELECT', 'API roles hold no other table-level right');
+-- Who may run the proposal functions: only signed-in owners, and only the accept and viewed functions.
+select pg_temp.expect_value($$select coalesce(string_agg(coalesce(g.rolname, 'PUBLIC') || ':' || p.proname || ':' || a.privilege_type,
+    ',' order by coalesce(g.rolname, 'PUBLIC'), p.proname), 'none')
+  from pg_proc p cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+  left join pg_roles g on g.oid = a.grantee
+  where p.pronamespace = 'public'::regnamespace
+    and p.proname in ('portal_accept_proposal', 'portal_mark_proposal_viewed', 'portal_proposals_guard',
+                      'portal_proposals_log', 'portal_proposal_events_append_only')
+    and (a.grantee = 0 or g.rolname in ('anon', 'authenticated', 'service_role'))$$,
+  'authenticated:portal_accept_proposal:EXECUTE,authenticated:portal_mark_proposal_viewed:EXECUTE', 'only owners may run the accept and viewed functions');
 
 -- ===== drafts: fixed ids for the proof are set up as the owner; the founder path (service_role) inserts below =====
 insert into public.portal_proposals (id, tenant_slug, slug, founder_id, scope, presentation, valid_until) values
@@ -187,6 +205,12 @@ update public.portal_proposals set sow_url = 'https://example.test/sow/acme-demo
   where id = '10000000-0000-0000-0000-000000000001';
 update public.portal_proposals set first_invoice_ref = 'INV-PROOF-0001', first_invoice_recorded_at = now()
   where id = '10000000-0000-0000-0000-000000000001';
+-- An accepted proposal cannot be removed by the founder path either.
+select pg_temp.expect_raise($$delete from public.portal_proposals where id = '10000000-0000-0000-0000-000000000001'$$,
+  'permission denied', 'delete an accepted proposal');
+select pg_temp.expect_raise($$truncate public.portal_proposals cascade$$, 'permission denied', 'truncate the proposals');
+select pg_temp.expect_raise($$insert into public.portal_proposal_events (proposal_id, tenant_slug, kind, actor_kind, revision)
+  values ('10000000-0000-0000-0000-000000000001', 'acme-demo', 'accepted', 'owner', 1)$$, 'permission denied', 'forge a history event');
 reset role;
 select pg_temp.expect_value($$select pg_temp.events('10000000-0000-0000-0000-000000000001', 'sow_recorded')
   || ':' || pg_temp.events('10000000-0000-0000-0000-000000000001', 'invoice_recorded')$$, '1:1', 'SOW and invoice recorded in the history');
