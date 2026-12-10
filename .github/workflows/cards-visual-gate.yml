@@ -78,6 +78,24 @@ jobs:
           HOME: /root
         run: pnpm run visual:gate
 
+      # UNI-3871: the same source has rendered two ways, and the choice is made once per run (desktop and
+      # mobile always flip together). Record everything that run shares, so a red run can be traced:
+      # the host CPU, the kernel, and the font and stylesheet files the build produced.
+      - name: Record host and build fingerprint
+        if: always() && steps.scope.outputs.run == 'true'
+        working-directory: apps/web
+        shell: bash
+        # Print only, best effort: `shell: bash` runs with -e and pipefail, so switch -e off and always
+        # exit 0, or a failed read here could fail a job whose gate passed.
+        run: |
+          set +e
+          cpu="$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2- | sed 's/^ *//')"
+          flags="$(grep -m1 '^flags' /proc/cpuinfo | cut -d: -f2- | tr ' ' '\n' | sort | tr '\n' ' ' | sha256sum | cut -c1-12)"
+          digest() { if [ -d "$1" ]; then find "$1" -type f -name "$2" -exec sha256sum {} + | sort -k2 | sha256sum | cut -c1-12; else echo none; fi; }
+          echo "VISUAL-HOST cpu=\"$cpu\" flags=$flags kernel=$(uname -r) fonts=$(digest .next/static/media '*.woff2') css=$(digest .next/static/css '*.css')"
+          if [ -d .next/static/media ]; then find .next/static/media -type f -name '*.woff2' -exec sha256sum {} + | sort -k2; fi
+          exit 0
+
       - name: Upload actual and diff images
         if: failure() && steps.scope.outputs.run == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
