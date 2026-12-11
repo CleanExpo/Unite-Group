@@ -32,6 +32,6 @@ describe('/cards wiring of the experiment gate', () => {
     expect(seen).toHaveLength(1)
     expect(isValidElement(seen[0].treatment)).toBe(true)
     expect(html).toContain('id="editions"')
-    expect(html).toContain('Nine editions')
+    expect(html).toContain('Nine editions plus the Signature reveal')
   })
 })
