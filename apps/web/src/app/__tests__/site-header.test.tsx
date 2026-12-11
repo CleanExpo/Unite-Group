@@ -12,6 +12,7 @@ import CardTermsPage from '@/app/cards/terms/page'
 import { OrderView } from '@/app/cards/order/order-view'
 import { PublicHome } from '@/public/home/public-home'
 import { PAYMENT_ENTITY_LINE } from '@/app/cards/payment-entity'
+import { qrSvg } from '@/lib/card/qr'
 import { CONTACT_MAILTO, SiteNav } from '@/public/site/site-nav'
 
 // Phill 26/10/2026 (UNI-3034): /grow is linked from the nav and the home page; /cards, /cards/order and /cards/terms
@@ -118,20 +119,35 @@ describe('Email us', () => {
   })
 })
 
+// UNI-3840: the QR used to open /cards itself, so scanning it showed the showroom again rather than a finished card.
+// It now opens the public sample card (/c/sample, served from code with made-up data, never from the database), and
+// the hero has a plain "Open a sample card" link for anyone who cannot scan.
 describe('QR code on the /cards card', () => {
-  it('sits inside the hero card wrapper, with alt text and the scan label', () => {
+  const heroQr = () => {
     const html = renderToStaticMarkup(createElement(CardsShowroomPage))
     const start = html.indexOf('data-card-qr')
-    const card = html.slice(start, html.indexOf('</figure>', start))
+    return html.slice(start, html.indexOf('</figure>', start))
+  }
+
+  it('sits inside the hero card wrapper, with an accessible label and the scan caption', () => {
+    const card = heroQr()
     expect(card).toContain('data-edition="signature"')
-    expect(card).toMatch(/<img src="\/cards\/living-card-qr.png" alt="QR code that opens unite-group.in\/cards"/)
-    expect(card).toContain('Scan to open this page')
+    expect(card).toMatch(/<svg[^>]*role="img"[^>]*aria-label="QR code that opens a sample card at unite-group.in\/c\/sample"/)
+    expect(card).toContain('Scan to open a sample card')
   })
 
-  it('serves the verified QR image (sha256 pinned; it decodes to https://unite-group.in/cards)', async () => {
-    const { createHash } = await import('node:crypto')
-    const png = readFileSync(join(__dirname, '..', '..', '..', 'public', 'cards', 'living-card-qr.png'))
-    expect(createHash('sha256').update(png).digest('hex')).toBe('f9e8ea772732eb68a08b10b7a8470eab666cf8e7b4cdcd48c3fca149cf7c2bf0')
+  it('encodes the sample card address, not the showroom', () => {
+    const card = heroQr()
+    const qr = card.slice(card.indexOf('aria-label="QR code'))
+    const drawn = qr.match(/<path d="([^"]+)"/)?.[1]
+    // qrSvg's geometry is proven against the qrcode library's own renderer in lib/card/__tests__/qr.test.ts
+    expect(drawn).toBe(qrSvg('https://unite-group.in/c/sample').path)
+    expect(drawn).not.toBe(qrSvg('https://unite-group.in/cards').path)
+  })
+
+  it('links to the sample card from the hero actions', () => {
+    const html = renderToStaticMarkup(createElement(CardsShowroomPage))
+    expect(html).toMatch(/<a href="\/c\/sample"[^>]*>Open a sample card<\/a>/)
   })
 })
 
