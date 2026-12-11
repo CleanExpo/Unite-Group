@@ -4,7 +4,7 @@
 // Every fact here is taken from the privacy policy page (src/app/privacy-policy/page.tsx):
 // the collector is the company in section 1, the purposes are sections 10 and 13.1, the recipients
 // are section 13.2 (Supabase hosts the database, Vercel hosts the website and keeps request logs, SendGrid
-// delivers the emails our system sends),
+// delivers the emails our system sends, Mailtrap delivers the emails sent when you buy a card),
 // "we do not sell" is sections 10 and 13.1, and access, correction and complaints are sections 10 and 13.4.
 // Section 13 "covers the public parts of our website" and "applies in addition to the sections above", so its
 // recipients (13.2) apply to /grow and the home form too: an edit to section 13 changes every notice.
@@ -38,9 +38,22 @@ export const COLLECTION_PURPOSES: Record<CollectionNoticeForm, string> = {
   'card-intake': 'to supply, host and support your card',
 }
 
-/** Who the details may go to (section 13.2) and the no-sale promise (sections 10 and 13.1). */
-export const COLLECTION_RECIPIENTS =
-  'We store your details in a database hosted by Supabase. Vercel hosts this website and keeps request logs. Email we send you is delivered by SendGrid. We do not sell your information.'
+const STORE_AND_HOST = 'We store your details in a database hosted by Supabase. Vercel hosts this website and keeps request logs.'
+const NO_SALE = 'We do not sell your information.'
+const SENDGRID_EMAIL = 'Email we send you is delivered by SendGrid.'
+
+/**
+ * Who the details may go to (section 13.2) and the no-sale promise (sections 10 and 13.1), per form. The email line
+ * names the provider that actually sends that form's email (UNI-3179): the lead forms post to /api/leads, whose alert
+ * goes through src/lib/integrations/sendgrid.ts; the card intake form and every card order email go through
+ * src/lib/integrations/mailtrap.ts (13.2: "Mailtrap, which delivers the emails sent when you buy a card").
+ */
+export const COLLECTION_RECIPIENTS: Record<CollectionNoticeForm, string> = {
+  grow: `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
+  home: `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
+  'card-enquiry': `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
+  'card-intake': `${STORE_AND_HOST} Email about your card order is delivered by Mailtrap. ${NO_SALE}`,
+}
 
 /** How to access or correct the details (sections 10 and 13.4). */
 export const COLLECTION_ACCESS = `You may request access to, correction of, or deletion of your information at any time by emailing ${PRIVACY_CONTACT_EMAIL}.`
@@ -52,5 +65,5 @@ export const COLLECTION_POLICY_TAIL = ' for full details, including how to make 
 
 /** The full notice text before the privacy policy link, for one form. */
 export function collectionNoticeText(form: CollectionNoticeForm): string {
-  return `${COMPANY_NAME} collects the information you provide ${COLLECTION_PURPOSES[form]}. ${COLLECTION_RECIPIENTS} ${COLLECTION_ACCESS}`
+  return `${COMPANY_NAME} collects the information you provide ${COLLECTION_PURPOSES[form]}. ${COLLECTION_RECIPIENTS[form]} ${COLLECTION_ACCESS}`
 }
