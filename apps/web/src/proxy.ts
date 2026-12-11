@@ -147,6 +147,11 @@ export function isPublicPath(pathname: string): boolean {
     return true;
   }
 
+  // Development-only layout sample of the client proposal cards (UNI-3828), so they can be checked in a browser
+  // without a database. Exact path, under `next dev` only: never in production (where the page itself also returns
+  // 404) and never under test, so it is not counted as a public page there.
+  if (process.env.NODE_ENV === 'development' && pathname === '/proposal-preview') return true;
+
   // Segment-aware, NOT a bare prefix. A bare startsWith let '/api/agent'
   // (the public site chat, UNI-2359) hand its exemption to '/api/agents/*',
   // where three authenticated runner/event routes live — so the middleware ran
@@ -162,7 +167,9 @@ export function isPublicPath(pathname: string): boolean {
 // see a 404, never the route. src/__tests__/golive-404-proxy.test.ts scans src/app so a new private root cannot be missed.
 // 'portal' (UNI-3168): owner portal pages. Signed-out owners are sent to sign in. Signed-in visitors on /portal skip the
 // founder allow-list (isPortalPath below, S1); every portal page then checks owner access itself.
-const PROTECTED_ROOTS: ReadonlySet<string> = new Set(['founder', 'api', 'docs', 'preview', 'c', 'portal']);
+// 'proposal-preview' (UNI-3828): a development-only layout sample, public under `next dev` only (isPublicPath above);
+// anywhere else a signed-out visitor is sent to sign in, and the page itself returns 404 in production.
+const PROTECTED_ROOTS: ReadonlySet<string> = new Set(['founder', 'api', 'docs', 'preview', 'c', 'portal', 'proposal-preview']);
 
 function isProtectedRoot(pathname: string): boolean {
   return PROTECTED_ROOTS.has(pathname.split('/')[1] ?? '');

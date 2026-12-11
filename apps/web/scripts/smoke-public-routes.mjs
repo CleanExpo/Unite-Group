@@ -112,6 +112,8 @@ export const SMOKE_PATHS = Object.freeze([
   { path: '/portal/setup', pattern: '/portal/setup', status: 307, location: LOGIN_PATH, note: 'owner portal (UNI-3168): signed-out owners sign in first' },
   { path: '/portal/board', pattern: '/portal/board', status: 307, location: LOGIN_PATH, note: 'IAQ Magazine board page: signed-out visitors sign in first, no page content' },
   { path: '/portal/project', pattern: '/portal/project', status: 307, location: LOGIN_PATH, note: 'client project page (UNI-3467): signed-out owners sign in first, no project data' },
+  { path: '/portal/proposal', pattern: '/portal/proposal', status: 307, location: LOGIN_PATH, note: 'client proposal page (UNI-3828): signed-out owners sign in first, no proposal data' },
+  { path: '/proposal-preview', pattern: '/proposal-preview', status: 307, location: LOGIN_PATH, note: 'sample proposal (UNI-3828): public only under next dev; a production build sends it to sign-in' },
   // Metadata files from the brand pack beside the root layout.
   { path: '/icon.png', pattern: '/icon.png', status: 200 },
   { path: '/apple-icon.png', pattern: '/apple-icon.png', status: 200 },

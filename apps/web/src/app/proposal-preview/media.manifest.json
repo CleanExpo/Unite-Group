@@ -1,0 +1,9 @@
+{
+  "purpose": "Images used by the development-only /proposal-preview layout sample (UNI-3828). Not shown in production.",
+  "media": [
+    { "file": "public/solutions/visibility-site-analytics.webp", "source": "client", "credit": "Unite Group product screen", "alt": "Analytics dashboard showing site visits over time" },
+    { "file": "public/solutions/intelligence-inbox.webp", "source": "client", "credit": "Unite Group product screen", "alt": "Inbox view listing incoming enquiries" },
+    { "file": "public/solutions/intelligence-top-pages.webp", "source": "client", "credit": "Unite Group product screen", "alt": "Table of the most visited pages" },
+    { "file": "public/solutions/visibility-top-referrers.webp", "source": "client", "credit": "Unite Group product screen", "alt": "Chart of where visitors came from" }
+  ]
+}

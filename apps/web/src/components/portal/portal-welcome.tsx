@@ -1,4 +1,4 @@
-import { ArrowRight, ClipboardList, LayoutTemplate, Link2, PenLine, Rocket, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-react'
+import { ArrowRight, ClipboardList, FileSignature, LayoutTemplate, Link2, PenLine, Rocket, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-react'
 
 import { NO_PASSWORD_LINE, PLAN_LABEL, PORTAL_STEPS, STATUS_LABEL, STATUS_NOTE, type PortalStep } from './portal-copy'
 import { PortalShell } from './portal-shell'
@@ -7,6 +7,7 @@ import s from './portal.module.css'
 const STEP_ICON: Record<PortalStep['id'], LucideIcon> = {
   account: UserCheck,
   details: ClipboardList,
+  proposal: FileSignature,
   connections: Link2,
   build: LayoutTemplate,
   changes: PenLine,
@@ -28,7 +29,7 @@ export function PortalWelcome({
     <PortalShell
       kicker="Your portal"
       title="Welcome to your portal."
-      lead="Six steps from first hello to your new website going live. We do the heavy lifting and show you where things are up to."
+      lead="Seven steps from first hello to your new website going live. We do the heavy lifting and show you where things are up to."
       signedInAs={email}
     >
       {board ? (

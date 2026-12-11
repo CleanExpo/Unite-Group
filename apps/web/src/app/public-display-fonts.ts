@@ -1,27 +1,39 @@
-import { Fraunces, JetBrains_Mono, Manrope } from 'next/font/google'
+import localFont from 'next/font/local'
+
+// UNI-3871: these three families used to come from next/font/google, which downloads the woff2 files
+// from Google during every `next build`. Google did not always answer the same way: some builds got
+// extra or different files, and the order page's lettering changed with them, which flipped the
+// zero-tolerance visual gate. The latin files a normal build received now live in ./public-fonts
+// (sha256 prefixes in its README), so every build serves the same bytes. Same CSS variables, same
+// weights, same swap behaviour; only the loader changed. Refreshing: see ./public-fonts/README.md.
 
 /** Body and UI on public marketing pages. */
-const manrope = Manrope({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const manrope = localFont({
+  src: './public-fonts/manrope-latin.woff2',
+  weight: '400 700',
+  style: 'normal',
   variable: '--font-manrope',
   display: 'swap',
 })
 
 /** Headlines and display type on public marketing pages. */
-const fraunces = Fraunces({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
+const fraunces = localFont({
+  src: './public-fonts/fraunces-latin.woff2',
+  weight: '500 700',
+  style: 'normal',
   variable: '--font-fraunces',
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
 })
 
 /** Labels, eyebrows, and data on public marketing pages. */
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+const jetbrainsMono = localFont({
+  src: './public-fonts/jetbrains-mono-latin.woff2',
+  weight: '400 600',
+  style: 'normal',
   variable: '--font-jetbrains-mono',
   display: 'swap',
+  fallback: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
 })
 
 export { fraunces, jetbrainsMono, manrope }
