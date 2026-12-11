@@ -51,6 +51,10 @@ function failure(id: RpcId, code: number, message: string, data?: unknown) {
   return { jsonrpc: '2.0', id, error: { code, message, ...(data === undefined ? {} : { data }) } }
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function toolPayload(name: string, env: Record<string, string | undefined>) {
   if (name === 'list_services') return servicesDocument(env)
   if (name === 'get_pricing') return pricingDocument(env)
@@ -59,11 +63,15 @@ function toolPayload(name: string, env: Record<string, string | undefined>) {
 }
 
 function handle(message: Rpc, env: Record<string, string | undefined>): { status: number; body: unknown | null } {
-  if (message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
-    return { status: 200, body: failure(message.id ?? null, -32600, 'Invalid Request') }
+  // The body is parsed JSON, so the types are checked here and not trusted.
+  // An id is a string or a number. It is absent for a notification, and never null.
+  const hasId = Object.prototype.hasOwnProperty.call(message, 'id')
+  const idValid = !hasId || typeof message.id === 'string' || (typeof message.id === 'number' && Number.isFinite(message.id))
+  if (message.jsonrpc !== '2.0' || typeof message.method !== 'string' || !idValid) {
+    const echoed = hasId && idValid ? (message.id as RpcId) : null
+    return { status: 200, body: failure(echoed, -32600, 'Invalid Request') }
   }
   const method = message.method
-  const hasId = Object.prototype.hasOwnProperty.call(message, 'id')
   if (!hasId || method.startsWith('notifications/')) {
     return { status: 202, body: null }
   }
@@ -87,16 +95,21 @@ function handle(message: Rpc, env: Record<string, string | undefined>): { status
   }
   if (method === 'tools/list') return { status: 200, body: result(id, { tools: TOOLS }) }
   if (method === 'tools/call') {
-    const params = (message.params ?? {}) as { name?: unknown }
+    const params = (message.params ?? {}) as { name?: unknown; arguments?: unknown }
     const name = typeof params.name === 'string' ? params.name : ''
     const payload = toolPayload(name, env)
+    // An unknown tool is a protocol error. result.isError is for a known tool that failed to run.
     if (!payload) {
       return {
         status: 200,
-        body: result(id, {
-          content: [{ type: 'text', text: `Unknown tool ${name}. Use list_services, get_pricing or how_to_start.` }],
-          isError: true,
-        }),
+        body: failure(id, -32602, 'Unknown tool. Use list_services, get_pricing or how_to_start.', { tools: TOOLS.map((tool) => tool.name) }),
+      }
+    }
+    // Every tool declares an empty object schema with additionalProperties false.
+    if (params.arguments !== undefined && !(isPlainObject(params.arguments) && Object.keys(params.arguments).length === 0)) {
+      return {
+        status: 200,
+        body: failure(id, -32602, `Invalid params: ${name} takes no arguments.`),
       }
     }
     return {

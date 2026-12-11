@@ -3,6 +3,9 @@
 // documents, not the offers list.
 
 import { CARD_ORDER_TERMS } from '@/app/cards/terms/terms-content'
+import { GROW_PACKAGES, formatAud } from '@/app/grow/packages'
+import * as tenClips from '@/app/video/ten-clips/offer'
+import { STEPS as WEBSITE_STEPS } from '@/app/get-a-website/offer'
 import { privacyPolicyMarkdown, termsOfServiceMarkdown } from '@/lib/agent-surface/legal-markdown'
 import {
   ABOUT_PARAGRAPHS,
@@ -14,6 +17,7 @@ import {
   publicOffers,
 } from '@/lib/agent-surface/catalogue'
 import { isMarkdownDocument } from '@/lib/agent-surface/paths'
+import { BOTS } from '@/lib/bots/catalogue'
 import { companyAbnLabel } from '@/lib/legal/company'
 import { PILLARS, SITE_URL, isPillarLive } from '@/lib/public-site'
 
@@ -164,11 +168,83 @@ function pageBody(pathname: string, env: Record<string, string | undefined>): { 
   if (pathname === '/grow') {
     return {
       title: 'Grow your business',
-      lead: 'Published prices for the Starter plan and add-ons are on the pricing page.',
+      lead: 'Prices in AUD, GST included. Fixed monthly prices, and you approve everything public before it goes out.',
       sections: [
-        'Use the pricing page and llms.txt for the prices an assistant should quote. This Markdown file does not add a second price list.',
+        '## Packages',
         '',
-        offersBlock(env),
+        ...GROW_PACKAGES.flatMap((pkg) => [
+          `### ${pkg.name}`,
+          '',
+          pkg.pitch,
+          '',
+          `${formatAud(pkg.monthlyAud)} a month, plus ${formatAud(pkg.setupAud)} setup. GST included.`,
+          '',
+          ...pkg.includes.map((item) => `- ${item}`),
+          '',
+        ]),
+        'Ask for a free AI-visibility audit first on the page, or email contact@unite-group.in.',
+      ],
+    }
+  }
+  if (pathname === '/video/ten-clips') {
+    return {
+      title: 'Ten short videos in a week',
+      lead: `${tenClips.PRICE_LINE} ${tenClips.DELIVERY_PROMISE}`,
+      sections: [
+        '## What you get',
+        '',
+        ...tenClips.WHAT_YOU_GET.map((item) => `- ${item}`),
+        '',
+        '## Price',
+        '',
+        tenClips.PRICE_LINE,
+        '',
+        tenClips.MONTHLY_LINE,
+        '',
+        tenClips.PRESENTER_LINE,
+        '',
+        '## How it works',
+        '',
+        ...tenClips.STEPS.flatMap((step, index) => [`### Step ${index + 1}: ${step.title}`, '', step.body, '']),
+        '## What we need from you',
+        '',
+        ...tenClips.WHAT_WE_NEED.map((item) => `- ${item}`),
+        '',
+        tenClips.DELIVERY_PROMISE,
+        '',
+        'Ask for your ten clips with the form on the page. We reply by email to confirm your brief and how to pay. Nothing is charged when you send it.',
+      ],
+    }
+  }
+  if (pathname === '/get-a-website') {
+    return {
+      title: 'Get a new website',
+      lead: 'Tell us about your business in a few short questions. We read your answers, then give you a clear plan and a quote before anything starts.',
+      sections: [
+        '## How it works',
+        '',
+        ...WEBSITE_STEPS.flatMap((step, index) => [`### Step ${index + 1}: ${step.title}`, '', step.body, '']),
+        'Nothing is charged when you send the questions, and you are not signing up to anything.',
+      ],
+    }
+  }
+  if (pathname === '/bots') {
+    return {
+      title: 'AI bots for small business',
+      lead: 'Each Unite Group bot does one job well. Only the lead follow-up bot has a live demo today; the others are on the way.',
+      sections: [
+        '## The bot team',
+        '',
+        ...BOTS.flatMap((bot) => [
+          `### ${bot.name}`,
+          '',
+          `Status: ${bot.status === 'live' ? 'Live demo' : 'Demo coming soon'}.`,
+          '',
+          bot.summary,
+          '',
+          ...bot.points.map((point) => `- ${point}`),
+          '',
+        ]),
       ],
     }
   }

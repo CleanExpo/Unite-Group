@@ -1,14 +1,13 @@
 import { publicJsonHeaders } from '@/lib/agent-surface/http'
+import { MCP_PROTOCOL_VERSIONS } from '@/lib/agent-surface/discovery'
 import { handleMcpMessage } from '@/lib/agent-surface/mcp'
 import { problemResponse } from '@/lib/agent-surface/problem'
-import { matchMedia } from '@/lib/agent-surface/negotiate'
+import { acceptsMedia } from '@/lib/agent-surface/negotiate'
 
 export const dynamic = 'force-dynamic'
 
-function acceptsJson(accept: string | null): boolean {
-  if (!accept || !accept.trim()) return true
-  const match = matchMedia(accept, 'application/json')
-  return match.specificity > 0 && match.q > 0
+function supportedVersion(value: string | null): boolean {
+  return value === null || (MCP_PROTOCOL_VERSIONS as readonly string[]).includes(value.trim())
 }
 
 function jsonRpc(status: number, body: unknown | null, request: Request): Response {
@@ -23,7 +22,7 @@ function jsonRpc(status: number, body: unknown | null, request: Request): Respon
 
 export async function POST(request: Request): Promise<Response> {
   const url = new URL(request.url)
-  if (!acceptsJson(request.headers.get('accept'))) {
+  if (!acceptsMedia(request.headers.get('accept'), 'application/json')) {
     return problemResponse({
       status: 406,
       code: 'not_acceptable',
@@ -41,6 +40,18 @@ export async function POST(request: Request): Promise<Response> {
       detail: 'Send Content-Type: application/json.',
       instance: url.pathname,
       headers: publicJsonHeaders(request),
+    })
+  }
+  // MCP 2025-11-25, Basic Transports: a supplied but unsupported version is HTTP 400.
+  // An absent header stays allowed, and initialize negotiates its own version.
+  if (!supportedVersion(request.headers.get('mcp-protocol-version'))) {
+    return problemResponse({
+      status: 400,
+      code: 'bad_request',
+      detail: `Unsupported MCP-Protocol-Version. Supported: ${MCP_PROTOCOL_VERSIONS.join(', ')}.`,
+      instance: url.pathname,
+      headers: publicJsonHeaders(request),
+      extra: { supportedVersions: [...MCP_PROTOCOL_VERSIONS] },
     })
   }
   let raw: unknown

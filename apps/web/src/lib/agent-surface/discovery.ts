@@ -9,7 +9,6 @@ export const MCP_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'] 
 
 export function mcpServerCard() {
   return {
-    $schema: 'https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json',
     name: 'in.unite-group/public-catalogue',
     title: 'Unite Group public catalogue',
     description: WHEN_TO_USE,
@@ -65,7 +64,7 @@ export function apiCatalog() {
       {
         anchor: api,
         'service-desc': [
-          { href: `${SITE_URL}${OPENAPI_PATH}`, type: 'application/vnd.oai.openapi+json' },
+          { href: `${SITE_URL}${OPENAPI_PATH}`, type: 'application/json' },
         ],
         'service-doc': [
           { href: `${SITE_URL}${DEVELOPERS_PATH}`, type: 'text/html' },
@@ -78,13 +77,17 @@ export function apiCatalog() {
   }
 }
 
-/** Linkset is the default. A higher-q application/json range selects the plain JSON copy. */
-export function catalogueContentType(accept: string | null): 'application/linkset+json' | 'application/json' {
+/**
+ * Linkset is the default when Accept is absent. A higher-q application/json range selects the plain JSON copy.
+ * Null means the caller refused or did not list either representation: the route sends 406.
+ */
+export function catalogueContentType(accept: string | null): 'application/linkset+json' | 'application/json' | null {
   if (!accept || !accept.trim()) return 'application/linkset+json'
   const json = matchMedia(accept, 'application/json')
   const linkset = matchMedia(accept, 'application/linkset+json')
   const jsonOk = json.specificity > 0 && json.q > 0
   const linkOk = linkset.specificity > 0 && linkset.q > 0
+  if (!jsonOk && !linkOk) return null
   if (jsonOk && (!linkOk || json.q > linkset.q)) return 'application/json'
   return 'application/linkset+json'
 }

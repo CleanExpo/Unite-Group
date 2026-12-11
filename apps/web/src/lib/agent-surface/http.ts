@@ -1,7 +1,10 @@
 // Shared headers for the public catalogue. The quota numbers are the proxy's
 // standard API tier (30 requests a minute). Remaining is set only when the
 // proxy has just counted this request. A missing count is omitted, not invented.
+// The policy advertises the limit the proxy enforced for this path (it forwards
+// it as x-unite-rate-limit). Discovery paths get 120, so a fixed 30 would be wrong.
 
+import { acceptsMedia } from '@/lib/agent-surface/negotiate'
 import { problemResponse } from '@/lib/agent-surface/problem'
 
 export const PUBLIC_QUOTA = { limit: 30, windowSeconds: 60 } as const
@@ -20,12 +23,19 @@ export function quotaRequestHeaders(result: { limit: number; remaining: number; 
   }
 }
 
+/** The proxy's enforced limit for this request, or the standard API tier when it is absent or not a plain positive integer. */
+export function quotaLimit(request?: Request): number {
+  const forwarded = request?.headers.get(RATE_HEADERS.limit)
+  if (forwarded && /^\d{1,6}$/.test(forwarded) && Number(forwarded) > 0) return Number(forwarded)
+  return PUBLIC_QUOTA.limit
+}
+
 export function publicJsonHeaders(request?: Request): Record<string, string> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json; charset=utf-8',
     'Cache-Control': 'public, max-age=300',
     'Access-Control-Allow-Origin': '*',
-    'RateLimit-Policy': `"public";q=${PUBLIC_QUOTA.limit};w=${PUBLIC_QUOTA.windowSeconds}`,
+    'RateLimit-Policy': `"public";q=${quotaLimit(request)};w=${PUBLIC_QUOTA.windowSeconds}`,
     'Link': '</openapi.json>; rel="service-desc", </developers>; rel="service-doc"',
     'Vary': 'Accept',
   }
@@ -38,7 +48,22 @@ export function publicJsonHeaders(request?: Request): Record<string, string> {
   return headers
 }
 
+export function notAcceptable(request: Request, offered: string): Response {
+  const url = new URL(request.url)
+  return problemResponse({
+    status: 406,
+    code: 'not_acceptable',
+    detail: `This endpoint is available as ${offered}.`,
+    resolution: `Send Accept: ${offered}.`,
+    instance: url.pathname,
+    headers: publicJsonHeaders(request),
+  })
+}
+
 export function jsonResponse(body: unknown, request?: Request, status = 200): Response {
+  if (request && !acceptsMedia(request.headers.get('accept'), 'application/json')) {
+    return notAcceptable(request, 'application/json')
+  }
   return new Response(JSON.stringify(body), { status, headers: publicJsonHeaders(request) })
 }
 

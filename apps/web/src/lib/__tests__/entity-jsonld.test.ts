@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { CARD_TIERS } from '@/app/cards/order/order-view'
+import { homeFaqItems } from '@/components/public/home/faq-data'
 
 import { entityJsonLd } from '../entity'
-import { GST_INCLUDED } from '../public-pricing'
+import { GST_INCLUDED, SIGNATURE_ADDON, STARTER_PLAN } from '../public-pricing'
 
 const graph = () => entityJsonLd()['@graph'] as Record<string, any>[]
 const ofType = (t: string) => graph().filter((n) => n['@type'] === t)
@@ -43,6 +44,27 @@ describe('entity JSON-LD (AC-8)', () => {
     const faq = ofType('FAQPage')
     expect(faq).toHaveLength(1)
     expect(faq[0].mainEntity.length).toBeGreaterThanOrEqual(3)
+  })
+
+  it('builds the FAQPage from the questions the home page shows, not the /about catalogue', () => {
+    const faq = ofType('FAQPage')[0]
+    const names = faq.mainEntity.map((q: { name: string }) => q.name)
+    expect(names).toEqual(homeFaqItems().map((item) => item.q))
+    expect(faq.mainEntity.map((q: { acceptedAnswer: { text: string } }) => q.acceptedAnswer.text))
+      .toEqual(homeFaqItems().map((item) => item.a))
+    expect(names).not.toContain('Is there a public API?')
+  })
+
+  it('keeps the billing unit beside the GST wording on the plan and the signature offer', () => {
+    const offers = ofType('Service').filter((s) => s.offers && s.name !== 'Video business card').map((s) => s.offers)
+    const starter = offers.find((o) => o.price === String(STARTER_PLAN.priceAud))
+    const signature = offers.find((o) => o.price === String(SIGNATURE_ADDON.priceAud))
+    expect(starter.description).toContain(GST_INCLUDED)
+    expect(starter.description).toContain(STARTER_PLAN.period)
+    expect(starter.priceSpecification.unitText).toBe(STARTER_PLAN.period)
+    expect(signature.description).toContain(GST_INCLUDED)
+    expect(signature.description).toContain(SIGNATURE_ADDON.unit)
+    expect(signature.priceSpecification.unitText).toBe(SIGNATURE_ADDON.unit)
   })
 
   it('has a Product and an AUD Offer for each card tier, priced from CARD_TIERS', () => {

@@ -7,7 +7,7 @@
 // Not listed: YouTube @UniteGroupAU (UNI-1747) did not resolve publicly on 27/10/2026, and
 // youtube.com/@Unite-Group is a different company (UK student housing).
 
-import { publicFaqs } from '@/lib/agent-surface/catalogue'
+import { homeFaqItems } from '@/components/public/home/faq-data'
 import { COMPANY_NAME, COMPANY_REGISTERED_ADDRESS } from '@/lib/legal/company'
 import { GST_INCLUDED, liveCardTiers, SIGNATURE_ADDON, STARTER_PLAN } from '@/lib/public-pricing'
 import { CONTACT_EMAIL, SITE_URL } from '@/lib/public-site'
@@ -76,7 +76,8 @@ export function cardProductsJsonLd() {
   }))
 }
 
-function serviceOffer(name: string, price: number, description: string, url: string) {
+/** `unit` is the billing basis from the pricing data: a period such as month, or each. */
+function serviceOffer(name: string, price: number, unit: string, description: string, url: string) {
   return {
     '@type': 'Service',
     name,
@@ -87,7 +88,14 @@ function serviceOffer(name: string, price: number, description: string, url: str
       '@type': 'Offer',
       price: String(price),
       priceCurrency: 'AUD',
-      description: GST_INCLUDED,
+      priceSpecification: {
+        '@type': 'UnitPriceSpecification',
+        price: String(price),
+        priceCurrency: 'AUD',
+        valueAddedTaxIncluded: true,
+        unitText: unit,
+      },
+      description: `${GST_INCLUDED}, ${unit === 'each' ? unit : `per ${unit}`}`,
       availability: 'https://schema.org/InStock',
       url,
     },
@@ -123,20 +131,21 @@ function cardServiceJsonLd() {
 /** Starter and signatures are always offered. The card service has a price only while ordering is open. */
 export function serviceOffersJsonLd() {
   return [
-    serviceOffer(`${STARTER_PLAN.name} plan`, STARTER_PLAN.priceAud, STARTER_PLAN.line, `${SITE_URL}/pricing`),
-    serviceOffer(SIGNATURE_ADDON.name, SIGNATURE_ADDON.priceAud, SIGNATURE_ADDON.line, `${SITE_URL}${SIGNATURE_ADDON.href}`),
+    serviceOffer(`${STARTER_PLAN.name} plan`, STARTER_PLAN.priceAud, STARTER_PLAN.period, STARTER_PLAN.line, `${SITE_URL}/pricing`),
+    serviceOffer(SIGNATURE_ADDON.name, SIGNATURE_ADDON.priceAud, SIGNATURE_ADDON.unit, SIGNATURE_ADDON.line, `${SITE_URL}${SIGNATURE_ADDON.href}`),
     cardServiceJsonLd(),
   ]
 }
 
+/** The home page questions, read from the data the home page renders. /about keeps its own catalogue FAQ. */
 export function faqPageJsonLd() {
   return {
     '@type': 'FAQPage',
     '@id': `${SITE_URL}/#faq`,
-    mainEntity: publicFaqs().map((item) => ({
+    mainEntity: homeFaqItems().map((item) => ({
       '@type': 'Question',
-      name: item.question,
-      acceptedAnswer: { '@type': 'Answer', text: item.answer },
+      name: item.q,
+      acceptedAnswer: { '@type': 'Answer', text: item.a },
     })),
   }
 }

@@ -43,6 +43,13 @@ export function matchMedia(header: string | null, mime: string): MediaMatch {
   return best
 }
 
+/** True when the Accept header allows this media type. An absent or blank header allows everything; q=0 refuses. */
+export function acceptsMedia(accept: string | null, mime: string): boolean {
+  if (!accept || !accept.trim()) return true
+  const match = matchMedia(accept, mime)
+  return match.specificity > 0 && match.q > 0
+}
+
 // Which representation to send.
 // Quality comes first. Specificity breaks a tie, and an equal tie stays HTML.
 // text/markdown plus */* at the same q is Markdown. A low-q exact type loses

@@ -57,7 +57,7 @@ export default async function RootLayout({
     >
       <head>
         <link rel="api-catalog" href="/.well-known/api-catalog" />
-        <link rel="service-desc" href="/openapi.json" type="application/vnd.oai.openapi+json" />
+        <link rel="service-desc" href="/openapi.json" type="application/json" />
         <link rel="service-doc" href="/developers" />
       </head>
       <body nonce={nonce} suppressHydrationWarning>
