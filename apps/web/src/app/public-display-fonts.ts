@@ -14,6 +14,7 @@ const manrope = localFont({
   style: 'normal',
   variable: '--font-manrope',
   display: 'swap',
+  preload: false,
 })
 
 /** Headlines and display type on public marketing pages. */
@@ -23,6 +24,7 @@ const fraunces = localFont({
   style: 'normal',
   variable: '--font-fraunces',
   display: 'swap',
+  preload: false,
   adjustFontFallback: 'Times New Roman',
 })
 
@@ -33,6 +35,7 @@ const jetbrainsMono = localFont({
   style: 'normal',
   variable: '--font-jetbrains-mono',
   display: 'swap',
+  preload: false,
   fallback: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
 })
 
