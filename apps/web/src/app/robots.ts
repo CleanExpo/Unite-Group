@@ -9,6 +9,18 @@ import { SITE_URL } from '@/lib/public-site'
 // paths, /cards included. Crawlers not named there stay blocked.
 export const PRIVATE_PATHS = ['/founder/', '/api/', '/docs', '/auth/', '/portal'] as const
 
+// Longer Allow lines beat the /api/ disallow, so the public catalogue stays
+// readable while the rest of /api/ stays closed. Google uses the longest match.
+export const PUBLIC_AGENT_ALLOWS = [
+  '/',
+  '/api/v1',
+  '/api/v1/',
+  '/openapi.json',
+  '/mcp',
+  '/mcp/',
+  '/.well-known/',
+] as const
+
 export const AI_ASSISTANT_CRAWLERS = [
   'GPTBot',
   'OAI-SearchBot',
@@ -27,8 +39,8 @@ export const BLOCKED_CRAWLERS = ['CCBot', 'anthropic-ai', 'Applebot-Extended', '
 export default function robots(): MetadataRoute.Robots {
   return {
     rules: [
-      { userAgent: '*', allow: '/', disallow: [...PRIVATE_PATHS] },
-      { userAgent: [...AI_ASSISTANT_CRAWLERS], allow: '/', disallow: [...PRIVATE_PATHS] },
+      { userAgent: '*', allow: [...PUBLIC_AGENT_ALLOWS], disallow: [...PRIVATE_PATHS] },
+      { userAgent: [...AI_ASSISTANT_CRAWLERS], allow: [...PUBLIC_AGENT_ALLOWS], disallow: [...PRIVATE_PATHS] },
       { userAgent: [...BLOCKED_CRAWLERS], disallow: '/' },
     ],
     sitemap: [`${SITE_URL}/sitemap.xml`, `${SITE_URL}/video-sitemap.xml`],

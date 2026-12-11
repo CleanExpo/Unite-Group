@@ -66,11 +66,44 @@ describe('Vercel Web Analytics paths', () => {
 })
 
 describe('signed-out visitors and the public landing page', () => {
+  it('answers a throttled discovery document with problem+json', async () => {
+    vi.mocked(checkRateLimit).mockReturnValue({ success: false, limit: 120, remaining: 0, reset: Math.floor(Date.now() / 1000) + 30 })
+    const res = await get('/.well-known/api-catalog')
+    expect(res.status).toBe(429)
+    expect(res.headers.get('content-type')).toContain('application/problem+json')
+    expect((await res.json()).code).toBe('rate_limited')
+  })
+
   it('lets a signed-out visitor reach exactly /', async () => {
     expect(isPublicPath('/')).toBe(true)
     const res = await get('/')
     expect(res.headers.get('location')).toBeNull()
     expect(res.headers.get('x-middleware-next')).toBe('1')
+  })
+
+  it('caches a public document without a session refresh or a per-request nonce', async () => {
+    const res = await get('/')
+    expect(updateSession).not.toHaveBeenCalled()
+    expect(res.headers.get('cache-control')).toBe('public, s-maxage=300, stale-while-revalidate=86400')
+    expect(res.headers.get('vary')).toBe('Accept')
+    expect(res.headers.get('vercel-cdn-cache-control')).toBe('public, s-maxage=300, stale-while-revalidate=86400')
+    expect(res.headers.get('content-security-policy')).toContain("'unsafe-inline'")
+    expect(res.headers.get('content-security-policy')).not.toContain('nonce-')
+    const order = await get('/cards/order')
+    expect(order.headers.get('cache-control')).toContain('s-maxage=300')
+    const founder = await get('/founder')
+    expect(updateSession).toHaveBeenCalledTimes(1)
+    expect(founder.headers.get('cache-control')).toBeNull()
+  })
+
+  it('does not cache a POST or an RSC read of a public document', async () => {
+    const post = await proxy(new NextRequest('https://app.test/', { method: 'POST' }))
+    expect(post.headers.get('cache-control')).toBeNull()
+    expect(updateSession).toHaveBeenCalledTimes(1)
+    vi.mocked(updateSession).mockClear()
+    const rsc = await proxy(new NextRequest('https://app.test/', { headers: { rsc: '1' } }))
+    expect(rsc.headers.get('cache-control')).toBeNull()
+    expect(updateSession).toHaveBeenCalledTimes(1)
   })
 
   it.each(['/founder/command-centre', '/api/contacts', '/founder'])(

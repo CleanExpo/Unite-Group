@@ -12,6 +12,11 @@ import { updateSession } from '@/lib/supabase/middleware';
 import { checkRateLimit } from '@/lib/middleware/rate-limit';
 import { isPortalPath } from '@/lib/portal/paths';
 import { hasPrivateAccess, isPrivateAccessConfigured } from '@/lib/auth/private-access';
+import { isRscRequest, negotiateDocument } from '@/lib/agent-surface/negotiate';
+import { isAgentApiPath, isMarkdownDocument } from '@/lib/agent-surface/paths';
+import { problemResponse } from '@/lib/agent-surface/problem';
+import { quotaRequestHeaders } from '@/lib/agent-surface/http';
+import { CACHED_PUBLIC_DOCUMENTS, PUBLIC_DOCUMENT_CACHE } from '@/lib/public-cache';
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -21,19 +26,30 @@ function generateNonce(): string {
   return Buffer.from(bytes).toString('base64');
 }
 
-function buildCSP(nonce: string): string {
+function buildCSP(nonce: string, cachedDocument = false): string {
   return [
     "default-src 'self'",
-    // nonce replaces unsafe-inline; strict-dynamic trusts scripts loaded by trusted scripts.
+    // A cached public document cannot carry a per-request nonce, so its script
+    // policy allows the page's own inline scripts. Every other response keeps
+    // the nonce. strict-dynamic trusts scripts loaded by trusted scripts.
     // unsafe-eval kept in dev only (Turbopack source maps).
-    [
-      "script-src 'self'",
-      `'nonce-${nonce}'`,
-      "'strict-dynamic'",
-      isDev ? "'unsafe-eval'" : null,
-      'https://accounts.google.com',
-      'https://va.vercel-scripts.com',  // Vercel Analytics
-    ].filter(Boolean).join(' '),
+    (cachedDocument
+      ? [
+        "script-src 'self'",
+        "'unsafe-inline'",
+        isDev ? "'unsafe-eval'" : null,
+        'https://accounts.google.com',
+        'https://va.vercel-scripts.com',
+      ]
+      : [
+        "script-src 'self'",
+        `'nonce-${nonce}'`,
+        "'strict-dynamic'",
+        isDev ? "'unsafe-eval'" : null,
+        'https://accounts.google.com',
+        'https://va.vercel-scripts.com',  // Vercel Analytics
+      ]
+    ).filter(Boolean).join(' '),
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https: http:",
     "font-src 'self' data:",
@@ -64,6 +80,7 @@ const PUBLIC_PATHS = [
   '/api/leads',    // Public website lead capture (UNI-2355) — service-role insert, rate-limited above
   '/api/events',   // First-party site analytics intake (UNI-3001) — service-role insert, honours DNT/GPC, rate-limited in-route
   '/api/agent',    // Public site chat agent — auth is the publishable site key, validated in-route (UNI-2359)
+  '/api/v1',       // Public read-only catalogue. Segment-aware, so /api/v1x stays closed.
   '/widget',       // Embeddable chat widget script must load on third-party sites (UNI-2359)
   '/cards/media',  // Living-card showroom clips: static files in public/cards/media (.mp4 is not in the matcher's asset list)
   '/landing/media',  // Home hero preview renders (webp, jpg, webm, mp4): static files in public/landing/media; .mp4 and .webm are not in the matcher's asset list
@@ -105,6 +122,18 @@ const EXACT_PUBLIC_FILES: ReadonlySet<string> = new Set([
   '/solutions/experience',
   '/solutions/conversion',
   '/solutions/intelligence',
+  '/about',
+  '/brisbane',
+  '/contact',
+  '/developers',
+  '/openapi.json',
+  '/mcp',
+  '/mcp/server-card',
+  '/.well-known/api-catalog',
+  '/.well-known/mcp.json',
+  '/.well-known/mcp/server-card.json',
+  '/.well-known/ai-catalog.json',
+  '/api/agent-markdown',
 ]);
 
 // Owner cards: exactly /c/<slug>, /c/<slug>/contact.vcf and /c/<slug>/review (the Google review redirect).
@@ -161,6 +190,45 @@ function isRouteAuthenticatedPath(pathname: string): boolean {
     pathname === '/api/integrations/idea-evidence';
 }
 
+// A browser stays on HTML. An assistant that prefers Markdown is rewritten to
+// the Markdown route before the session refresh, so the response can set
+// Vary: Accept itself. Private roots, including /docs, are never rewritten.
+function servesMarkdown(pathname: string): boolean {
+  if (pathname === '/api/agent-markdown') return false;
+  if (isMarkdownDocument(pathname)) return true;
+  if (pathname.includes('.') || pathname.includes('//')) return false;
+  if (isProtectedRoot(pathname) || isPublicPath(pathname)) return false;
+  if (pathname.startsWith('/auth') || pathname.startsWith('/_')) return false;
+  return true;
+}
+
+function markdownResponse(request: NextRequest, pathname: string, rate: { limit: number; remaining: number; reset: number } | null) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return null;
+  if (isRscRequest(request.headers)) return null;
+  if (!servesMarkdown(pathname)) return null;
+  const choice = negotiateDocument(request.headers.get('accept'));
+  if (choice === 'html') return null;
+  if (choice === 'none') {
+    return problemResponse({
+      status: 406,
+      code: 'not_acceptable',
+      detail: 'This page is available as text/html or text/markdown.',
+      resolution: 'Ask again with Accept: text/html or Accept: text/markdown.',
+      instance: pathname,
+      headers: { Vary: 'Accept' },
+    });
+  }
+  const url = request.nextUrl.clone();
+  url.pathname = '/api/agent-markdown';
+  url.search = '';
+  url.searchParams.set('path', pathname);
+  const headers = new Headers(request.headers);
+  if (rate) {
+    for (const [key, value] of Object.entries(quotaRequestHeaders(rate))) headers.set(key, value);
+  }
+  return NextResponse.rewrite(url, { request: { headers } });
+}
+
 // ---------------------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------------------
@@ -175,19 +243,60 @@ export async function proxy(request: NextRequest) {
 
   if (rateLimitResult !== null && !rateLimitResult.success) {
     const retryAfter = Math.max(1, rateLimitResult.reset - Math.floor(Date.now() / 1000));
+    const quotaHeaders = {
+      'X-RateLimit-Limit': String(rateLimitResult.limit),
+      'X-RateLimit-Remaining': '0',
+      'X-RateLimit-Reset': String(rateLimitResult.reset),
+      'Retry-After': String(retryAfter),
+      'RateLimit-Policy': `"public";q=${rateLimitResult.limit};w=60`,
+      'RateLimit': `"public";r=0;t=${retryAfter}`,
+    };
+
+    if (isAgentApiPath(pathname)) {
+      return problemResponse({
+        status: 429,
+        code: 'rate_limited',
+        detail: 'Too many requests.',
+        instance: pathname,
+        headers: quotaHeaders,
+        extra: { error: 'Too many requests', retryAfter },
+      });
+    }
 
     return NextResponse.json(
       { error: 'Too many requests', retryAfter },
-      {
-        status: 429,
-        headers: {
-          'X-RateLimit-Limit': String(rateLimitResult.limit),
-          'X-RateLimit-Remaining': '0',
-          'X-RateLimit-Reset': String(rateLimitResult.reset),
-          'Retry-After': String(retryAfter),
-        },
-      },
+      { status: 429, headers: quotaHeaders },
     );
+  }
+
+  const negotiated = markdownResponse(request, pathname, rateLimitResult);
+  if (negotiated) return negotiated;
+
+  // Public marketing documents do not read the session. Skipping getUser()
+  // removes a Supabase round trip from the first byte, and the shared
+  // Cache-Control lets the CDN reuse the HTML. POST, RSC and every other
+  // path still refresh the session below.
+  if (
+    (request.method === 'GET' || request.method === 'HEAD')
+    && !isRscRequest(request.headers)
+    && CACHED_PUBLIC_DOCUMENTS.has(pathname)
+  ) {
+    const response = NextResponse.next();
+    if (rateLimitResult !== null) {
+      response.headers.set('X-RateLimit-Limit', String(rateLimitResult.limit));
+      response.headers.set('X-RateLimit-Remaining', String(rateLimitResult.remaining));
+      response.headers.set('X-RateLimit-Reset', String(rateLimitResult.reset));
+    }
+    response.headers.set('Content-Security-Policy', buildCSP('', true));
+    response.headers.set('Cache-Control', PUBLIC_DOCUMENT_CACHE);
+    // The CDN must not reuse this HTML for Accept: text/markdown. Markdown
+    // leaves earlier with its own Vary, and Next may add router entries later.
+    const vary = response.headers.get('Vary');
+    response.headers.set('Vary', vary ? `${vary}, Accept` : 'Accept');
+    // Next marks a dynamic render `private, no-store`. Vercel still honours this
+    // header for the edge cache, which is what drops the repeat server wait.
+    response.headers.set('Vercel-CDN-Cache-Control', PUBLIC_DOCUMENT_CACHE);
+    return response;
   }
 
   // ------------------------------------------------------------------
@@ -198,13 +307,15 @@ export async function proxy(request: NextRequest) {
   const nonce = generateNonce();
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
+  const quotaHeaders = rateLimitResult ? quotaRequestHeaders(rateLimitResult) : {};
+  for (const [key, value] of Object.entries(quotaHeaders)) requestHeaders.set(key, value);
   const routeAuthenticated = request.method === 'POST' && isRouteAuthenticatedPath(pathname);
   const { response, user } = routeAuthenticated
     ? {
       response: NextResponse.next({ request: { headers: requestHeaders } }),
       user: null,
     }
-    : await updateSession(request, { 'x-nonce': nonce });
+    : await updateSession(request, { 'x-nonce': nonce, ...quotaHeaders });
 
   // Attach rate-limit headers to successful responses so clients can
   // monitor their remaining budget.

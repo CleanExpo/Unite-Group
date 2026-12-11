@@ -19,7 +19,7 @@ beforeEach(() => {
 })
 
 describe('owner card routes for signed-out visitors', () => {
-  it.each(['/c/sam', '/c/sam-cleaning-2', '/c/sam/contact.vcf', '/c/sam/review'])('lets a signed-out visitor reach %s', async (p) => {
+  it.each(['/c/sam', '/c/sam-cleaning-2', '/c/sam/contact.vcf', '/c/sam/review', '/c/sample', '/c/sample/contact.vcf'])('lets a signed-out visitor reach %s', async (p) => {
     expect(isPublicPath(p)).toBe(true)
     expect((await get(p)).headers.get('location')).toBeNull()
   })
