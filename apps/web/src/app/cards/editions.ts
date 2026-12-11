@@ -25,6 +25,12 @@ export type Edition = {
 
 const media = (file: string) => `/cards/media/${file}`
 
+/**
+ * The order hero is at most 22rem wide. This is the signature poster scaled to 704px
+ * so the first paint does not download the 960px JPEG.
+ */
+export const ORDER_HERO_POSTER = media('unite-nexus-u-reveal-poster-hero.webp')
+
 function edition(name: string, label: string, line: string, job: string, stopAt: number): Edition {
   return {
     name,

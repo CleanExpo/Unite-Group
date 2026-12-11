@@ -35,6 +35,9 @@ export const metadata: Metadata = {
     description:
       'Living business cards, Starter plans and email signatures for Australian and New Zealand businesses.',
   },
+  other: {
+    'is-agentic-site-type': 'business',
+  },
 };
 
 export default async function RootLayout({
@@ -52,6 +55,11 @@ export default async function RootLayout({
       className={`${GeistSans.variable} ${GeistMono.variable} ${publicDisplayFontClassName} light`}
       suppressHydrationWarning
     >
+      <head>
+        <link rel="api-catalog" href="/.well-known/api-catalog" />
+        <link rel="service-desc" href="/openapi.json" type="application/json" />
+        <link rel="service-doc" href="/developers" />
+      </head>
       <body nonce={nonce} suppressHydrationWarning>
         <ThemeProvider>{children}</ThemeProvider>
         {webAnalyticsEnabled ? <Analytics /> : null}

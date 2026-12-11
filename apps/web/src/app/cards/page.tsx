@@ -41,9 +41,11 @@ import {
   staffCardPricedLine,
 } from './showroom-facts'
 
+export const revalidate = 300
+
 export const metadata: Metadata = publicPageMetadata({
   path: '/cards',
-  title: 'Living business cards Australia | Video card with QR | Unite Group',
+  title: 'Video business card Australia | Unite-Group Nexus',
   description:
     'Order a living business card that opens on a short film and ends on your logo. Nine editions, QR and vCard for Australian businesses. From $249 GST included.',
   openGraphTitle: 'Living business cards | Unite Group',

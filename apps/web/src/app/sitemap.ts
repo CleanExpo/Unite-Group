@@ -20,14 +20,29 @@ const ROUTES: Record<PublicRoute, { lastModified: string; priority: number; chan
   '/pricing': { lastModified: '2026-11-07', priority: 0.8, changeFrequency: 'monthly' },
   '/signatures': { lastModified: '2026-11-06', priority: 0.7, changeFrequency: 'monthly' },
   '/cards/terms': { lastModified: '2026-11-06', priority: 0.3, changeFrequency: 'monthly' },
+  '/about': { lastModified: '2026-12-09', priority: 0.4, changeFrequency: 'monthly' },
+  '/brisbane': { lastModified: '2026-12-09', priority: 0.6, changeFrequency: 'monthly' },
+  '/contact': { lastModified: '2026-12-09', priority: 0.5, changeFrequency: 'monthly' },
+  '/developers': { lastModified: '2026-12-09', priority: 0.5, changeFrequency: 'monthly' },
   '/privacy-policy': { lastModified: '2026-11-06', priority: 0.2, changeFrequency: 'yearly' },
   '/terms-of-service': { lastModified: '2026-11-06', priority: 0.2, changeFrequency: 'yearly' },
 }
 
 // Every public route and nothing private. /auth/*, /docs, /founder/* and /api/* are deliberately absent.
 export default function sitemap(): MetadataRoute.Sitemap {
-  return PUBLIC_ROUTES.map((route) => ({
-    url: route === '/' ? `${SITE_URL}/` : `${SITE_URL}${route}`,
-    ...ROUTES[route],
-  }))
+  // /grow stays out of PUBLIC_ROUTES (the two public links to it are the nav and the home hero).
+  // It is listed here, and in llms.txt, so a search or an assistant can find the page.
+  const grow = {
+    url: `${SITE_URL}/grow`,
+    lastModified: '2026-12-09',
+    changeFrequency: 'monthly' as const,
+    priority: 0.6,
+  }
+  return [
+    ...PUBLIC_ROUTES.map((route) => ({
+      url: route === '/' ? `${SITE_URL}/` : `${SITE_URL}${route}`,
+      ...ROUTES[route],
+    })),
+    grow,
+  ]
 }

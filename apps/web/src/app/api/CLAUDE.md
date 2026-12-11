@@ -21,6 +21,11 @@ Routes are thin — auth, parse, delegate, respond. Do not put domain logic in a
    ```
    CRON routes are the exception: they must call `assertCronAuth(request)` first,
    before any other route operation, as specified in rule 5.
+
+   Second exception: `/api/v1` and its sub-routes are a public, read-only catalogue.
+   They take no sign-in and write nothing. The proxy allows anonymous access to that
+   path only and rate limits it (see `src/proxy.ts`). Do not add a sign-in check to
+   them, and do not extend this exception to any other path.
 2. **Founder scoping.** Every Supabase query filters `.eq('founder_id', user.id)`.
    Single-tenant — never `workspace_id`, never trust a client-supplied id.
 3. **`export const dynamic = 'force-dynamic'`** on every route (no static caching of

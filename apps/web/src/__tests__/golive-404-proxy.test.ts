@@ -31,7 +31,7 @@ const isNotFound = (res: Response) =>
   !(res.headers.get('x-middleware-rewrite') ?? '').includes('/auth/login')
 
 describe('D11: unknown public paths 404 instead of the founder sign-in', () => {
-  it.each(['/about', '/contact', '/terms', '/plans', '/pricingx', '/pricing/secret', '/signatures/extra', '/privacy', '/cookies', '/login', '/zzz', '/cards/zzz', '/solutions/zzz', '/solutions', '/landing/other'])(
+  it.each(['/terms', '/plans', '/pricingx', '/pricing/secret', '/signatures/extra', '/privacy', '/cookies', '/login', '/zzz', '/cards/zzz', '/solutions/zzz', '/solutions', '/landing/other'])(
     'returns the not-found page for a signed-out visitor at %s',
     async (path) => {
       expect(isPublicPath(path)).toBe(false)
@@ -73,7 +73,7 @@ describe('D11: real protected routes still require sign-in', () => {
   })
 
   it('leaves public pages alone', async () => {
-    for (const p of ['/', '/cards', '/cards/order', '/cards/terms', '/grow', '/privacy-policy', '/terms-of-service', '/solutions/visibility', '/c/phill-mcgurk']) {
+    for (const p of ['/', '/cards', '/cards/order', '/cards/terms', '/grow', '/about', '/contact', '/developers', '/privacy-policy', '/terms-of-service', '/solutions/visibility', '/c/phill-mcgurk']) {
       const res = await get(p)
       expect(res.headers.get('location'), p).toBeNull()
       expect(res.headers.get('x-middleware-rewrite'), p).toBeNull()
@@ -111,5 +111,65 @@ describe('D11: no real route can be hidden behind the not-found rule', () => {
   it('fails the scan when a protected folder is not classified (negative control)', async () => {
     const res = await get('/brand-new-private-area')
     expect(res.headers.get('location')).toBeNull() // unknown root 404s, which is why the scan above must catch real ones
+  })
+})
+
+describe('public catalogue paths stay exact', () => {
+  it('opens the catalogue and not its neighbours', () => {
+    expect(isPublicPath('/api/v1')).toBe(true)
+    expect(isPublicPath('/api/v1/services')).toBe(true)
+    expect(isPublicPath('/api/v1x')).toBe(false)
+    expect(isPublicPath('/mcp')).toBe(true)
+    expect(isPublicPath('/mcp/server-card')).toBe(true)
+    expect(isPublicPath('/mcp/secret')).toBe(false)
+    expect(isPublicPath('/openapi.json')).toBe(true)
+    expect(isPublicPath('/openapi.json/extra')).toBe(false)
+  })
+})
+
+describe('markdown negotiation', () => {
+  const ask = (pathname: string, accept: string) =>
+    proxy(new NextRequest(`https://app.test${pathname}`, { headers: { accept } }))
+
+  it('rewrites a markdown request for the home page and leaves HTML on the page', async () => {
+    const markdown = await ask('/', 'text/markdown')
+    expect(markdown.headers.get('x-middleware-rewrite') ?? '').toContain('/api/agent-markdown')
+    expect(markdown.headers.get('x-middleware-rewrite') ?? '').toContain('path=%2F')
+    const html = await ask('/', 'text/html')
+    expect(html.headers.get('x-middleware-rewrite')).toBeNull()
+    expect(html.headers.get('location')).toBeNull()
+  })
+
+  it('keeps a tie on HTML, including a browser wildcard', async () => {
+    for (const accept of ['*/*', 'text/html, text/markdown', 'text/markdown;q=0.8, text/html;q=0.8']) {
+      const res = await ask('/', accept)
+      expect(res.headers.get('x-middleware-rewrite'), accept).toBeNull()
+    }
+    const preferred = await ask('/', 'text/markdown, */*')
+    expect(preferred.headers.get('x-middleware-rewrite') ?? '').toContain('/api/agent-markdown')
+    const weaker = await ask('/', 'text/markdown;q=0.1, text/*;q=1')
+    expect(weaker.headers.get('x-middleware-rewrite')).toBeNull()
+  })
+
+  it('answers 406 when the caller refuses both HTML and Markdown', async () => {
+    const res = await ask('/', 'application/xml')
+    expect(res.status).toBe(406)
+    expect(res.headers.get('content-type')).toContain('application/problem+json')
+    const body = await res.json()
+    expect(body.code).toBe('not_acceptable')
+    expect(body).not.toHaveProperty('reason')
+  })
+
+  it('does not hand a private page to the public markdown route', async () => {
+    for (const path of ['/docs', '/founder', '/founder/command-centre']) {
+      const res = await ask(path, 'text/markdown')
+      expect(res.headers.get('x-middleware-rewrite') ?? '', path).not.toContain('agent-markdown')
+      expect(res.headers.get('location') ?? '', path).toContain('/auth/login')
+    }
+  })
+
+  it('returns a markdown 404 for an unknown path when markdown is preferred', async () => {
+    const res = await ask('/zzz', 'text/markdown')
+    expect(res.headers.get('x-middleware-rewrite') ?? '').toContain('path=%2Fzzz')
   })
 })

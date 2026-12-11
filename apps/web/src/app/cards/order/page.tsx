@@ -6,9 +6,11 @@ import { publicPageMetadata } from '@/lib/page-metadata'
 import { cleanRef, resolveEdition } from '../editions'
 import { OrderView } from './order-view'
 
+export const revalidate = 300
+
 export const metadata: Metadata = publicPageMetadata({
   path: '/cards/order',
-  title: 'Order a living business card | Video QR card Australia | Unite Group',
+  title: 'Order a video business card | Unite-Group Nexus',
   description:
     'Order a living video business card for Australia and New Zealand. Pick an edition, send your logo and contact details, approve a private proof, then share by QR or link.',
 })

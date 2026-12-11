@@ -38,6 +38,11 @@ describe('classifyTier', () => {
 
   it('skips non-API routes', () => {
     expect(classifyTier('/dashboard')).toBeNull();
+    expect(classifyTier('/mcp')).toBe('discovery');
+    expect(classifyTier('/mcp/server-card')).toBe('discovery');
+    expect(classifyTier('/openapi.json')).toBe('discovery');
+    expect(classifyTier('/.well-known/api-catalog')).toBe('discovery');
+    expect(classifyTier('/mcpx')).toBeNull();
   });
 });
 
@@ -59,6 +64,14 @@ describe('UNI-3002 analytics bucket', () => {
     for (let i = 0; i < 70; i++) expect(checkRateLimit(post('/api/events', ip))?.success).toBe(true);
     const leads = checkRateLimit(post('/api/leads', ip));
     expect(leads).toMatchObject({ success: true, limit: 30, remaining: 29 });
+  });
+
+  it('gives discovery its own bucket so catalogue reads leave the lead form alone', () => {
+    const ip = '198.51.100.40';
+    for (let i = 0; i < 40; i++) expect(checkRateLimit(post('/mcp', ip))?.success).toBe(true);
+    const leads = checkRateLimit(post('/api/leads', ip));
+    expect(leads).toMatchObject({ success: true, limit: 30, remaining: 29 });
+    expect(checkRateLimit(post('/.well-known/api-catalog', ip))?.limit).toBe(120);
   });
 
   it('still has a proxy ceiling for analytics', () => {
