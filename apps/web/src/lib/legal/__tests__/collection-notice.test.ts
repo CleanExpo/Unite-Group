@@ -29,6 +29,7 @@ const PURPOSE_BACKING: Array<[CollectionNoticeForm, string[]]> = [
   ['grow', ['run the audit you asked for', 'send you the results', 'reply to your enquiry']],
   ['home', ['reply to your enquiry']],
   ['card-enquiry', ['reply to your enquiry']],
+  ['card-profile-enquiry', ['pass it to the card owner']],
   ['card-intake', ['supply, host and support your card']],
 ]
 
@@ -77,6 +78,8 @@ describe('collection notice parity with the privacy policy', () => {
       grow: sendgrid,
       home: sendgrid,
       'card-enquiry': sendgrid,
+      // The /c/[slug] enquiry alert goes through src/lib/card/enquiry-alert.ts, which uses Mailtrap.
+      'card-profile-enquiry': `${store} Email passing your enquiry to the card owner is delivered by Mailtrap. We do not sell your information.`,
       // UNI-3179: card order and intake emails are sent through Mailtrap, not SendGrid.
       'card-intake': `${store} Email about your card order is delivered by Mailtrap. We do not sell your information.`,
     })
@@ -94,12 +97,14 @@ describe('collection notice parity with the privacy policy', () => {
    * The provider that actually sends each form's email (UNI-3179). The lead forms (/grow, home, /cards/order) post to
    * /api/leads, whose alert goes through src/lib/integrations/sendgrid.ts (src/lib/notifications/lead-alert.ts). The
    * /cards/thanks intake form posts to /api/cards/intake, and every card order email goes through
-   * src/lib/integrations/mailtrap.ts (route.ts there, src/lib/cards/paid-order.ts).
+   * src/lib/integrations/mailtrap.ts (route.ts there, src/lib/cards/paid-order.ts). The enquiry form on a card's own
+   * page (/c/[slug]) alerts through src/lib/card/enquiry-alert.ts, which also uses Mailtrap.
    */
   const EMAIL_PROVIDER: Record<CollectionNoticeForm, 'SendGrid' | 'Mailtrap'> = {
     grow: 'SendGrid',
     home: 'SendGrid',
     'card-enquiry': 'SendGrid',
+    'card-profile-enquiry': 'Mailtrap',
     'card-intake': 'Mailtrap',
   }
 

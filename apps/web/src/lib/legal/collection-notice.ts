@@ -23,7 +23,7 @@ export const PRIVACY_POLICY_PATH = '/privacy-policy'
 export const PRIVACY_CONTACT_EMAIL = 'contact@unite-group.in'
 
 /** Each public form that collects personal information. */
-export type CollectionNoticeForm = 'grow' | 'home' | 'card-enquiry' | 'card-intake'
+export type CollectionNoticeForm = 'grow' | 'home' | 'card-enquiry' | 'card-profile-enquiry' | 'card-intake'
 
 /** Why each form collects the details, in the policy's own terms. */
 export const COLLECTION_PURPOSES: Record<CollectionNoticeForm, string> = {
@@ -34,6 +34,9 @@ export const COLLECTION_PURPOSES: Record<CollectionNoticeForm, string> = {
   // Section 10: "reply to your enquiry". The form is a pre-purchase enquiry ("Nothing has been charged"),
   // so the 13.1 buyer purpose "contact you about your order" is not claimed here.
   'card-enquiry': 'to reply to your enquiry',
+  // Section 13.1 (card visitors): "store it, and pass it to the card owner". This is the enquiry form on a
+  // card's own page (/c/[slug]); the card owner replies, not us.
+  'card-profile-enquiry': 'to pass it to the card owner',
   // Section 13.1 (card owners): "supply, host and support your card".
   'card-intake': 'to supply, host and support your card',
 }
@@ -46,12 +49,15 @@ const SENDGRID_EMAIL = 'Email we send you is delivered by SendGrid.'
  * Who the details may go to (section 13.2) and the no-sale promise (sections 10 and 13.1), per form. The email line
  * names the provider that actually sends that form's email (UNI-3179): the lead forms post to /api/leads, whose alert
  * goes through src/lib/integrations/sendgrid.ts; the card intake form and every card order email go through
- * src/lib/integrations/mailtrap.ts (13.2: "Mailtrap, which delivers the emails sent when you buy a card").
+ * src/lib/integrations/mailtrap.ts (13.2: "Mailtrap, which delivers the emails sent when you buy a card"). The
+ * enquiry form on a card's own page (/c/[slug]) sends through src/lib/card/enquiry-alert.ts, which also uses Mailtrap
+ * (13.2: "Mailtrap also delivers the email that passes an enquiry to the card owner").
  */
 export const COLLECTION_RECIPIENTS: Record<CollectionNoticeForm, string> = {
   grow: `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
   home: `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
   'card-enquiry': `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
+  'card-profile-enquiry': `${STORE_AND_HOST} Email passing your enquiry to the card owner is delivered by Mailtrap. ${NO_SALE}`,
   'card-intake': `${STORE_AND_HOST} Email about your card order is delivered by Mailtrap. ${NO_SALE}`,
 }
 
