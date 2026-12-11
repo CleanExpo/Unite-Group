@@ -6,18 +6,20 @@ import { describe, expect, it } from 'vitest'
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 
 import { metadata as loginMeta } from '../(auth)/auth/login/layout'
-import robots from '../robots'
+import robots, { PUBLIC_AGENT_ALLOWS } from '../robots'
 import sitemap from '../sitemap'
 
 const llms = readFileSync(join(__dirname, '..', '..', '..', 'public', 'llms.txt'), 'utf8')
 
 describe('sitemap (AC-7)', () => {
-  it('lists the home, cards, order, terms, ten-clips, get-a-website, four pillars and the two legal pages, and nothing private (not /grow: noindex, D3)', () => {
+  it('lists the public pages, Brisbane and /grow, and nothing private', () => {
     const paths = sitemap().map((e) => new URL(e.url).pathname)
     expect(paths).toEqual([
       '/', '/cards', '/cards/order', '/cards/terms', '/video/ten-clips', '/get-a-website', '/bots', '/pricing', '/signatures',
       '/solutions/visibility', '/solutions/experience', '/solutions/conversion', '/solutions/intelligence',
+      '/about', '/brisbane', '/contact', '/developers',
       '/privacy-policy', '/terms-of-service',
+      '/grow',
     ])
     expect(paths.some((p) => /^\/(founder|api|docs|auth)/.test(p))).toBe(false)
     expect(sitemap().every((e) => e.url.startsWith('https://unite-group.in'))).toBe(true)
@@ -38,7 +40,7 @@ describe('robots (AC-7)', () => {
       const r = forAgent(agent)!
       expect(r, agent).toBeTruthy()
       expect(r.disallow, agent).toEqual(['/founder/', '/api/', '/docs', '/auth/', '/portal'])
-      expect(r.allow, agent).toBe('/')
+      expect(r.allow, agent).toEqual([...PUBLIC_AGENT_ALLOWS])
     }
   })
 
@@ -60,8 +62,9 @@ describe('robots (AC-7)', () => {
 })
 
 describe('llms.txt (AC-7)', () => {
-  it('mentions the card offer and its terms, never /grow, states no card price (the order page shows it), and never the internal agency', () => {
-    expect(llms).not.toContain('/grow')
+  it('mentions the card offer and its terms, names /grow without a package price, and never the internal agency', () => {
+    expect(llms).toContain('https://unite-group.in/grow')
+    expect(llms).toContain('https://unite-group.in/brisbane')
     expect(llms).toContain('/cards/terms')
     expect(llms).toMatch(/video business card/i)
     // UNI-3035: pages show a card price only when a payment link is live, so a static file must not state one.

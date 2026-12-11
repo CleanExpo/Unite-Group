@@ -12,6 +12,8 @@ import { SiteFooter } from '@/public/site/site-footer'
 import { PublicPageShell } from '@/public/layout/public-page-shell'
 import { CONTACT_MAILTO, SiteNav } from '@/public/site/site-nav'
 import { cardsPageGraphJsonLd, cardsShowroomJsonLd } from '@/lib/cards-jsonld'
+import { cardAbsoluteUrl, qrSvg } from '@/lib/card/qr'
+import { SAMPLE_CARD_SLUG } from '@/lib/card/sample'
 import { cardsAbEnabled } from '@/lib/experiments/cards-ab'
 import { liveCardTiers } from '@/lib/public-pricing'
 import { publicPageMetadata } from '@/lib/page-metadata'
@@ -41,11 +43,13 @@ import {
   staffCardPricedLine,
 } from './showroom-facts'
 
+export const revalidate = 300
+
 export const metadata: Metadata = publicPageMetadata({
   path: '/cards',
-  title: 'Living business cards Australia | Video card with QR | Unite Group',
+  title: 'Video business card Australia | Unite-Group Nexus',
   description:
-    'Order a living business card that opens on a short film and ends on your logo. Nine editions, QR and vCard for Australian businesses. From $249 GST included.',
+    'Order a living business card that opens on a short film and ends on your logo. Ten films to choose from, QR and vCard for Australian businesses. From $249 GST included.',
   openGraphTitle: 'Living business cards | Unite Group',
   openGraphDescription: 'A business card that opens like a film and ends on your logo.',
 })
@@ -67,6 +71,12 @@ const STEPS = [
     body: 'We build your card and send you a private link to check before anything goes live.',
   },
 ] as const
+
+// UNI-3840: the QR and the "Open a sample card" link open the sample customer card (lib/card/sample.ts: made-up
+// details, served from code, never from the database), so a buyer sees and can save a finished card. The QR is drawn
+// at render time as inline SVG by the same qrSvg the customer cards use: no image file, no network.
+const SAMPLE_CARD_PATH = `/c/${SAMPLE_CARD_SLUG}`
+const SAMPLE_CARD_QR = qrSvg(cardAbsoluteUrl(SAMPLE_CARD_SLUG))
 
 const HERO_FACTS = [
   {
@@ -158,6 +168,9 @@ export default function CardsShowroomPage() {
                     <a href="#editions" data-track="cta" data-track-label="cards-hero-see-editions" className={m.btnSecondary}>
                       See the editions
                     </a>
+                    <a href={SAMPLE_CARD_PATH} data-track="cta" data-track-label="cards-hero-open-sample" className={m.btnSecondary}>
+                      Open a sample card
+                    </a>
                     <a href={CONTACT_MAILTO} data-contact-email className={m.btnSecondary}>
                       Email us
                     </a>
@@ -168,8 +181,17 @@ export default function CardsShowroomPage() {
                   <div className={p.qrWrap} data-card-qr>
                     <EditionTile edition={signature} />
                     <figure className={p.qrFigure}>
-                      <img src="/cards/living-card-qr.png" alt="QR code that opens unite-group.in/cards" width={128} height={128} />
-                      <figcaption>Scan to open this page</figcaption>
+                      <svg
+                        viewBox={`0 0 ${SAMPLE_CARD_QR.size} ${SAMPLE_CARD_QR.size}`}
+                        role="img"
+                        aria-label="QR code that opens a sample card at unite-group.in/c/sample"
+                        shapeRendering="crispEdges"
+                        xmlns="http://www.w3.org/2000/svg"
+                      >
+                        <rect width={SAMPLE_CARD_QR.size} height={SAMPLE_CARD_QR.size} fill="#fff" />
+                        <path d={SAMPLE_CARD_QR.path} fill="#000" />
+                      </svg>
+                      <figcaption>Scan to open a sample card</figcaption>
                     </figure>
                   </div>
                 </div>
@@ -180,7 +202,7 @@ export default function CardsShowroomPage() {
           <section id="editions" className={`${m.section} ${p.editionsBand}`}>
             <div className={m.wrap}>
               <SectionIntro
-                title="Nine editions"
+                title="Nine editions plus the Signature reveal"
                 lead="Every example ends on the Unite Group logo. Yours ends on your own. Each clip is AI-generated and runs for about four seconds."
               />
               <p className={p.editionsHint}>Hover or tap a tile to play the clip. Your card uses your logo and colours instead of ours.</p>

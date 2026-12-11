@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
-import CardsShowroomPage from '../page'
+import CardsShowroomPage, { metadata } from '../page'
 import CardOrderPage from '../order/page'
 import { OrderView } from '../order/order-view'
 import { buildCardEnquiryBody } from '../order/enquiry-form'
@@ -35,6 +35,20 @@ describe('/cards showroom', () => {
       expect(tile).toContain(`href="/cards/order?edition=${name}"`)
     }
     expect(html.match(/data-edition="/g)).toHaveLength(10)
+  })
+
+  // UNI-3838: the page sells ten films (the Signature reveal in the hero plus nine
+  // editions in the grid). The search description and the grid heading must count
+  // them truthfully, and agree with the order page's "Ten films".
+  it('counts the films truthfully: ten in the meta description, nine plus the Signature in the grid heading', () => {
+    expect(EDITIONS).toHaveLength(10)
+    expect(metadata.description).toContain('Ten films')
+    expect(metadata.description).not.toMatch(/nine editions/i)
+    const html = showroom()
+    const grid = html.slice(html.indexOf('id="editions"'))
+    expect(grid).toContain('Nine editions plus the Signature reveal')
+    expect(grid.match(/data-edition="/g)).toHaveLength(EDITIONS.length - 1)
+    expect(html).not.toMatch(/>Nine editions</)
   })
 
   it('serves every clip and poster from the local copy, never a CDN', () => {

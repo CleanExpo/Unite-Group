@@ -76,7 +76,7 @@ export function GalleryTile({ name, label, video, poster, href, variant = 'defau
     >
       <img className={t.poster} src={poster} alt="" width={540} height={960} loading="lazy" decoding="async" />
       {live && (
-        <video ref={player} className={t.video} muted loop playsInline preload="metadata" aria-hidden="true" tabIndex={-1} onError={() => setFailed(true)}>
+        <video ref={player} className={t.video} muted loop playsInline preload="none" aria-hidden="true" tabIndex={-1} onError={() => setFailed(true)}>
           <source src={video} type="video/mp4" onError={() => setFailed(true)} />
         </video>
       )}

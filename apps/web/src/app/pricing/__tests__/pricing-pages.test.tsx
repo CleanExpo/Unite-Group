@@ -46,6 +46,7 @@ describe('/pricing (UNI-3017)', () => {
   it('links to the signatures page, the card and the existing card order page, and creates no new payment link', () => {
     vi.stubEnv(READY, 'https://buy.stripe.com/test_ready')
     const html = renderToStaticMarkup(<PricingPage />)
+    expect(html).toContain('href="/contact?plan=starter"')
     expect(html).toContain('href="/signatures"')
     expect(html).toContain('href="/cards/order"')
     expect(html).not.toMatch(/buy\.stripe\.com|checkout\.stripe/)
@@ -57,6 +58,8 @@ describe('/pricing (UNI-3017)', () => {
     expect(t).toContain('$22 each, GST included')
     expect(t).not.toMatch(/plus GST/i)
     expect(t).toContain('Ask about Starter')
+    expect(t).toContain('Starter plan already chosen')
+    expect(t).toContain('does not take a payment')
     expect(pricingMeta.description).toContain('GST included')
     expect(pricingMeta.description).not.toMatch(/plus GST/i)
     const llms = readFileSync(join(root, 'public', 'llms.txt'), 'utf8')

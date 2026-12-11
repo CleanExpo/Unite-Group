@@ -72,7 +72,8 @@ describe('POST /api/agent', () => {
     expect(res.status).toBe(401)
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://client.example')
     const body = await res.json()
-    expect(body).toEqual({ error: 'Invalid site key' })
+    expect(body).toMatchObject({ error: 'Invalid site key', code: 'unauthorized', status: 401 })
+    expect(res.headers.get('content-type')).toContain('application/problem+json')
     // The discriminated reason must NOT leak to an anonymous caller.
     expect(body).not.toHaveProperty('reason')
   })
@@ -192,7 +193,10 @@ describe('POST /api/agent — durable ceiling, kill switch, usage (UNI-2917)', (
       const res = await POST(req({ siteKey: uniqueKey(), messages: [{ role: 'user', content: 'hi' }] }))
 
       expect(res.status).toBe(status)
-      expect(await res.json()).toEqual({ error })
+      const body = await res.json()
+      expect(body).toMatchObject({ error })
+      expect(body).not.toHaveProperty('reason')
+      expect(res.headers.get('content-type')).toContain('application/problem+json')
       expect(Number(res.headers.get('Retry-After'))).toBeGreaterThan(0)
       expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://client.example')
       expect(getAIClient).not.toHaveBeenCalled()

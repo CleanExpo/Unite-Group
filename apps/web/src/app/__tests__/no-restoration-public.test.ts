@@ -15,7 +15,7 @@ import { getUser } from '@/lib/supabase/server'
 import { COMING, TODAY } from '@/public/today-coming-data'
 
 // Phill 26/10/2026 (UNI-3034): no CARSI, Disaster Recovery, NRPG, restoration or training content on the public home
-// or card pages. The CARSI Pty Ltd payment-entity disclosure is a legal line and is checked elsewhere.
+// or card pages. The payment line names Unite-Group Nexus Pty Ltd (UNI-3843) and is not an exception.
 const BANNED = /carsi|disaster|nrpg|restor|training|water damage/i
 const PUBLIC = join(__dirname, '..', '..', '..', 'public')
 
