@@ -31,11 +31,14 @@ const norm = (h: string) =>
 const NAV_LOGO_PRELOAD = '<link rel="preload" as="image" href="/landing/logos/unite-group-nexus-mark.webp"/>'
 const SITE_NAV_ADDITION = () => norm(renderToStaticMarkup(createElement(SiteNav))).replace(NAV_LOGO_PRELOAD, '')
 
-/** The one terms addition, in the buy box. 'By paying' only while there is something to pay (PC-UG-FUNNEL-CHECK, J3). */
-const TERMS_ONLINE =
-  '<p class="_chosen">By paying you agree to our order terms. <a href="/cards/terms" class="_navLink">Order terms</a></p>'
-const TERMS_OFFLINE =
-  '<p class="_chosen">Our order terms apply when we build your card. <a href="/cards/terms" class="_navLink">Order terms</a></p>'
+/**
+ * The one terms addition, in the buy box. 'By paying' only while there is something to pay (PC-UG-FUNNEL-CHECK, J3).
+ * Privacy and Refunds sit beside Order terms (CARD-12, UNI-3848).
+ */
+const TERMS_LINKS =
+  '<a href="/cards/terms" class="_navLink">Order terms</a> <a href="/privacy-policy" class="_navLink">Privacy</a> <a href="/cards/terms#refunds" class="_navLink">Refunds</a>'
+const TERMS_ONLINE = `<p class="_chosen">By paying you agree to our order terms. ${TERMS_LINKS}</p>`
+const TERMS_OFFLINE = `<p class="_chosen">Our order terms apply when we build your card. ${TERMS_LINKS}</p>`
 const terms = (on: boolean) => (on ? TERMS_ONLINE : TERMS_OFFLINE)
 /** The Unite-Group Nexus Pty Ltd payment line under each Order button (UNI-3843). */
 const PAYMENT_ADDITION = /<p class="_payEntity">[^<]*<\/p>/g
