@@ -18,7 +18,8 @@ import { cardsAbEnabled } from '@/lib/experiments/cards-ab'
 import { liveCardTiers } from '@/lib/public-pricing'
 import { publicPageMetadata } from '@/lib/page-metadata'
 
-import { formatAud, serializeJsonLd, stripePaymentLink } from '@/app/grow/packages'
+import { formatAud, serializeJsonLd } from '@/app/grow/packages'
+import { cardBuyHref } from '@/lib/cards/products'
 
 import { SectionIntro } from '@/public/section-intro'
 import m from '@/public/layout/marketing-page.module.css'
@@ -101,10 +102,10 @@ export default function CardsShowroomPage() {
   const live = liveCardTiers()
   const liveTierIds = new Set(live.map((t) => t.id))
   const productLd = cardsShowroomJsonLd()
-  // One-click buy (UNI-3049): the Starter pack Payment Link straight from the hero. Same env var and validator as the
-  // order page, so an unset or non-Stripe value shows no button and /cards/order stays the way in.
+  // One-click buy (UNI-3049): the Starter pack straight from the hero. Same rule as the order page (cardBuyHref: the
+  // checkout route, UNI-3855, else the old Payment Link), so when neither works no button shows and /cards/order stays the way in.
   const ready = CARD_TIERS.find((t) => t.id === 'ready')
-  const buyLink = ready ? stripePaymentLink(process.env[ready.paymentLinkEnv]) : null
+  const buyLink = ready ? cardBuyHref('ready', ready.paymentLinkEnv) : null
   return (
     <PublicPageShell>
       {productLd ? (

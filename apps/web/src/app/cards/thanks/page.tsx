@@ -8,6 +8,7 @@ import { ThanksFilm } from './thanks-film'
 import { IntakeForm } from './intake-form'
 import { checkoutSessionId } from './session-id'
 import { noIndexPageMetadata } from '@/lib/page-metadata'
+import { readReturnSession } from '@/lib/cards/checkout'
 
 export const metadata: Metadata = noIndexPageMetadata({
   path: '/cards/thanks',
@@ -23,6 +24,13 @@ type SearchParams = Record<string, string | string[] | undefined>
  */
 export default async function CardThanksPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const reference = checkoutSessionId(await searchParams)
+  // UNI-3855: what was bought and whether it is paid come from Stripe's session, never from the URL. A staff-card
+  // payment gets its own confirmation (the intake form would attach a film brief to the add-on order). A delayed
+  // payment still processing gets no form: its order is written only when the payment settles. If Stripe cannot be
+  // read, the page behaves as it always has (the intake route still refuses an order that does not exist).
+  const session = reference ? await readReturnSession(reference) : null
+  const staffCards = session?.tier === 'extra'
+  const processing = session?.payment === 'processing'
   return (
     <div className={`${s.page} ${r.page}`}>
       <header className={s.header}>
@@ -37,7 +45,28 @@ export default async function CardThanksPage({ searchParams }: { searchParams: P
           </div>
           <p className={s.eyebrow}>LIVING BUSINESS CARD</p>
           <h1 className={s.title}>Thank you</h1>
-          {reference ? (
+          {processing ? (
+            <div data-state="payment-processing">
+              <p className={s.lead}>Your payment is still being processed by your bank.</p>
+              <p className={s.buyLine}>
+                {staffCards
+                  ? 'Once it clears, the staff cards are added to the Business Pack account that uses the email you paid with.'
+                  : 'Once it clears, we email you to ask for the details for your card. There is nothing more to do now.'}
+              </p>
+              <p className={`${s.buyLine} ${r.reference}`}>Order reference: {reference}</p>
+            </div>
+          ) : staffCards ? (
+            <div data-state="staff-cards-paid">
+              <p className={s.lead}>Your staff card payment came through.</p>
+              <p className={s.buyLine}>
+                Staff cards are added to the Business Pack account that uses the email you paid with. You then send each staff
+                member their own link, and they add their own name, photo and mobile.
+              </p>
+              <p className={s.buyLine}>
+                If you paid with a different email, reply to your payment receipt email and we will link them for you.
+              </p>
+            </div>
+          ) : reference ? (
             <>
               <p className={s.lead}>Thank you. Once your payment is confirmed, tell us what goes on your card. We will take it from here.</p>
               <p className={`${s.buyLine} ${r.reference}`}>Order reference: {reference}</p>
