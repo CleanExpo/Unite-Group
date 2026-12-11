@@ -12,6 +12,7 @@ import CardTermsPage from '@/app/cards/terms/page'
 import { OrderView } from '@/app/cards/order/order-view'
 import { PublicHome } from '@/public/home/public-home'
 import { PAYMENT_ENTITY_LINE } from '@/app/cards/payment-entity'
+import { qrSvg } from '@/lib/card/qr'
 import { CONTACT_MAILTO, SiteNav } from '@/public/site/site-nav'
 
 // Phill 26/10/2026 (UNI-3034): /grow is linked from the nav and the home page; /cards, /cards/order and /cards/terms
@@ -118,20 +119,35 @@ describe('Email us', () => {
   })
 })
 
+// UNI-3840: the QR used to open /cards itself, so scanning it showed the showroom again rather than a finished card.
+// It now opens the public sample card (/c/sample, served from code with made-up data, never from the database), and
+// the hero has a plain "Open a sample card" link for anyone who cannot scan.
 describe('QR code on the /cards card', () => {
-  it('sits inside the hero card wrapper, with alt text and the scan label', () => {
+  const heroQr = () => {
     const html = renderToStaticMarkup(createElement(CardsShowroomPage))
     const start = html.indexOf('data-card-qr')
-    const card = html.slice(start, html.indexOf('</figure>', start))
+    return html.slice(start, html.indexOf('</figure>', start))
+  }
+
+  it('sits inside the hero card wrapper, with an accessible label and the scan caption', () => {
+    const card = heroQr()
     expect(card).toContain('data-edition="signature"')
-    expect(card).toMatch(/<img src="\/cards\/living-card-qr.png" alt="QR code that opens unite-group.in\/cards"/)
-    expect(card).toContain('Scan to open this page')
+    expect(card).toMatch(/<svg[^>]*role="img"[^>]*aria-label="QR code that opens a sample card at unite-group.in\/c\/sample"/)
+    expect(card).toContain('Scan to open a sample card')
   })
 
-  it('serves the verified QR image (sha256 pinned; it decodes to https://unite-group.in/cards)', async () => {
-    const { createHash } = await import('node:crypto')
-    const png = readFileSync(join(__dirname, '..', '..', '..', 'public', 'cards', 'living-card-qr.png'))
-    expect(createHash('sha256').update(png).digest('hex')).toBe('f9e8ea772732eb68a08b10b7a8470eab666cf8e7b4cdcd48c3fca149cf7c2bf0')
+  it('encodes the sample card address, not the showroom', () => {
+    const card = heroQr()
+    const qr = card.slice(card.indexOf('aria-label="QR code'))
+    const drawn = qr.match(/<path d="([^"]+)"/)?.[1]
+    // qrSvg's geometry is proven against the qrcode library's own renderer in lib/card/__tests__/qr.test.ts
+    expect(drawn).toBe(qrSvg('https://unite-group.in/c/sample').path)
+    expect(drawn).not.toBe(qrSvg('https://unite-group.in/cards').path)
+  })
+
+  it('links to the sample card from the hero actions', () => {
+    const html = renderToStaticMarkup(createElement(CardsShowroomPage))
+    expect(html).toMatch(/<a href="\/c\/sample"[^>]*>Open a sample card<\/a>/)
   })
 })
 
@@ -153,8 +169,8 @@ describe('film and business counts (UNI-3034 review)', () => {
   })
 })
 
-// UNI-3034 review: scan the rendered pages, not only the data. The only allowed match is the payment-entity line
-// (terms section 1.2, ABN 95 691 477 844), shown wherever a pay button is.
+// UNI-3034 review: scan the rendered pages, not only the data. Nothing is stripped. The payment line
+// names Unite-Group Nexus Pty Ltd (UNI-3843, Phill 10/12/2026) and must not name another business.
 const BANNED = /carsi|disaster|nrpg|restor|training|water damage/i
 const visible = (html: string) =>
   html
@@ -164,14 +180,13 @@ const visible = (html: string) =>
     .replace(/\s+/g, ' ')
 const offending = (html: string) => {
   const attrs = [...html.matchAll(/(?:href|src|alt|title|content|aria-label|value)="([^"]*)"/g)].map((m) => m[1])
-  return [visible(html).replaceAll(PAYMENT_ENTITY_LINE, ''), ...attrs].filter((t) => BANNED.test(t))
+  return [visible(html), ...attrs].filter((t) => BANNED.test(t))
 }
 
 describe('rendered public pages carry no restoration-industry content', () => {
-  it('the one allowed line is the approved payment-entity disclosure (Phill, 10/12/2026)', () => {
-    expect(PAYMENT_ENTITY_LINE).toBe(
-      'Unite-Group Business Card is sold by CARSI Pty Ltd, which takes your payment and appears on your statement.',
-    )
+  it('the payment line names Unite-Group Nexus Pty Ltd and no other business', () => {
+    expect(PAYMENT_ENTITY_LINE).toBe('Payment is taken by Unite-Group Nexus Pty Ltd. Your statement shows Unite-Group Nexus.')
+    expect(PAYMENT_ENTITY_LINE).not.toMatch(BANNED)
   })
 
   it.each(pages.slice(0, 3))('%s', async (_p, render) => {
@@ -183,9 +198,9 @@ describe('rendered public pages carry no restoration-industry content', () => {
     for (const m of metas) expect(JSON.stringify(m ?? {})).not.toMatch(BANNED)
   })
 
-  it('the guard can fail: planted copy is caught, the payment line is allowed', () => {
+  it('the guard can fail: planted copy is caught, and the payment line is clean', () => {
     expect(offending('<main><p>CARSI restoration training</p></main>')).not.toEqual([])
     expect(offending(`<p>${PAYMENT_ENTITY_LINE}</p>`)).toEqual([])
-    expect(offending('<p>Unite-Group Business Card is sold by CARSI Pty Ltd, and Restoration training is advertised.</p>')).not.toEqual([])
+    expect(offending('<p>Payment is taken by Unite-Group Nexus Pty Ltd, and Restoration training is advertised.</p>')).not.toEqual([])
   })
 })

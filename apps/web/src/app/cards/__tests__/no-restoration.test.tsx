@@ -10,40 +10,19 @@ import { stripePaymentLink } from '@/app/grow/packages'
 import { PublicHome } from '@/public/home/public-home'
 import { OrderView } from '../order/order-view'
 import { EDITIONS, resolveEdition } from '../editions'
-import { CHECKOUT_SELLER_TEXT, PAYMENT_ENTITY_LINE } from '../payment-entity'
+import { PAYMENT_ENTITY_LINE } from '../payment-entity'
 
 /**
- * Phill's hard rule (26/10/2026): the Unite-Group website never shows his own businesses or restoration,
- * training, CARSI, Disaster Recovery, NRPG or RestoreAssist content. These are the public card routes.
- * The one allowed mention is CARSI Pty Ltd as the seller that takes card payments (founder decisions 26/10/2026 and
- * 10/12/2026). Only these exact payment sentences are removed before the scan, and only where they belong; any
- * other sentence naming CARSI, or a payment sentence anywhere else, still fails.
+ * Phill's hard rule (26/10/2026, made strict again 10/12/2026): the Unite-Group website never shows his own
+ * businesses or restoration, training, CARSI, Disaster Recovery, NRPG or RestoreAssist content. These are the
+ * public card routes. Nothing is removed before the scan. The payment line names Unite-Group Nexus Pty Ltd.
  */
 const BANNED = /restor|training|disaster\s*recovery|nrpg|restoreassist|synthex|trade\s*hall|carsi/i
-// Fixed here, not imported: an edit to the production constant must not widen its own exemption.
-const APPROVED_PAYMENT_LINE =
-  'Unite-Group Business Card is sold by CARSI Pty Ltd, which takes your payment and appears on your statement.'
-/** Stripe's checkout page only (custom_text.submit); the source may hold it, no card route may render it. */
-const CHECKOUT_SELLER_LINE = 'Sold by CARSI Pty Ltd.'
-const TERMS_PAYMENT_LINES = [
-  'Unite-Group Business Card is sold by CARSI Pty Ltd, which takes your payment.',
-  'Unite-Group Business Card is sold by CARSI Pty Ltd, which handles your payment and sees your payment details.',
-]
-const ALLOWED_PAYMENT_SENTENCES = [APPROVED_PAYMENT_LINE, ...TERMS_PAYMENT_LINES]
+// Fixed here, not imported: the production sentence has to match this one word for word.
+const APPROVED_PAYMENT_LINE = 'Payment is taken by Unite-Group Nexus Pty Ltd. Your statement shows Unite-Group Nexus.'
 
-/**
- * Where each payment sentence may appear: beside the pay buttons on /cards/order, beside the Buy Starter pack button on /cards (UNI-3049, #1289), and in the order terms. Keyed by
- * route file for the render scan and by source file for the source scan; every other route and file allows none.
- */
-const PAYMENT_ROUTES: Record<string, readonly string[]> = {
-  'page.tsx': [APPROVED_PAYMENT_LINE],
-  'order/page.tsx': [APPROVED_PAYMENT_LINE],
-  'terms/page.tsx': TERMS_PAYMENT_LINES,
-}
-const PAYMENT_SOURCES: Record<string, readonly string[]> = {
-  'app/cards/payment-entity.ts': [APPROVED_PAYMENT_LINE, CHECKOUT_SELLER_LINE],
-  'app/cards/terms/terms-content.ts': TERMS_PAYMENT_LINES,
-}
+/** Routes whose pay buttons carry the payment line. The terms page names the same company in its own sentences. */
+const PAY_BUTTON_ROUTES = ['order/page.tsx', 'page.tsx']
 
 /** Every real pay button (an off-page link with a pay CTA label) and the <p> lines right after it.
  *  A pay button must link to a valid Stripe payment link (the same check the pages use).
@@ -73,7 +52,8 @@ const expectPaymentLinePlaced = (page: string, on: boolean, where: string) => {
   if (on) expect(buttons, `${where}: positive control, pay buttons rendered`).toBeGreaterThan(0)
   else expect(buttons, `${where}: no pay buttons while payments are offline`).toBe(0)
   expect(withLine, `${where}: the payment line sits once under every pay button`).toBe(buttons)
-  expect(scan(rest), `${where}: no payment line anywhere else`).toBeNull()
+  expect(rest, `${where}: no payment line anywhere else`).not.toContain(APPROVED_PAYMENT_LINE)
+  expect(scan(rest), `${where}: nothing banned left on the page`).toBeNull()
 }
 
 const withoutAllowed = (text: string, allowed: readonly string[]) => allowed.reduce((t, s) => t.split(s).join(' '), text)
@@ -158,7 +138,7 @@ const ROUTES: Record<string, RouteCase[]> = {
     { params: {}, shows: 'name="edition"' },
     { params: { edition: 'restoration' }, shows: 'name="edition"' },
   ],
-  'terms/page.tsx': [{ shows: 'CARSI Pty Ltd' }],
+  'terms/page.tsx': [{ shows: 'takes your payment and sees your payment details' }],
   'manage/page.tsx': [{ shows: 'LIVING BUSINESS CARD' }],
   'thanks/page.tsx': [
     { params: {}, shows: 'Thank you' },
@@ -246,9 +226,9 @@ describe('public card routes carry no restoration or sister-business content', (
     if (on) online()
     const { page, meta } = await renderRoute(path, params)
     expect(page, 'positive control: the page rendered').toContain(shows)
-    expect(scan(page, PAYMENT_ROUTES[path] ?? [])).toBeNull()
+    expect(scan(page)).toBeNull()
     expect(scan(meta)).toBeNull()
-    if (path in PAYMENT_ROUTES && path !== 'terms/page.tsx') expectPaymentLinePlaced(page, on, path)
+    if (PAY_BUTTON_ROUTES.includes(path)) expectPaymentLinePlaced(page, on, path)
   })
 
   it('the payment-line placement check fails when the line is moved, doubled or left without a button', () => {
@@ -256,22 +236,23 @@ describe('public card routes carry no restoration or sister-business content', (
     const buy = `<a href="https://buy.stripe.com/test_ready" data-track-label="cards-hero-buy-ready">Buy</a><p>GST included.</p>${line}`
     const check = (page: string) => payLines(page)
     expect(check(`<div>${buy}</div>`)).toMatchObject({ buttons: 1, withLine: 1 })
+    expect(check(`<div>${buy}</div>`).rest).not.toContain(APPROVED_PAYMENT_LINE)
     expect(scan(check(`<div>${buy}</div>`).rest)).toBeNull()
-    // Doubled into the footer.
-    expect(scan(check(`<div>${buy}</div><footer>${line}</footer>`).rest)).not.toBeNull()
+    // Doubled into the footer. The button copy is removed; the footer copy stays.
+    expect(check(`<div>${buy}</div><footer>${line}</footer>`).rest).toContain(APPROVED_PAYMENT_LINE)
     // Moved away from the button (a marker-carrying div elsewhere does not count).
     const moved = check(`<div><a href="https://buy.stripe.com/test_ready" data-track-label="cards-hero-buy-ready">Buy</a></div><div data-buy-now="x">${line}</div>`)
     expect(moved.withLine).toBe(0)
-    expect(scan(moved.rest)).not.toBeNull()
+    expect(moved.rest).toContain(APPROVED_PAYMENT_LINE)
     // Beside an in-page link, not a pay button.
     expect(check(`<a href="#choose" data-track-label="order-hero-choose">Choose</a>${line}`).buttons).toBe(0)
-    expect(scan(check(`<a href="#choose" data-track-label="order-hero-choose">Choose</a>${line}`).rest)).not.toBeNull()
+    expect(check(`<a href="#choose" data-track-label="order-hero-choose">Choose</a>${line}`).rest).toContain(APPROVED_PAYMENT_LINE)
     // The Buy CTA turned into a local link is not a pay button, so its line counts as misplaced.
     const local = check(`<a href="/cards/order" data-track-label="cards-hero-buy-ready">Buy</a>${line}`)
     expect(local.buttons).toBe(0)
-    expect(scan(local.rest)).not.toBeNull()
+    expect(local.rest).toContain(APPROVED_PAYMENT_LINE)
     // Offline (no buttons) with the line planted.
-    expect(scan(check(`<main>${line}</main>`).rest)).not.toBeNull()
+    expect(check(`<main>${line}</main>`).rest).toContain(APPROVED_PAYMENT_LINE)
   })
 
   it('no card route builds its metadata at request time, which the render scan cannot see', async () => {
@@ -288,13 +269,6 @@ describe('public card routes carry no restoration or sister-business content', (
 
   it('the payment line on /cards/order is the approved sentence, word for word', () => {
     expect(PAYMENT_ENTITY_LINE).toBe(APPROVED_PAYMENT_LINE)
-    expect(CHECKOUT_SELLER_TEXT).toBe(CHECKOUT_SELLER_LINE)
-  })
-
-  it('the checkout seller line is allowed in its source file only, never on a card route', () => {
-    expect(scan(`<p>${CHECKOUT_SELLER_LINE}</p>`, PAYMENT_SOURCES['app/cards/payment-entity.ts'])).toBeNull()
-    for (const path of discoverRouteFiles())
-      expect(scan(`<main><p>${CHECKOUT_SELLER_LINE}</p></main>`, PAYMENT_ROUTES[path] ?? []), path).toBe('CARSI')
   })
 
   it('every source file the card routes load, including client-only form states and CSS', () => {
@@ -302,7 +276,7 @@ describe('public card routes carry no restoration or sister-business content', (
     // Positive control: the walk reached the client forms whose sent and error states never render on the server.
     for (const f of ['app/cards/order/enquiry-form.tsx', 'app/cards/order/extra-business.tsx', 'app/cards/thanks/intake-form.tsx'])
       expect(files, f).toContain(f)
-    for (const f of files) expect(scan(shippedText(f, readFileSync(join(SRC, f), 'utf8')), PAYMENT_SOURCES[f] ?? []), f).toBeNull()
+    for (const f of files) expect(scan(shippedText(f, readFileSync(join(SRC, f), 'utf8'))), f).toBeNull()
   })
 
   it('the edition list itself', () => {
@@ -316,13 +290,13 @@ describe('public card routes carry no restoration or sister-business content', (
     expect(page, 'positive control: the picker rendered').toContain('name="edition"')
     // Pay buttons, and the payment line under each, show only when the payment links are set.
     if (on) expect(page, 'positive control: the payment line rendered').toContain(PAYMENT_ENTITY_LINE)
-    expect(scan(page, PAYMENT_ROUTES['order/page.tsx'])).toBeNull()
+    expect(scan(page)).toBeNull()
     expectPaymentLinePlaced(page, on, '/cards/order')
   })
 
   it('/cards/order?edition=restoration picks nothing and shows nothing restoration', () => {
     expect(resolveEdition('restoration')).toBeNull()
-    expect(scan(order('restoration'), PAYMENT_ROUTES['order/page.tsx'])).toBeNull()
+    expect(scan(order('restoration'))).toBeNull()
   })
 
   it('the home page film strip', () => {
@@ -332,30 +306,21 @@ describe('public card routes carry no restoration or sister-business content', (
     expect(scan(strip)).toBeNull()
   })
 
-  it('only the exact payment sentences are allowed to name CARSI', () => {
-    const all = ALLOWED_PAYMENT_SENTENCES
-    for (const s of all) expect(scan(`<p>${s}</p>`, all), s).toBeNull()
-    expect(scan(`<p>${PAYMENT_ENTITY_LINE}</p><p>Thank you</p>`, PAYMENT_ROUTES['order/page.tsx'])).toBeNull()
-    expect(scan('<p>Our related company CARSI Pty Ltd runs courses.</p>', all)).toBe('CARSI')
-    expect(scan(`<p>${PAYMENT_ENTITY_LINE} Our CARSI course</p>`, all)).toBe('CARSI')
-    expect(scan('<p>Unite-Group Business Card is sold by CARSI Pty Ltd, a training provider.</p>', all)).not.toBeNull()
-    expect(scan('<p>CARSI Pty Ltd runs the course.</p>', all)).toBe('CARSI')
-    expect(scan('<p title="restoration">x</p>', all)).toBe('restor')
-    expect(scan('<p>Book a training course</p>', all)).toBe('training')
-  })
-
-  it('a payment sentence is allowed only on /cards/order, the /cards showroom and the terms, never on another card route or file', () => {
-    expect(Object.keys(PAYMENT_ROUTES).sort()).toEqual(['order/page.tsx', 'page.tsx', 'terms/page.tsx'])
-    expect(Object.keys(PAYMENT_SOURCES).sort()).toEqual(['app/cards/payment-entity.ts', 'app/cards/terms/terms-content.ts'])
-    const others = discoverRouteFiles().filter((path) => !PAYMENT_ROUTES[path])
-    expect(others, 'positive control: the thank-you page is one of the other routes').toContain('thanks/page.tsx')
-    for (const s of ALLOWED_PAYMENT_SENTENCES) {
-      expect(scan(`<p>${s}</p>`), s).toBe('CARSI')
-      for (const path of others) expect(scan(`<main><p>${s}</p></main>`, PAYMENT_ROUTES[path] ?? []), path).toBe('CARSI')
-    }
-    // Each place allows only its own sentences: no terms sentence beside the pay buttons, no pay-button line in the terms.
-    for (const s of TERMS_PAYMENT_LINES) expect(scan(`<p>${s}</p>`, PAYMENT_ROUTES['order/page.tsx']), s).toBe('CARSI')
-    expect(scan(`<p>${APPROVED_PAYMENT_LINE}</p>`, PAYMENT_ROUTES['terms/page.tsx'])).toBe('CARSI')
+  it('no sentence is allowed to name CARSI, including the old payment wording', () => {
+    const retired = [
+      'Payment is taken by our related company CARSI Pty Ltd, which appears on your statement.',
+      'Payment is processed by our related company, CARSI Pty Ltd.',
+      'Our related company CARSI Pty Ltd handles your payment and sees your payment details.',
+    ]
+    for (const s of retired) expect(scan(`<p>${s}</p>`), s).toBe('CARSI')
+    expect(scan(`<p>${APPROVED_PAYMENT_LINE}</p>`)).toBeNull()
+    expect(scan(`<p>${PAYMENT_ENTITY_LINE}</p><p>Thank you</p>`)).toBeNull()
+    expect(scan('<p>Our related company CARSI Pty Ltd runs courses.</p>')).toBe('CARSI')
+    expect(scan(`<p>${PAYMENT_ENTITY_LINE} Our CARSI course</p>`)).toBe('CARSI')
+    expect(scan('<p>Payment is processed by our related company, CARSI Pty Ltd, a training provider.</p>')).not.toBeNull()
+    expect(scan('<p>CARSI Pty Ltd runs the course.</p>')).toBe('CARSI')
+    expect(scan('<p title="restoration">x</p>')).toBe('restor')
+    expect(scan('<p>Book a training course</p>')).toBe('training')
   })
 
   it.each([

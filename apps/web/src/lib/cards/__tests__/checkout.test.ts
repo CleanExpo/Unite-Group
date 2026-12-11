@@ -232,10 +232,10 @@ describe('products defined in code', () => {
     for (const p of Object.values(CHECKOUT_PRODUCTS)) expect(p.description).toMatch(/GST included\.$/)
   })
 
-  it('every session says on Stripe who sells it: "Sold by CARSI Pty Ltd."', () => {
+  it('every session carries the payment line on Stripe, word for word', () => {
     for (const tier of ['ready', 'custom', 'extra'] as const) {
       expect(buildCheckoutSessionParams(req({ tier }), {}).custom_text).toEqual({
-        submit: { message: 'Sold by CARSI Pty Ltd.' },
+        submit: { message: 'Payment is taken by Unite-Group Nexus Pty Ltd. Your statement shows Unite-Group Nexus.' },
       })
     }
   })

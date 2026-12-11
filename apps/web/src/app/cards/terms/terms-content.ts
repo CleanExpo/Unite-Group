@@ -5,16 +5,17 @@
 // - 13.2 (enquiries) and 13.6 (retention) keep the softened wording: enquiry email delivery and 12-month deletion are not
 //   confirmed live, so the v4 wording would be untrue (UNI-3017).
 // - 3.4 says a tax invoice is sent on request: no automatic tax invoice email exists yet.
-// - 1.2 and 13.4 say the card is sold by CARSI Pty Ltd, which takes the payment (Phill, 10/12/2026; replaces "related company").
 // - the tier names (Starter pack, Business Pack; Phill 02/11/2026) and the two staff-card items under Business Pack differ from v4, pending the lawyer read.
 // Markers: "# " h1, "## " h2, "N. " list item, a whole line in ** ** a bold lead-in, anything else a paragraph.
+import { COMPANY_NAME } from '@/lib/legal/company'
+
 export const CARD_ORDER_TERMS = `# Living Business Card: Order Terms
 
 
 ## 1. Who we are
 
-1. Your card is supplied by Unite-Group Nexus Pty Ltd ({{ABN}}) ("we", "us").
-2. Unite-Group Business Card is sold by CARSI Pty Ltd, which takes your payment. That name appears on the checkout page and on your bank statement. Unite-Group Nexus Pty Ltd is responsible for your order and any refund.
+1. Your card is supplied by ${COMPANY_NAME} ({{ABN}}) ("we", "us").
+2. Payment is taken by ${COMPANY_NAME}. The checkout page and your bank statement show Unite-Group Nexus. ${COMPANY_NAME} is responsible for your order and any refund.
 3. When you pay, you agree to these terms. Please read them before you pay.
 
 ## 2. What you get
@@ -110,7 +111,7 @@ We supply only what this section lists. Anything else is quoted separately befor
 1. We use what you send us to make and host your card, reply to you and manage your order.
 2. Enquiry forms on cards are not switched on yet. When they are, messages sent through a card will be stored in the Unite-Group database and passed to the card owner. Our database administrators can technically read them.
 3. We use cloud, email and payment providers to run your card. Your information is stored mainly in Australia (our database is in Sydney), but some of these providers may also handle it in other countries, such as the United States. We take reasonable steps to make sure these providers protect it the way Australian privacy law requires.
-4. Unite-Group Business Card is sold by CARSI Pty Ltd, which handles your payment and sees your payment details. We do not sell your personal information.
+4. ${COMPANY_NAME} takes your payment and sees your payment details. We do not sell your personal information.
 5. You can ask what we hold about you, ask us to correct it, or ask us to delete it, by emailing contact@unite-group.in. We will delete it unless the law says we must keep it. Our privacy policy explains more, including how to complain and how we handle complaints.
 6. We keep order and enquiry records only as long as we need them to supply your card and respond to you, and we delete them when you ask us to, except records we must keep by law (such as tax records).
 

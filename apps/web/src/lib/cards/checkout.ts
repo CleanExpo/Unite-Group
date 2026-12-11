@@ -7,13 +7,13 @@
 // tax_rates, the price already includes GST and the product description says "GST included". That path logs one info
 // line per process, never a warning per session.
 //
-// Seller: the connected Stripe account's registered entity is CARSI Pty Ltd (Phill, 10/12/2026). The checkout page is
-// branded "Unite-Group Business Card" through the product names and says who sells it through custom_text.submit.
+// Payer: the checkout page is branded "Unite-Group Business Card" through the product names and carries the same payment
+// line as the pay buttons (PAYMENT_ENTITY_LINE, one owner) through custom_text.submit.
 
 import type Stripe from 'stripe'
 
 import { EDITIONS } from '@/app/cards/editions'
-import { CHECKOUT_SELLER_TEXT } from '@/app/cards/payment-entity'
+import { PAYMENT_ENTITY_LINE } from '@/app/cards/payment-entity'
 import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
 import { getStripe } from '@/lib/integrations/stripe/client'
 import { SITE_URL } from '@/lib/public-site'
@@ -105,7 +105,7 @@ export function buildCheckoutSessionParams(
     // still-processing payment never gets a form whose order does not exist yet.
     success_url: `${origin}/cards/thanks?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${origin}/cards/order`,
-    custom_text: { submit: { message: CHECKOUT_SELLER_TEXT } },
+    custom_text: { submit: { message: PAYMENT_ENTITY_LINE } },
     metadata,
     payment_intent_data: { metadata: { ...metadata } },
   }
