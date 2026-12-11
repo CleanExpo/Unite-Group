@@ -73,13 +73,16 @@ describe('collection notice parity with the privacy policy', () => {
 
   it('pins the recipient and access sentences to the wording the policy sentences above back', () => {
     const store = 'We store your details in a database hosted by Supabase. Vercel hosts this website and keeps request logs.'
-    const sendgrid = `${store} Email we send you is delivered by SendGrid. We do not sell your information.`
+    // The lead forms' SendGrid alert goes to our own alert mailbox (src/lib/notifications/lead-alert.ts), not to the
+    // visitor, so the sentence names the provider and the subject of the email, never a recipient.
+    const sendgrid = `${store} Email about your enquiry is delivered by SendGrid. We do not sell your information.`
     expect(COLLECTION_RECIPIENTS).toEqual({
       grow: sendgrid,
       home: sendgrid,
       'card-enquiry': sendgrid,
-      // The /c/[slug] enquiry alert goes through src/lib/card/enquiry-alert.ts, which uses Mailtrap.
-      'card-profile-enquiry': `${store} Email passing your enquiry to the card owner is delivered by Mailtrap. We do not sell your information.`,
+      // The /c/[slug] enquiry goes through src/lib/card/enquiry-alert.ts (Mailtrap): to the owner only when the card
+      // has a usable owner address, and always to our internal alert mailbox. So no recipient is named here either.
+      'card-profile-enquiry': `${store} Email about your enquiry is delivered by Mailtrap. We do not sell your information.`,
       // UNI-3179: card order and intake emails are sent through Mailtrap, not SendGrid.
       'card-intake': `${store} Email about your card order is delivered by Mailtrap. We do not sell your information.`,
     })
@@ -115,6 +118,12 @@ describe('collection notice parity with the privacy policy', () => {
   it.each(forms)('the %s notice states its purpose, the recipients and the contact', (form) => {
     const text = collectionNoticeText(form)
     for (const w of [COLLECTION_PURPOSES[form], 'Supabase', 'Vercel', EMAIL_PROVIDER[form], PRIVACY_CONTACT_EMAIL, 'We do not sell']) expect(text, w).toContain(w)
+  })
+
+  // Who receives a form's email depends on the path (our alert mailbox, the card owner only when the card has an
+  // address, the buyer for order emails), so a notice that names a recipient is wrong on some path. Name none.
+  it.each(forms)('the %s notice does not claim who receives its email', (form) => {
+    expect(COLLECTION_RECIPIENTS[form]).not.toMatch(/send you|sent to you|to the card owner|to the owner|to you\b/i)
   })
 
   it.each(forms)('the %s notice names only the provider that sends its email', (form) => {

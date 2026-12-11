@@ -43,7 +43,16 @@ export const COLLECTION_PURPOSES: Record<CollectionNoticeForm, string> = {
 
 const STORE_AND_HOST = 'We store your details in a database hosted by Supabase. Vercel hosts this website and keeps request logs.'
 const NO_SALE = 'We do not sell your information.'
-const SENDGRID_EMAIL = 'Email we send you is delivered by SendGrid.'
+
+/**
+ * The one way an email sentence is written: what the email is about and which provider delivers it. It never names a
+ * recipient, because the recipient depends on the path: the lead forms' SendGrid alert goes to our own alert mailbox
+ * (src/lib/notifications/lead-alert.ts), the /c/[slug] enquiry reaches the card owner only when the card has a usable
+ * owner address and always reaches our alert mailbox (src/lib/card/enquiry-alert.ts), and order emails go to the buyer.
+ */
+function emailLine(subject: 'your enquiry' | 'your card order', provider: 'SendGrid' | 'Mailtrap'): string {
+  return `Email about ${subject} is delivered by ${provider}.`
+}
 
 /**
  * Who the details may go to (section 13.2) and the no-sale promise (sections 10 and 13.1), per form. The email line
@@ -54,11 +63,11 @@ const SENDGRID_EMAIL = 'Email we send you is delivered by SendGrid.'
  * (13.2: "Mailtrap also delivers the email that passes an enquiry to the card owner").
  */
 export const COLLECTION_RECIPIENTS: Record<CollectionNoticeForm, string> = {
-  grow: `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
-  home: `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
-  'card-enquiry': `${STORE_AND_HOST} ${SENDGRID_EMAIL} ${NO_SALE}`,
-  'card-profile-enquiry': `${STORE_AND_HOST} Email passing your enquiry to the card owner is delivered by Mailtrap. ${NO_SALE}`,
-  'card-intake': `${STORE_AND_HOST} Email about your card order is delivered by Mailtrap. ${NO_SALE}`,
+  grow: `${STORE_AND_HOST} ${emailLine('your enquiry', 'SendGrid')} ${NO_SALE}`,
+  home: `${STORE_AND_HOST} ${emailLine('your enquiry', 'SendGrid')} ${NO_SALE}`,
+  'card-enquiry': `${STORE_AND_HOST} ${emailLine('your enquiry', 'SendGrid')} ${NO_SALE}`,
+  'card-profile-enquiry': `${STORE_AND_HOST} ${emailLine('your enquiry', 'Mailtrap')} ${NO_SALE}`,
+  'card-intake': `${STORE_AND_HOST} ${emailLine('your card order', 'Mailtrap')} ${NO_SALE}`,
 }
 
 /** How to access or correct the details (sections 10 and 13.4). */
