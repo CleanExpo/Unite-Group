@@ -79,7 +79,7 @@ const CHECKOUT_TIER: Partial<Record<GrowCardOffer['id'], CheckoutTier>> = {
 
 /**
  * Offers a buyer can pay for now, each with its link. Card offers use the order page's rule (cardBuyHref: checkout
- * route when STRIPE_SECRET_KEY is set, else the old Payment Link). The NFC price is shown by Stripe checkout, not here.
+ * route when card checkout is armed, else the old Payment Link). The NFC price is shown by Stripe checkout, not here.
  */
 export function liveCardOffers(env: Record<string, string | undefined> = process.env) {
   return GROW_CARD_OFFERS.flatMap((o) => {

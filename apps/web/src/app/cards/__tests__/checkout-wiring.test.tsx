@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 // UNI-3855. The return page reads the Stripe session; the SDK is never called, retrieve is a fake.
 const retrieve = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/integrations/stripe/client', () => ({
-  getStripe: () => ({ checkout: { sessions: { retrieve } } }),
+  getCardStripe: () => ({ checkout: { sessions: { retrieve } } }),
+  getStripe: () => {
+    throw new Error('the card pages must not use the main STRIPE_SECRET_KEY client')
+  },
   isStripeConfigured: () => true,
 }))
 
@@ -22,7 +25,7 @@ import { ExtraBusiness, newPurchaseNonce } from '../order/extra-business'
 import { OrderView } from '../order/order-view'
 
 /**
- * UNI-3855. Card checkout is dormant until CARD_CHECKOUT_ENABLED=1 and STRIPE_SECRET_KEY are both set; then every
+ * UNI-3855. Card checkout is dormant until CARD_CHECKOUT_ENABLED=1 and CARD_STRIPE_SECRET_KEY are both set; then every
  * card buy button goes to the checkout route, never to a Payment Link. Until then the old Payment Link (when still
  * set) stays. Placeholder values only; no real key or link.
  */
@@ -34,7 +37,7 @@ const LINKS = {
 }
 const arm = () => {
   vi.stubEnv('CARD_CHECKOUT_ENABLED', '1')
-  vi.stubEnv('STRIPE_SECRET_KEY', KEY)
+  vi.stubEnv('CARD_STRIPE_SECRET_KEY', KEY)
 }
 
 const order = (edition: string | null = null) => renderToStaticMarkup(createElement(OrderView, { edition, referrer: null }))
@@ -67,8 +70,8 @@ describe('order page buy buttons', () => {
     expect(h).toContain('data-extra-business')
   })
 
-  it('stay on the old Payment Links when only the Stripe key is set (merging arms nothing)', () => {
-    vi.stubEnv('STRIPE_SECRET_KEY', KEY)
+  it('stay on the old Payment Links when only the card Stripe key is set (merging arms nothing)', () => {
+    vi.stubEnv('CARD_STRIPE_SECRET_KEY', KEY)
     for (const [k, v] of Object.entries(LINKS)) vi.stubEnv(k, v)
     const h = order()
     expect(tierHref(h, 'ready')).toBe(LINKS.STRIPE_PAYMENT_LINK_CARD_READY)
@@ -83,9 +86,10 @@ describe('order page buy buttons', () => {
     expect(tierHref(h, 'custom')).toBe('/api/cards/checkout?tier=custom')
   })
 
-  it('fall back to the old Payment Links while no Stripe key is set', () => {
+  it('fall back to the old Payment Links while no card Stripe key is set, even with the main key set', () => {
     vi.stubEnv('CARD_CHECKOUT_ENABLED', '1')
-    vi.stubEnv('STRIPE_SECRET_KEY', '')
+    vi.stubEnv('CARD_STRIPE_SECRET_KEY', '')
+    vi.stubEnv('STRIPE_SECRET_KEY', KEY)
     for (const [k, v] of Object.entries(LINKS)) vi.stubEnv(k, v)
     const h = order()
     expect(tierHref(h, 'ready')).toBe(LINKS.STRIPE_PAYMENT_LINK_CARD_READY)
@@ -93,7 +97,7 @@ describe('order page buy buttons', () => {
   })
 
   it('stay enquiry-only with neither', () => {
-    vi.stubEnv('STRIPE_SECRET_KEY', KEY)
+    vi.stubEnv('CARD_STRIPE_SECRET_KEY', KEY)
     expect(order()).toContain('data-state="orders-offline"')
   })
 })
@@ -269,7 +273,7 @@ describe('the other card price surfaces follow the same rule', () => {
   })
 
   it('/pricing and /grow count the tiers as live and link them to the route once armed', () => {
-    const env = { STRIPE_SECRET_KEY: KEY, CARD_CHECKOUT_ENABLED: '1' }
+    const env = { CARD_STRIPE_SECRET_KEY: KEY, CARD_CHECKOUT_ENABLED: '1' }
     expect(liveCardTiers(env).map((t) => t.id)).toEqual(['ready', 'custom'])
     const offers = liveCardOffers(env)
     expect(offers.map((o) => [o.id, o.link])).toEqual([
@@ -279,8 +283,14 @@ describe('the other card price surfaces follow the same rule', () => {
     ])
   })
 
-  it('/pricing and /grow stay dormant with only the Stripe key', () => {
-    const env = { STRIPE_SECRET_KEY: KEY }
+  it('/pricing and /grow stay dormant with only the card Stripe key', () => {
+    const env = { CARD_STRIPE_SECRET_KEY: KEY }
+    expect(liveCardTiers(env)).toEqual([])
+    expect(liveCardOffers(env).every((o) => !o.link?.startsWith('/api/cards/checkout'))).toBe(true)
+  })
+
+  it('/pricing and /grow stay dormant with the flag on but only the main STRIPE_SECRET_KEY (another account)', () => {
+    const env = { STRIPE_SECRET_KEY: KEY, CARD_CHECKOUT_ENABLED: '1' }
     expect(liveCardTiers(env)).toEqual([])
     expect(liveCardOffers(env).every((o) => !o.link?.startsWith('/api/cards/checkout'))).toBe(true)
   })

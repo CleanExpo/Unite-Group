@@ -29,7 +29,8 @@ export const SIGNATURE_ADDON = {
 
 /**
  * The card tiers a buyer can pay for right now. Same gate as the order page (cardBuyHref): the checkout route when
- * STRIPE_SECRET_KEY is set, else the tier's old Payment Link. Every public page that names a card price reads this.
+ * card checkout is armed (cardCheckoutArmed), else the tier's old Payment Link. Every public page that names a card
+ * price reads this.
  */
 export function liveCardTiers(env: Record<string, string | undefined> = process.env) {
   return CARD_TIERS.filter((t) => cardBuyHref(t.id, t.paymentLinkEnv, env) !== null)

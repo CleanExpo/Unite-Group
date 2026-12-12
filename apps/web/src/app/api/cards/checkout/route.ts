@@ -16,7 +16,8 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 export async function GET(request: NextRequest) {
-  // Dormant until armed (CARD_CHECKOUT_ENABLED=1 with STRIPE_SECRET_KEY): no Stripe call, nothing created.
+  // Dormant until armed (CARD_CHECKOUT_ENABLED=1 with CARD_STRIPE_SECRET_KEY; the main STRIPE_SECRET_KEY is never a
+  // fallback): no Stripe call, nothing created.
   if (!cardCheckoutArmed()) return NextResponse.json({ error: 'Card checkout is not enabled' }, { status: 404 })
   const q = request.nextUrl.searchParams
   const parsed = parseCheckoutRequest({

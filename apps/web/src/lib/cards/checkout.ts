@@ -1,6 +1,8 @@
-// Living-card checkout (UNI-3855): one Stripe Checkout Session per buy click, created in code with the key the webhook
-// already uses (STRIPE_SECRET_KEY). Replaces the three dashboard Payment Links, so the product words and prices come
-// from this repo. The only Stripe call is checkout.sessions.create: no product, price or tax rate is ever created here.
+// Living-card checkout (UNI-3855): one Stripe Checkout Session per buy click, created in code with the card checkout's
+// own key (CARD_STRIPE_SECRET_KEY, through getCardStripe), never the site's main STRIPE_SECRET_KEY, which is another
+// Stripe account. Replaces the three dashboard Payment Links, so the product words and prices come from this repo. The
+// Stripe calls are checkout.sessions.create and, on the return page, checkout.sessions.retrieve with the same key: no
+// product, price or tax rate is ever created here.
 //
 // GST: prices are GST inclusive. When STRIPE_GST_TAX_RATE_ID names a 10% inclusive GST TaxRate it is attached to the line
 // item. Phill, 10/12/2026: it stays unset in every environment, so the intended production path is the fallback: no
@@ -15,7 +17,7 @@ import type Stripe from 'stripe'
 import { EDITIONS } from '@/app/cards/editions'
 import { PAYMENT_ENTITY_LINE } from '@/app/cards/payment-entity'
 import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
-import { getStripe } from '@/lib/integrations/stripe/client'
+import { getCardStripe } from '@/lib/integrations/stripe/client'
 import { SITE_URL } from '@/lib/public-site'
 
 import { CHECKOUT_PRODUCTS, isCheckoutTier, MAX_STAFF_CARDS_PER_PAYMENT, type CheckoutTier } from './products'
@@ -126,7 +128,8 @@ export function checkoutIdempotencyKey(req: CardCheckoutRequest): string | null 
 export type ReturnSession = { payment: 'paid' | 'processing' | 'unknown'; tier: CheckoutTier | null }
 
 export async function readReturnSession(sessionId: string): Promise<ReturnSession> {
-  const stripe = getStripe()
+  // The card key: a session can only be read back by the Stripe account that created it.
+  const stripe = getCardStripe()
   if (!stripe) return { payment: 'unknown', tier: null }
   try {
     const session = await stripe.checkout.sessions.retrieve(sessionId)
@@ -152,7 +155,7 @@ export async function createCardCheckoutSession(
   req: CardCheckoutRequest,
   env: Record<string, string | undefined> = process.env,
 ): Promise<CheckoutOutcome> {
-  const stripe = getStripe()
+  const stripe = getCardStripe()
   if (!stripe) return { ok: false, reason: 'not_configured' }
   if (!env.STRIPE_GST_TAX_RATE_ID?.trim() && !gstFallbackNoted) {
     gstFallbackNoted = true

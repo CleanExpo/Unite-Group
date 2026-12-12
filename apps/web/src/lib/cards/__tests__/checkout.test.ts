@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// UNI-3855. The Stripe SDK is never called: getStripe is replaced by a fake whose sessions.create records its input.
+// UNI-3855. The Stripe SDK is never called: getCardStripe is replaced by a fake whose sessions.create records its input.
 const create = vi.hoisted(() => vi.fn())
 const retrieve = vi.hoisted(() => vi.fn())
 const getStripe = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/integrations/stripe/client', () => ({ getStripe }))
+const getCardStripe = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/integrations/stripe/client', () => ({ getStripe, getCardStripe }))
 
 import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
 import { SITE_URL } from '@/lib/public-site'
@@ -34,8 +35,16 @@ const NONCE = '0b6f6f2a-7c1e-4b8e-9a51-2f1d3c4e5a6b'
 beforeEach(() => {
   create.mockReset()
   retrieve.mockReset()
-  getStripe.mockReset().mockReturnValue({ checkout: { sessions: { create, retrieve } } })
+  // The card checkout must reach Stripe only through getCardStripe (CARD_STRIPE_SECRET_KEY). getStripe is the site's main
+  // key, a different Stripe account: it returns a client whose calls throw, so any use of it fails the test.
+  getCardStripe.mockReset().mockReturnValue({ checkout: { sessions: { create, retrieve } } })
+  getStripe.mockReset().mockReturnValue({ checkout: { sessions: { create: wrongAccount, retrieve: wrongAccount } } })
 })
+const wrongAccount = vi.hoisted(() =>
+  vi.fn(() => {
+    throw new Error('card checkout called the main STRIPE_SECRET_KEY account')
+  }),
+)
 afterEach(() => vi.restoreAllMocks())
 
 describe('buildCheckoutSessionParams', () => {
@@ -188,7 +197,7 @@ describe('createCardCheckoutSession', () => {
   })
 
   it('reports not_configured without a Stripe client, and calls nothing', async () => {
-    getStripe.mockReturnValue(null)
+    getCardStripe.mockReturnValue(null)
     expect(await createCardCheckoutSession(req(), {})).toEqual({ ok: false, reason: 'not_configured' })
     expect(create).not.toHaveBeenCalled()
   })
@@ -242,19 +251,27 @@ describe('products defined in code', () => {
 })
 
 describe('cardCheckoutArmed (dormant by default)', () => {
-  it('is armed only with CARD_CHECKOUT_ENABLED exactly "1" and a Stripe key', () => {
-    expect(cardCheckoutArmed({ CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: 'sk_test_placeholder' })).toBe(true)
-    expect(cardCheckoutArmed({ CARD_CHECKOUT_ENABLED: ' 1 ', STRIPE_SECRET_KEY: 'sk_test_placeholder' })).toBe(true)
+  it('is armed only with CARD_CHECKOUT_ENABLED exactly "1" and the card Stripe key', () => {
+    expect(cardCheckoutArmed({ CARD_CHECKOUT_ENABLED: '1', CARD_STRIPE_SECRET_KEY: 'rk_test_placeholder' })).toBe(true)
+    expect(cardCheckoutArmed({ CARD_CHECKOUT_ENABLED: ' 1 ', CARD_STRIPE_SECRET_KEY: 'rk_test_placeholder' })).toBe(true)
     for (const env of [
       {},
-      { STRIPE_SECRET_KEY: 'sk_test_placeholder' },
+      { CARD_STRIPE_SECRET_KEY: 'rk_test_placeholder' },
       { CARD_CHECKOUT_ENABLED: '1' },
-      { CARD_CHECKOUT_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_test_placeholder' },
-      { CARD_CHECKOUT_ENABLED: '0', STRIPE_SECRET_KEY: 'sk_test_placeholder' },
-      { CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: '  ' },
+      { CARD_CHECKOUT_ENABLED: 'true', CARD_STRIPE_SECRET_KEY: 'rk_test_placeholder' },
+      { CARD_CHECKOUT_ENABLED: '0', CARD_STRIPE_SECRET_KEY: 'rk_test_placeholder' },
+      { CARD_CHECKOUT_ENABLED: '1', CARD_STRIPE_SECRET_KEY: '  ' },
     ]) {
       expect(cardCheckoutArmed(env), JSON.stringify(env)).toBe(false)
     }
+  })
+
+  it('stays unarmed with only the main STRIPE_SECRET_KEY: that key is another Stripe account, never a fallback', () => {
+    expect(cardCheckoutArmed({ CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: 'sk_test_placeholder' })).toBe(false)
+    expect(
+      cardCheckoutArmed({ CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: 'sk_test_placeholder', CARD_STRIPE_SECRET_KEY: ' ' }),
+    ).toBe(false)
+    expect(cardBuyHref('ready', 'STRIPE_PAYMENT_LINK_CARD_READY', { CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: 'sk_test_placeholder' })).toBeNull()
   })
 })
 
@@ -271,11 +288,19 @@ describe('readReturnSession', () => {
     expect(retrieve).toHaveBeenCalledWith('cs_test_ret')
   })
 
+  it('reads the session back with the card key, the account that created it, never the main key', async () => {
+    retrieve.mockResolvedValue({ payment_status: 'paid', metadata: { card_tier: 'custom' } })
+    expect(await readReturnSession('cs_test_ret')).toEqual({ payment: 'paid', tier: 'custom' })
+    expect(getCardStripe).toHaveBeenCalled()
+    expect(getStripe).not.toHaveBeenCalled()
+    expect(wrongAccount).not.toHaveBeenCalled()
+  })
+
   it('is unknown, never paid, when Stripe cannot be read or is not configured', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     retrieve.mockRejectedValue(new Error('No such checkout.session'))
     expect(await readReturnSession('cs_test_ret')).toEqual({ payment: 'unknown', tier: null })
-    getStripe.mockReturnValue(null)
+    getCardStripe.mockReturnValue(null)
     expect(await readReturnSession('cs_test_ret')).toEqual({ payment: 'unknown', tier: null })
   })
 })
@@ -284,15 +309,15 @@ describe('cardBuyHref', () => {
   const LEGACY = 'STRIPE_PAYMENT_LINK_CARD_READY'
 
   it('keeps the old link while checkout is not armed, even with the Stripe key set (merging arms nothing)', () => {
-    const env = { STRIPE_SECRET_KEY: 'sk_test_placeholder', [LEGACY]: 'https://buy.stripe.com/test_ready' }
+    const env = { CARD_STRIPE_SECRET_KEY: 'rk_test_placeholder', [LEGACY]: 'https://buy.stripe.com/test_ready' }
     expect(cardBuyHref('ready', LEGACY, env)).toBe('https://buy.stripe.com/test_ready')
-    expect(cardBuyHref('ready', LEGACY, { STRIPE_SECRET_KEY: 'sk_test_placeholder' })).toBeNull()
+    expect(cardBuyHref('ready', LEGACY, { CARD_STRIPE_SECRET_KEY: 'rk_test_placeholder' })).toBeNull()
   })
 
   it('uses the checkout route once armed, even with an old link present', () => {
     const env = {
       CARD_CHECKOUT_ENABLED: '1',
-      STRIPE_SECRET_KEY: 'sk_test_placeholder',
+      CARD_STRIPE_SECRET_KEY: 'rk_test_placeholder',
       [LEGACY]: 'https://buy.stripe.com/test_ready',
     }
     expect(cardBuyHref('ready', LEGACY, env)).toBe('/api/cards/checkout?tier=ready')
@@ -306,7 +331,7 @@ describe('cardBuyHref', () => {
       'https://buy.stripe.com/test_ready',
     )
     expect(cardBuyHref('ready', LEGACY, { [LEGACY]: 'https://evil.example/pay' })).toBeNull()
-    expect(cardBuyHref('ready', LEGACY, { CARD_CHECKOUT_ENABLED: '1', STRIPE_SECRET_KEY: '  ' })).toBeNull()
+    expect(cardBuyHref('ready', LEGACY, { CARD_CHECKOUT_ENABLED: '1', CARD_STRIPE_SECRET_KEY: '  ' })).toBeNull()
   })
 
   it('builds encoded query strings', () => {
