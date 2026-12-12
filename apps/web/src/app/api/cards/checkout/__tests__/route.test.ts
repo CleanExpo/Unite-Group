@@ -1,10 +1,11 @@
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// UNI-3855. The Stripe SDK is never called: getStripe returns a fake whose sessions.create records its input.
+// UNI-3855. The Stripe SDK is never called: getCardStripe returns a fake whose sessions.create records its input.
 const create = vi.hoisted(() => vi.fn())
 const getStripe = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/integrations/stripe/client', () => ({ getStripe }))
+const getCardStripe = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/integrations/stripe/client', () => ({ getStripe, getCardStripe }))
 
 import { GET } from '../route'
 
@@ -16,9 +17,11 @@ const get = (query: string, headers: Record<string, string> = {}) =>
 beforeEach(() => {
   vi.stubEnv('STRIPE_GST_TAX_RATE_ID', 'txr_test_gst10')
   vi.stubEnv('CARD_CHECKOUT_ENABLED', '1')
-  vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_placeholder')
+  vi.stubEnv('CARD_STRIPE_SECRET_KEY', 'rk_test_placeholder')
+  vi.stubEnv('STRIPE_SECRET_KEY', 'sk_test_main_account_placeholder')
   create.mockReset().mockResolvedValue({ url: STRIPE_URL })
-  getStripe.mockReset().mockReturnValue({ checkout: { sessions: { create } } })
+  getCardStripe.mockReset().mockReturnValue({ checkout: { sessions: { create } } })
+  getStripe.mockReset()
 })
 afterEach(() => {
   vi.unstubAllEnvs()
@@ -27,16 +30,24 @@ afterEach(() => {
 
 describe('GET /api/cards/checkout', () => {
   it.each([
-    ['the flag is unset', undefined, 'sk_test_placeholder'],
-    ['the flag is not exactly 1', 'true', 'sk_test_placeholder'],
-    ['the Stripe key is unset', '1', ''],
+    ['the flag is unset', undefined, 'rk_test_placeholder'],
+    ['the flag is not exactly 1', 'true', 'rk_test_placeholder'],
+    ['the card Stripe key is unset (the main STRIPE_SECRET_KEY is no fallback)', '1', ''],
   ])('answers 404 and creates no session while %s (dormant by default)', async (_n, flag, key) => {
     if (flag === undefined) vi.stubEnv('CARD_CHECKOUT_ENABLED', undefined)
     else vi.stubEnv('CARD_CHECKOUT_ENABLED', flag)
-    vi.stubEnv('STRIPE_SECRET_KEY', key)
+    vi.stubEnv('CARD_STRIPE_SECRET_KEY', key)
     const res = await get('?tier=ready')
     expect(res.status).toBe(404)
     expect(create).not.toHaveBeenCalled()
+    expect(getStripe).not.toHaveBeenCalled()
+    expect(getCardStripe).not.toHaveBeenCalled()
+  })
+
+  it('creates the session through the card key client, never the main key client', async () => {
+    const res = await get('?tier=custom')
+    expect(res.status).toBe(303)
+    expect(getCardStripe).toHaveBeenCalled()
     expect(getStripe).not.toHaveBeenCalled()
   })
 
@@ -82,7 +93,7 @@ describe('GET /api/cards/checkout', () => {
   })
 
   it('sends the buyer back to the order page enquiry form when Stripe is not configured', async () => {
-    getStripe.mockReturnValue(null)
+    getCardStripe.mockReturnValue(null)
     const res = await get('?tier=ready', { host: 'evil.example' })
     expect(res.status).toBe(303)
     expect(res.headers.get('location')).toBe('https://unite-group.in/cards/order?checkout=unavailable#enquire')

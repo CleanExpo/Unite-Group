@@ -19,7 +19,7 @@ import s from './order.module.css'
 
 /**
  * The two card tiers (Phill, 23/10/2026, renamed with round counts 02/11/2026). Prices are AUD, one-off, GST included.
- * A tier is shown, with its price, only while it can be bought: STRIPE_SECRET_KEY is set (checkout route, UNI-3855),
+ * A tier is shown, with its price, only while it can be bought: card checkout is armed (cardCheckoutArmed, UNI-3855),
  * or else its old Stripe Payment Link is still set (fallback). paymentLinkEnv names that fallback only.
  */
 export const CARD_TIERS = [

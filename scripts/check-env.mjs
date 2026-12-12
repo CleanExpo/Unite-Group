@@ -155,6 +155,12 @@ const REGISTRY = [
     hint: 'Stripe secret key for billing — value: old unite-group Vercel project',
   },
   {
+    name: 'CARD_STRIPE_SECRET_KEY',
+    tier: 'integration',
+    packages: ['web'],
+    hint: 'Business Card checkout key (UNI-3855): restricted key in the Stripe account that sells Unite-Group products, with Checkout Sessions read and write (the thanks page reads the session back with this key). Arms card checkout with CARD_CHECKOUT_ENABLED=1; STRIPE_SECRET_KEY is another account and never a fallback — value: Vercel unite-group Production (Sensitive)',
+  },
+  {
     name: 'STRIPE_WEBHOOK_SECRET',
     tier: 'integration',
     packages: ['web'],

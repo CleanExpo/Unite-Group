@@ -43,13 +43,20 @@ export const CHECKOUT_PRODUCTS: Record<CheckoutTier, { name: string; description
 export const MAX_STAFF_CARDS_PER_PAYMENT = 100
 
 /**
+ * The one name of the card checkout's Stripe key (UNI-3855): a restricted key in the Stripe account that sells Unite-Group
+ * products. The arming rule below and the card Stripe client (getCardStripe) both read this name. STRIPE_SECRET_KEY is a
+ * different Stripe account and is never a fallback for it.
+ */
+export const CARD_STRIPE_KEY_ENV = 'CARD_STRIPE_SECRET_KEY'
+
+/**
  * The arming flag for code-created checkout (nexus-conventions "dormant by default"): merging arms nothing. Checkout
- * runs only when CARD_CHECKOUT_ENABLED is exactly "1" AND STRIPE_SECRET_KEY is set. Off, every buy button keeps its
- * old Payment Link (or stays hidden) and the route answers 404 without calling Stripe. Turning it on is Phill's go-live
- * step, after STRIPE_GST_TAX_RATE_ID is set and the webhook listens for checkout.session.async_payment_succeeded.
+ * runs only when CARD_CHECKOUT_ENABLED is exactly "1" AND CARD_STRIPE_SECRET_KEY is set. Off, every buy button keeps
+ * its old Payment Link (or stays hidden) and the route answers 404 without calling Stripe. Turning it on is Phill's
+ * go-live step, after STRIPE_GST_TAX_RATE_ID is set and the webhook listens for checkout.session.async_payment_succeeded.
  */
 export function cardCheckoutArmed(env: Record<string, string | undefined> = process.env): boolean {
-  return env.CARD_CHECKOUT_ENABLED?.trim() === '1' && Boolean(env.STRIPE_SECRET_KEY?.trim())
+  return env.CARD_CHECKOUT_ENABLED?.trim() === '1' && Boolean(env[CARD_STRIPE_KEY_ENV]?.trim())
 }
 
 /** The public route that creates a Checkout Session and redirects to Stripe. */
@@ -66,7 +73,7 @@ export function checkoutHref(tier: CheckoutTier, params: Record<string, string |
 
 /**
  * Where a buy button for this tier points, or null when the tier cannot be bought online right now.
- * Armed (cardCheckoutArmed: CARD_CHECKOUT_ENABLED=1 and STRIPE_SECRET_KEY set), every tier goes through the checkout
+ * Armed (cardCheckoutArmed: CARD_CHECKOUT_ENABLED=1 and CARD_STRIPE_SECRET_KEY set), every tier goes through the checkout
  * route. Not armed, the old Payment Link env value, when still set, keeps sales exactly as before this change (the
  * webhook still records those payments by their plink_ id). Neither: hidden.
  */
