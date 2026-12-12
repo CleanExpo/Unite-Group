@@ -69,6 +69,18 @@ describe('GET /api/health/cards', () => {
     expect(body.env.MAILTRAP_API_KEY).toBe(false)
   })
 
+  it('reports the card account key and its webhook secret, which the card checkout and its webhook need (UNI-3855)', async () => {
+    expect(CARD_ENV_NAMES).toContain('CARD_STRIPE_SECRET_KEY')
+    expect(CARD_ENV_NAMES).toContain('CARD_STRIPE_WEBHOOK_SECRET')
+    vi.stubEnv('CARD_STRIPE_WEBHOOK_SECRET', SENTINEL)
+    const res = await GET()
+    const raw = await res.clone().text()
+    const { env } = await res.json()
+    expect(raw).not.toContain(SENTINEL)
+    expect(env.CARD_STRIPE_WEBHOOK_SECRET).toBe(true)
+    expect(env.CARD_STRIPE_SECRET_KEY).toBe(false)
+  })
+
   it('reads a placeholder or blank env value as not set', async () => {
     vi.stubEnv('MAILTRAP_API_KEY', 'your-key-here')
     vi.stubEnv('STRIPE_WEBHOOK_SECRET', '   ')

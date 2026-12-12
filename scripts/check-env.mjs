@@ -161,6 +161,12 @@ const REGISTRY = [
     hint: 'Business Card checkout key (UNI-3855): restricted key in the Stripe account that sells Unite-Group products, with Checkout Sessions read and write (the thanks page reads the session back with this key). Arms card checkout with CARD_CHECKOUT_ENABLED=1; STRIPE_SECRET_KEY is another account and never a fallback — value: Vercel unite-group Production (Sensitive)',
   },
   {
+    name: 'CARD_STRIPE_WEBHOOK_SECRET',
+    tier: 'integration',
+    packages: ['web'],
+    hint: 'Signing secret of the card account webhook (UNI-3855): in the Stripe account that sells Unite-Group products, add an endpoint for /api/webhooks/stripe-cards listening for checkout.session.completed and checkout.session.async_payment_succeeded, and copy its signing secret here. STRIPE_WEBHOOK_SECRET belongs to another account and is never a fallback — value: Vercel unite-group Production (Sensitive)',
+  },
+  {
     name: 'STRIPE_WEBHOOK_SECRET',
     tier: 'integration',
     packages: ['web'],

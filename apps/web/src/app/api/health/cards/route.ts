@@ -24,6 +24,9 @@ export const CARD_ENV_NAMES = [
   'STRIPE_PAYMENT_LINK_CARD_EXTRA_BUSINESS',
   'STRIPE_PAYMENT_LINK_CARD_NFC_TAP',
   'STRIPE_WEBHOOK_SECRET',
+  // The card checkout's own Stripe account (UNI-3855): its key, and the signing secret of /api/webhooks/stripe-cards.
+  'CARD_STRIPE_SECRET_KEY',
+  'CARD_STRIPE_WEBHOOK_SECRET',
   'MAILTRAP_API_KEY',
 ] as const
 
