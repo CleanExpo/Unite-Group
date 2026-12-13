@@ -158,7 +158,7 @@ const REGISTRY = [
     name: 'CARD_STRIPE_SECRET_KEY',
     tier: 'integration',
     packages: ['web'],
-    hint: 'Business Card checkout key (UNI-3855): restricted key in the Stripe account that sells Unite-Group products, with Checkout Sessions read and write (the thanks page reads the session back with this key). Arms card checkout with CARD_CHECKOUT_ENABLED=1; STRIPE_SECRET_KEY is another account and never a fallback — value: Vercel unite-group Production (Sensitive)',
+    hint: 'Business Card checkout key (UNI-3855): restricted key in the Stripe account that sells Unite-Group products, with Checkout Sessions read and write (the thanks page reads the session back with this key; /api/health/cards card_key_reads_checkout_sessions confirms read access). Arms card checkout with CARD_CHECKOUT_ENABLED=1; STRIPE_SECRET_KEY is another account and never a fallback — value: Vercel unite-group Production (Sensitive)',
   },
   {
     name: 'CARD_STRIPE_WEBHOOK_SECRET',
