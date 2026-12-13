@@ -1,15 +1,15 @@
 // POST /api/webhooks/stripe — Stripe webhook receiver (UNI-2328).
 //
-// Verifies the Stripe signature, then idempotently persists the event to the
-// `stripe_events` ledger. The one domain dispatch is a paid living-card checkout
-// (lib/cards/paid-order), which writes a card_orders row and sends one alert.
-// Register this endpoint in the Stripe dashboard to obtain STRIPE_WEBHOOK_SECRET.
+// Verifies the Stripe signature, then hands the event to lib/integrations/stripe/webhook-events, which
+// idempotently persists it to the `stripe_events` ledger and records a paid living-card checkout
+// (lib/cards/paid-order). Register this endpoint in the Stripe dashboard to obtain STRIPE_WEBHOOK_SECRET.
+// This route serves the STRIPE_SECRET_KEY account only. The card account has its own route,
+// /api/webhooks/stripe-cards (UNI-3855), because each account signs its events with its own secret.
 
 import { NextRequest, NextResponse } from 'next/server'
 import type Stripe from 'stripe'
 import { getStripe } from '@/lib/integrations/stripe/client'
-import { createServiceClient } from '@/lib/supabase/service'
-import { recordPaidCardOrder } from '@/lib/cards/paid-order'
+import { acceptVerifiedStripeEvent } from '@/lib/integrations/stripe/webhook-events'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs' // signature verification needs the Node crypto runtime
@@ -36,31 +36,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'invalid_signature' }, { status: 400 })
   }
 
-  // Idempotency: UNIQUE(stripe_event_id) lets Postgres adjudicate Stripe's
-  // at-least-once retries (23505 == duplicate == already accepted).
-  const admin = createServiceClient()
-  const { error } = await admin.from('stripe_events').insert({
-    stripe_event_id: event.id,
-    type: event.type,
-    api_version: event.api_version,
-    livemode: event.livemode,
-    payload: event,
-  })
-
-  const duplicate = !!error && (error as { code?: string }).code === '23505'
-  if (error && !duplicate) {
-    console.error('[webhooks/stripe] persist failed:', error.message)
-    return NextResponse.json({ error: 'event_persist_failed' }, { status: 500 })
-  }
-
-  // Runs on a redelivery too: if the first attempt saved the event but failed to write the order,
-  // the retry must still record it. UNIQUE(stripe_session_id) keeps a true repeat to one row, one email.
-  try {
-    await recordPaidCardOrder(admin, event)
-  } catch (err) {
-    console.error('[webhooks/stripe] card order failed:', err instanceof Error ? err.message : err)
-    return NextResponse.json({ error: 'order_record_failed' }, { status: 500 })
-  }
-
-  return NextResponse.json(duplicate ? { received: true, idempotent: true } : { received: true }, { status: 200 })
+  return acceptVerifiedStripeEvent(event, 'webhooks/stripe')
 }
