@@ -14,11 +14,11 @@ Primary navigation
 Search docs
 Suggested
 responses create reasoning_effort realtime prompt caching
-Overview Models Agents Tools Audio & voice Production API reference
+Overview Models Agents Tools Audio & voice Production Training API reference
 Docs Models
 Get started
 Quickstart
-Using GPT-6.2
+Using GPT-6.3
 Key concepts
 API credits for ChatGPT subscribers
 Core concepts
@@ -29,9 +29,12 @@ Background mode
 Streaming
 WebSocket mode
 Mid-turn steering
+Persistent reasoning
 Multi-agent
 Webhooks
 File inputs
+Audio understanding
+Video understanding
 Compaction
 Counting tokens
 SDKs and CLI
@@ -47,20 +50,13 @@ Supported countries
 OpenAI Crawlers
 Terms and policies
 Legacy APIs
-Agent Builder Overview
-Migration guide
-Node reference
-Safety in building agents
-Evals Getting started
-Working with evals
-Prompt optimizer
-External models
-Graders
+Migrate from Agent Builder
+Migrate from Evals
 Fine-tuning Optimization cycle
 Supervised fine-tuning
 Vision fine-tuning
-Direct preference optimization
 Best practices
+Graders
 Assistants API Migration guide
 Model catalog
 Choose a model
@@ -99,6 +95,7 @@ Architecture
 Configuring Agents
 Sessions Run and continue sessions
 Events and items
+Memory and history
 Manage sessions
 Scheduled automations
 Automatic review
@@ -135,10 +132,10 @@ Integrations and observability
 Evaluate agent workflows
 ChatKit
 Overview
+Server setup
 Customize
 Widgets
 Actions
-Advanced integrations
 Search and retrieval
 Web search
 File search
@@ -159,6 +156,7 @@ Apply Patch
 Code interpreter
 Media
 Image generation
+Video understanding
 GPT-Live
 Getting started
 Prompting
@@ -184,6 +182,7 @@ WebSockets
 Telephony and SIP
 Server-side controls
 Audio processing
+Audio understanding
 File transcription
 Live transcription
 Live translation
@@ -243,10 +242,16 @@ SPIFFE
 Idira
 IP egress ranges
 Operations
+Health alerts
 Rate limits
 Spend limits
 Admin APIs
 Error codes
+Training
+Agents API
+GPT-Live
+Decisions API
+Security and Guardrails
 Docs Overview
 Core concepts
 Plugin architecture
@@ -277,6 +282,7 @@ Guides
 UI guidelines
 Optimize Metadata
 Submit a Claude Code plugin
+Widget origin migration
 Security & Privacy
 Troubleshooting
 Resources
@@ -287,6 +293,7 @@ Plugin UI reference
 Checkout API reference
 Identity
 On your website
+In your iOS or Android app
 In your ChatGPT plugin
 Account security notification
 ChatGPT plan usage
@@ -322,21 +329,16 @@ Campaign Management
 Bidding & Budgets
 Targeting
 Product Feeds
+Upload creative assets
 Hotel Feeds (limited beta)
 Conversion Tracking
 Reporting
+Insights queries
 Troubleshooting
 Account Management
 API Reference
+Introduction
 Authentication
-Ad Account
-Audit Logs
-Campaigns
-Ad Groups
-Ads
-Insights
-Files
-Conversion Setup
 Get started
 Trigger workspace agent runs
 Authenticate with Workspace Agent access tokens
@@ -454,6 +456,7 @@ Environments
 Modes
 Local environments
 Git worktrees
+Dev box
 Codex Cloud
 Cloud environments
 Build with Codex
@@ -535,6 +538,7 @@ Codex security cookbook
 Remote connections
 Workspace model availability
 Advanced deployment
+Overview
 Amazon Bedrock
 Google Cloud
 GovCloud deployment
@@ -598,11 +602,11 @@ Company blog
 Developer blog
 Docs Showcase
 Recent
+Evaluating and tuning GPT-Live conversations with Audio Understanding
 Production monitoring with Codex
 Building security review into your SDLC with Codex Security
 How I stay in the flow with Ultrafast
 Time awareness and async input for personal agents
-Prompting GPT-Live for languages and regional accents
 Topics
 General
 API
@@ -659,8 +663,8 @@ Browse models and compare their capabilities.
 Compare models
 Flagship models
 Compare capabilities and specifications.
-GPT-6.2 Astra
-Our most capable model for your hardest projects, from start to finish.
+GPT-6.3 Astra
+Our flagship model for your hardest projects
 GPT-6.2 Sol
 Our go-to model for everyday work, from coding to powering agents at scale.
 GPT-6.1 Terra
@@ -681,13 +685,9 @@ Realtime & audio
 Models for realtime, speech, and audio workflows.
 GPT-Live-1.1
 Full-duplex voice model for multilingual conversations.
-GPT-Live-1
-Our premier model for natural, expressive voice conversations with smooth interruption handling.
 GPT-Realtime-2.1
 Reasoning model with tool use
 GPT-Realtime-2.1 mini
-Reasoning model with tool use
-GPT-Realtime-2
 Reasoning model with tool use
 GPT-Realtime-Translate
 Streaming speech-to-speech translation model
@@ -726,6 +726,8 @@ text-embedding-ada-002
 Older embedding model
 More models
 Diverse models for a variety of tasks.
+GPT-6.2 Astra
+A reasoning model for coding, computer use, and document editing.
 GPT-6 Astra
 A reasoning model for complex coding and professional work.
 GPT-6.1 Sol
@@ -764,17 +766,23 @@ GPT-Image-2
 Deprecated
 State-of-the-art image generation model
 GPT Image 1.5
-Deprecated
-Our previous image generation model
+Shut down
+Retired image generation model
 chatgpt-image-latest
-Deprecated
-Previous image model used in ChatGPT.
+Shut down
+Retired image generation model
 GPT Image 1
 Shut down
 Retired image generation model
 GPT Image 1 mini
+Shut down
+Retired image generation model
+GPT-Live-1
 Deprecated
-A cost-efficient version of GPT Image 1
+Full-duplex voice model for natural conversations with smooth interruption handling.
+GPT-Realtime-2
+Deprecated
+Reasoning model with tool use
 GPT-Realtime
 Deprecated
 Model capable of realtime text and audio inputs and outputs
@@ -836,22 +844,22 @@ GPT-5.1
 Deprecated
 The best model for coding and agentic tasks with configurable reasoning effort
 GPT-5
-Deprecated
+Shut down
 Previous intelligent reasoning model for coding and agentic tasks with configurable reasoning effort
 GPT-5 mini
-Deprecated
+Shut down
 Strong intelligence for cost sensitive, low latency, high volume workloads
 GPT-5 nano
-Deprecated
+Shut down
 Fastest, most cost-efficient version of GPT-5
 GPT-5 pro
-Deprecated
+Shut down
 Version of GPT-5 that produces smarter and more precise responses
 o3-pro
-Deprecated
+Shut down
 Version of o3 with more compute for better responses
 o3
-Deprecated
+Shut down
 Reasoning model for complex tasks, succeeded by GPT-5
 GPT-4.1
 Deprecated

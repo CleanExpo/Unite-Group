@@ -1,6 +1,24 @@
 Changelog · Apify Skip to content
 Changelog
 What's new at Apify?
+Dec 6, 2026
+Describe the job - Apify AI does the rest
+New
+Console
+In July, Apify AI made it easier to find the right Actor on Apify Store. Now it handles the whole job. Ask for what you need done, and Apify AI finds the right Actor, sets it up, and brings the results back to the chat, where you can keep working with them.
+What's new
+Compare before you choose: Apify AI compares Actors by price, rating, and the data they return, then recommends the best fit.
+Runs you approve: it fills in the input for you and asks for your approval before any paid run. You can follow each run's progress in the chat.
+Work with the results: filter, compare, summarize, or export the data, and ask follow-up questions.
+Schedules from the chat: ask Apify AI to run it again, for example on the 1st of every month.
+Saved conversations: come back to any chat and pick up where you left off.
+More ways to ask: voice input, file uploads, and a model switcher (Claude Haiku by default).
+Where to find it
+Open Apify AI from the Console menu, the Apify Store search bar, or the dashboard widget. There's nothing to set up. Actors are billed by their own pricing, the same as anywhere on Apify. Already working in Claude, ChatGPT, or Cursor? Apify MCP connectors give you the same tools there.
+For more information, see the docs   and the blog post   .
+Ask Apify AI  
+Milan Lepík
+Product Manager
 Nov 25, 2026
 Build and test with the local Actor runtime
 New
@@ -104,15 +122,6 @@ For anything without its own tool, the agent can look up and read data through t
 Get started
 Set up your client in the MCP configurator   .
 Patrik Braborec
-Product Manager
-Oct 6, 2026
-Find Actors by use case with new Store categories
-New
-Console
-Actor
-Actors are now grouped by use case, including Generate leads , Track products & prices , and Brand monitoring . Filter by industry, output type, target site, or Actor type, such as MCP server or open source. Apify assigns the categories. Publishers have nothing to update. Read how the categories work   .
-Less scrolling through thousands of Actors. Browse Store categories   .
-Marek Mouček
 Product Manager
 Show more changes
 We're making the web more programmable.

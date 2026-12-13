@@ -1,3 +1,10 @@
+---
+agent:
+instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+endpoint: https://exa.ai/docs/.well-known/search?q={query}
+method: GET
+documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
 > ## Documentation Index
 > Fetch the complete documentation index at: https://exa.ai/docs/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -9,13 +16,12 @@
 # Contents API
 > Extract text, highlights, and summaries from any URL.
 Exa Contents is a content extraction API that returns clean page content from URLs, handling JavaScript-rendered pages, PDFs, and complex layouts automatically.
-All contents features are also available in [Exa Search](https://exa.ai/docs/search/quickstart.md) for returned URLs, at no extra charge up to 10 results per search (\$1/1000 pages afterwards). We recommend using Search in this way instead of Contents for web search tool use cases.
+[Exa Search](https://exa.ai/docs/search/quickstart.md) includes contents for up to 10 results per request. Extra results cost \$1 per 1,000 results. Summaries cost \$1 per 1,000 pages on search types that support them, including within the first 10 results.
 > [!TIP]
 >
 > For search results feeding AI context, request `contents: { highlights: true }` on `/search` —
 > Exa sizes each result's excerpts to its relevance. See [Highlights](https://exa.ai/docs/search/highlights.md).
 ## Make your first request
-Pass one or more URLs or document IDs and request highlights for the parts relevant to your task. In HTTP requests, provide them in `ids`:
 ```python Python theme={null}
 from exa_py import Exa
 exa = Exa()
@@ -43,7 +49,7 @@ curl -s -X POST "https://api.exa.ai/contents" \
 -H "Content-Type: application/json" \
 -H "Authorization: Bearer $EXA_API_KEY" \
 -d '{
-"ids": ["https://exa.ai/blog/dynamic-highlights"],
+"urls": ["https://exa.ai/blog/dynamic-highlights"],
 "highlights": {
 "query": "token efficiency and quality results"
 }
@@ -108,7 +114,7 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/research-paper"],
+> "urls": ["https://example.com/research-paper"],
 > "highlights": {
 > "query": "methodology and results"
 > }
@@ -147,7 +153,7 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/technical-report"],
+> "urls": ["https://example.com/technical-report"],
 > "text": {
 > "maxCharacters": 10000
 > }
@@ -181,7 +187,7 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/company"],
+> "urls": ["https://example.com/company"],
 > "summary": {
 > "query": "Summarize the product, customers, and pricing"
 > }
@@ -193,7 +199,7 @@ Each item in `results` includes page metadata and the content view you requested
 >
 > ```json theme={null}
 > {
-> "ids": ["https://example.com/company"],
+> "urls": ["https://example.com/company"],
 > "summary": {
 > "schema": {
 > "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -222,17 +228,7 @@ Most requests should omit this field. Set it when stale page content would be un
 > [!NOTE]
 >
 > Repeated `maxAgeHours: 0` requests for the same page within 60 seconds can return the same copy of the page.
-> [accordion] Migrate from the deprecated livecrawl parameter
->
-> The `livecrawl` string parameter (`"always"`, `"preferred"`, `"fallback"`, `"never"`) is
-> [deprecated](https://exa.ai/docs/reference/deprecations.md#livecrawl) in favor of `maxAgeHours`. Do not send both.
->
-> | Old `livecrawl` value | Equivalent |
-> | - | - |
-> | `"always"` | `maxAgeHours: 0` |
-> | `"never"` | `maxAgeHours: -1` |
-> | `"fallback"` | Omit `maxAgeHours` |
-> | `"preferred"` | No direct equivalent; use a low value such as `maxAgeHours: 1` |
+If you use `livecrawl`, see [how to switch to `maxAgeHours`](https://exa.ai/docs/reference/deprecations#livecrawl).
 ## Crawl subpages
 `contents.subpages` and `contents.subpageTarget` are [deprecated on Search](https://exa.ai/docs/reference/deprecations.md#search-subpages). Pass the Search result URLs to `/contents` to crawl their subpages.
 Set `subpages` to follow links from each starting URL. Add `subpageTarget` when you want Exa to prioritize particular site sections:
@@ -259,7 +255,7 @@ curl -s -X POST "https://api.exa.ai/contents" \
 -H "Content-Type: application/json" \
 -H "Authorization: Bearer $EXA_API_KEY" \
 -d '{
-"ids": ["https://docs.example.com"],
+"urls": ["https://docs.example.com"],
 "subpages": 10,
 "subpageTarget": ["api", "reference", "guides"],
 "highlights": true
