@@ -8,11 +8,16 @@
 // carries none. Idempotency is the UNIQUE(stripe_session_id) constraint, not a timer: a redelivered
 // event inserts nothing and so sends nothing. Tier orders count only from the listed card Payment Links
 // (STRIPE_CARD_PAYMENT_LINK_IDS); the price match alone never creates an order.
+// UNI-3855: a session from our own checkout route carries metadata.card_tier (ready | custom | extra) and is
+// classified by that first, with the amount still checked; the Payment Link rules above remain the fallback.
+// checkout.session.async_payment_succeeded is handled like a paid completion, so a delayed payment method records
+// its order when the money arrives. The Stripe webhook endpoint must be subscribed to that event as well.
 
 import type Stripe from 'stripe'
 
 import { CARD_EXTRA_BUSINESS, CARD_TIERS } from '@/app/cards/order/order-view'
 import { provisionCardOrder } from '@/lib/card/staff-provisioning'
+import { isCheckoutTier } from '@/lib/cards/products'
 import { leadAlertEmailTo, mailtrapFromEmail, sendEmail } from '@/lib/integrations/mailtrap'
 import type { createServiceClient } from '@/lib/supabase/service'
 
@@ -80,6 +85,24 @@ function extraBusinessQuantity(session: Pick<Stripe.Checkout.Session, 'amount_to
   return Number.isInteger(quantity) && quantity >= 1 ? quantity : null
 }
 
+/**
+ * The purchase a checkout-route session names in metadata.card_tier (set only by lib/cards/checkout with our secret key,
+ * and the event is signature-verified). null when the session carries no card tier (a Payment Link session). The amount
+ * must still match: a tier's exact price, or a whole number of staff cards; otherwise 'mismatch' and nothing is recorded.
+ */
+export function purchaseFromMetadata(
+  session: Pick<Stripe.Checkout.Session, 'metadata' | 'amount_total' | 'currency'>,
+): CardPurchase | 'mismatch' | null {
+  const named = session.metadata?.card_tier
+  if (!isCheckoutTier(named)) return null
+  if (named === 'extra') {
+    const quantity = extraBusinessQuantity(session)
+    return quantity ? { kind: 'extra_business', quantity } : 'mismatch'
+  }
+  const tier = matchCardTier(session)
+  return tier && tier.id === named ? { kind: 'tier', tier } : 'mismatch'
+}
+
 /** client_reference_id when the payment link carried one, else the checkout session id. */
 export function cardOrderReference(session: Pick<Stripe.Checkout.Session, 'id' | 'client_reference_id'>): string {
   return session.client_reference_id?.trim() || session.id
@@ -92,12 +115,31 @@ export type PaidOrderOutcome = 'created' | 'duplicate' | 'ignored'
  * webhook answers 500 and Stripe retries. An email problem never throws.
  */
 export async function recordPaidCardOrder(admin: Admin, event: Stripe.Event): Promise<PaidOrderOutcome> {
-  if (event.type !== 'checkout.session.completed') return 'ignored'
+  // A delayed payment method (UNI-3855 review: the checkout leaves methods to the Stripe dashboard) completes the
+  // checkout unpaid, then sends checkout.session.async_payment_succeeded once the money arrives. Both events go through
+  // here; UNIQUE(stripe_session_id) keeps it to one order whichever arrives, and an unpaid completion records nothing.
+  if (event.type !== 'checkout.session.completed' && event.type !== 'checkout.session.async_payment_succeeded') return 'ignored'
   const session = event.data?.object as Stripe.Checkout.Session | undefined
-  if (!session || session.payment_status !== 'paid') return 'ignored'
-  // Classify by Payment Link first: the add-on link is add-on only, every other link is tier only.
+  if (!session) return 'ignored'
+  if (session.payment_status !== 'paid') {
+    if (event.type === 'checkout.session.completed' && isCheckoutTier(session.metadata?.card_tier)) {
+      console.warn(
+        '[cards] card checkout completed with payment still processing: the order is recorded on checkout.session.async_payment_succeeded',
+      )
+    }
+    return 'ignored'
+  }
+  // A session our checkout route created (UNI-3855) names its tier in metadata: that wins. Otherwise classify by
+  // Payment Link, so links already handed out still record: the add-on link is add-on only, every other link is tier only.
   let purchase: CardPurchase
-  if (isExtraBusinessLink(session)) {
+  const fromMetadata = purchaseFromMetadata(session)
+  if (fromMetadata === 'mismatch') {
+    console.warn('[cards] paid checkout session named a card tier its amount does not match: not recorded')
+    return 'ignored'
+  }
+  if (fromMetadata) {
+    purchase = fromMetadata
+  } else if (isExtraBusinessLink(session)) {
     const quantity = extraBusinessQuantity(session)
     if (!quantity) {
       console.warn('[cards] paid session on the extra-business link did not match a whole number of A$199 staff cards: not recorded')

@@ -58,13 +58,13 @@ describe('/cards/thanks server render', () => {
 
   it('renders the fallback message, not an error, when the session id is missing', async () => {
     const html = await renderLikeNext({})
-    expect(html).toContain('this page did not get your order reference')
+    expect(html).toContain('This page did not get your order reference')
     expect(html).not.toContain('<form')
   })
 
   it('shows nothing from a forged session id', async () => {
     const html = await renderLikeNext({ session_id: '<script>alert(1)</script>' })
     expect(html).not.toContain('alert(1)')
-    expect(html).toContain('this page did not get your order reference')
+    expect(html).toContain('This page did not get your order reference')
   })
 })

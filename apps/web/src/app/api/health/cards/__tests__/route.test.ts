@@ -2,9 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/supabase/server', () => ({ getUser: vi.fn() }))
 vi.mock('@/lib/supabase/service', () => ({ createServiceClient: vi.fn() }))
+// The main-account client must never be used by this route: calling it throws.
+vi.mock('@/lib/integrations/stripe/client', () => ({
+  getCardStripe: vi.fn(() => null),
+  getStripe: vi.fn(() => {
+    throw new Error('main Stripe account used by the card health check')
+  }),
+}))
 
 import { getUser } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
+import { getCardStripe, getStripe } from '@/lib/integrations/stripe/client'
 import { CARD_ENV_NAMES, GET, INTAKE_PAYLOAD_COLUMNS } from '../route'
 
 // hasPrivateAccess is deliberately NOT mocked: founder identity is part of what this suite proves.
@@ -41,6 +49,7 @@ describe('GET /api/health/cards', () => {
     for (const name of CARD_ENV_NAMES) vi.stubEnv(name, '')
     ;(getUser as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ id: FOUNDER, email: 'founder@example.invalid' })
     db(() => null)
+    vi.mocked(getCardStripe).mockReturnValue(null)
   })
   afterEach(() => vi.unstubAllEnvs())
 
@@ -67,6 +76,18 @@ describe('GET /api/health/cards', () => {
     expect(body.env.STRIPE_WEBHOOK_SECRET).toBe(true)
     expect(body.env.STRIPE_CARD_PAYMENT_LINK_IDS).toBe(true)
     expect(body.env.MAILTRAP_API_KEY).toBe(false)
+  })
+
+  it('reports the card account key and its webhook secret, which the card checkout and its webhook need (UNI-3855)', async () => {
+    expect(CARD_ENV_NAMES).toContain('CARD_STRIPE_SECRET_KEY')
+    expect(CARD_ENV_NAMES).toContain('CARD_STRIPE_WEBHOOK_SECRET')
+    vi.stubEnv('CARD_STRIPE_WEBHOOK_SECRET', SENTINEL)
+    const res = await GET()
+    const raw = await res.clone().text()
+    const { env } = await res.json()
+    expect(raw).not.toContain(SENTINEL)
+    expect(env.CARD_STRIPE_WEBHOOK_SECRET).toBe(true)
+    expect(env.CARD_STRIPE_SECRET_KEY).toBe(false)
   })
 
   it('reads a placeholder or blank env value as not set', async () => {
@@ -147,5 +168,94 @@ describe('GET /api/health/cards', () => {
     expect(body.env.MAILTRAP_API_KEY).toBe(true)
     expect(body.schema_checked).toBe(false)
     expect(body.card_order_emails_table).toBe(false)
+  })
+})
+
+// UNI-3932: can the card key read Checkout Sessions? The thanks page reads the buyer's session back with it.
+describe('GET /api/health/cards, card key read check', () => {
+  /** A card client whose one-item list resolves with `result` or throws it. */
+  function cardList(result: unknown, throws = false) {
+    const list = vi.fn(async () => {
+      if (throws) throw result
+      return result
+    })
+    vi.mocked(getCardStripe).mockReturnValue({ checkout: { sessions: { list } } } as never)
+    return list
+  }
+  const permissionError = Object.assign(new Error('The provided key does not have the required permissions'), {
+    type: 'StripePermissionError',
+    statusCode: 403,
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubEnv('FOUNDER_ALLOWED_USER_IDS', FOUNDER)
+    vi.stubEnv('FOUNDER_ALLOWED_EMAILS', '')
+    for (const name of CARD_ENV_NAMES) vi.stubEnv(name, '')
+    ;(getUser as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ id: FOUNDER, email: 'founder@example.invalid' })
+    db(() => null)
+    vi.mocked(getCardStripe).mockReturnValue(null)
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('without the card key: unchecked, and no Stripe call at all', async () => {
+    const body = await (await GET()).json()
+    expect(body.card_key_checked).toBe(false)
+    expect(body.card_key_reads_checkout_sessions).toBe(false)
+    expect(getStripe).not.toHaveBeenCalled()
+  })
+
+  it('a key that can read: checked and true, from a one-item list, with no session data in the answer', async () => {
+    const list = cardList({ object: 'list', data: [{ id: `cs_${SENTINEL}`, customer_details: { email: SENTINEL } }], has_more: true })
+    const res = await GET()
+    const raw = await res.clone().text()
+    const body = await res.json()
+    expect(list).toHaveBeenCalledTimes(1)
+    expect(list).toHaveBeenCalledWith({ limit: 1 })
+    expect(body.card_key_checked).toBe(true)
+    expect(body.card_key_reads_checkout_sessions).toBe(true)
+    expect(raw).not.toContain(SENTINEL)
+    expect(getStripe).not.toHaveBeenCalled()
+  })
+
+  it('a key without read permission (403): checked and false', async () => {
+    cardList(permissionError, true)
+    const res = await GET()
+    const raw = await res.clone().text()
+    const body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.card_key_checked).toBe(true)
+    expect(body.card_key_reads_checkout_sessions).toBe(false)
+    expect(raw).not.toContain('required permissions')
+  })
+
+  it.each([
+    ['a network failure', Object.assign(new Error(SENTINEL), { type: 'StripeConnectionError' })],
+    ['an invalid key (401)', Object.assign(new Error(SENTINEL), { type: 'StripeAuthenticationError', statusCode: 401 })],
+    ['a Stripe outage (500)', Object.assign(new Error(SENTINEL), { type: 'StripeAPIError', statusCode: 500 })],
+  ])('%s: unchecked, never read as a permission answer', async (_n, err) => {
+    cardList(err, true)
+    const res = await GET()
+    const raw = await res.clone().text()
+    const body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body.card_key_checked).toBe(false)
+    expect(body.card_key_reads_checkout_sessions).toBe(false)
+    expect(raw).not.toContain(SENTINEL)
+  })
+
+  it('refuses a non-founder before asking Stripe', async () => {
+    const list = cardList({ object: 'list', data: [], has_more: false })
+    ;(getUser as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ id: 'someone-else', email: 'x@example.invalid' })
+    expect((await GET()).status).toBe(403)
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('every leaf of the answer is still a boolean, whatever Stripe says', async () => {
+    for (const setup of [() => cardList({ object: 'list', data: [], has_more: false }), () => cardList(permissionError, true), () => cardList(new Error('x'), true)]) {
+      setup()
+      const body = await (await GET()).json()
+      expect(leaves(body).every((v) => typeof v === 'boolean')).toBe(true)
+    }
   })
 })

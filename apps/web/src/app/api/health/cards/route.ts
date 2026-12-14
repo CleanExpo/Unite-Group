@@ -7,10 +7,17 @@
 // watched before the founder-gated migrations are applied. schema_checked is false when the database could
 // not be asked at all (service key unset, network, permissions): the schema flags then mean "unknown", so an
 // outage cannot be mistaken for a migration that has not been applied.
+//
+// UNI-3932: card_key_reads_checkout_sessions says whether CARD_STRIPE_SECRET_KEY can read Checkout Sessions, which the
+// thanks page needs to read a buyer's session back. Stripe's restricted-key settings do not state that Write includes
+// Read, so the route asks Stripe: a one-item list needs read access, and a key without it gets 403
+// (StripePermissionError). card_key_checked is false when the key is unset or Stripe gave any other answer (network,
+// invalid key, outage), so those can never be mistaken for a permission answer. No session data is returned.
 
 import { NextResponse } from 'next/server'
 
 import { hasPrivateAccess } from '@/lib/auth/private-access'
+import { getCardStripe } from '@/lib/integrations/stripe/client'
 import { getUser } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 
@@ -24,6 +31,9 @@ export const CARD_ENV_NAMES = [
   'STRIPE_PAYMENT_LINK_CARD_EXTRA_BUSINESS',
   'STRIPE_PAYMENT_LINK_CARD_NFC_TAP',
   'STRIPE_WEBHOOK_SECRET',
+  // The card checkout's own Stripe account (UNI-3855): its key, and the signing secret of /api/webhooks/stripe-cards.
+  'CARD_STRIPE_SECRET_KEY',
+  'CARD_STRIPE_WEBHOOK_SECRET',
   'MAILTRAP_API_KEY',
 ] as const
 
@@ -42,6 +52,23 @@ export const INTAKE_PAYLOAD_COLUMNS = [
 const NOT_THERE = new Set(['42703', 'PGRST204', '42P01', 'PGRST205'])
 
 type Probe = 'exists' | 'missing' | 'unknown'
+
+type KeyRead = 'reads' | 'denied' | 'unknown'
+
+/** One read-only call with the card key: a one-item Checkout Sessions list. Only the outcome is kept. Never throws. */
+async function probeCardKeyRead(): Promise<KeyRead> {
+  const stripe = getCardStripe()
+  if (!stripe) return 'unknown'
+  try {
+    await stripe.checkout.sessions.list({ limit: 1 })
+    return 'reads'
+  } catch (err) {
+    const e = err as { type?: string; statusCode?: number }
+    if (e?.type === 'StripePermissionError' && e.statusCode === 403) return 'denied'
+    console.error('[health/cards] card key read check failed:', e?.type ?? 'unknown error')
+    return 'unknown'
+  }
+}
 
 function envSet(name: string): boolean {
   const value = process.env[name]?.trim()
@@ -77,6 +104,7 @@ export async function GET() {
 
   let columnProbes: Probe[] = INTAKE_PAYLOAD_COLUMNS.map(() => 'unknown')
   let tableProbe: Probe = 'unknown'
+  const keyRead = probeCardKeyRead()
   try {
     const admin = createServiceClient()
     ;[columnProbes, tableProbe] = await Promise.all([
@@ -92,5 +120,7 @@ export async function GET() {
     card_order_intakes_columns: Object.fromEntries(INTAKE_PAYLOAD_COLUMNS.map((column, i) => [column, columnProbes[i] === 'exists'])),
     card_order_emails_table: tableProbe === 'exists',
     schema_checked: ![...columnProbes, tableProbe].includes('unknown'),
+    card_key_reads_checkout_sessions: (await keyRead) === 'reads',
+    card_key_checked: (await keyRead) !== 'unknown',
   })
 }

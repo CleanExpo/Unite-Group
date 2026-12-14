@@ -27,6 +27,7 @@ import { BOT_LIMITS, buildLeadBotSystemPrompt, nextReply, readModelOutput, visit
 import { clientIp, isRateLimited } from '@/lib/bots/rate-limit'
 import { claimPublicAgentQuota, quotaRefusalResponse } from '@/lib/site-agent/quota'
 import { createServiceClient } from '@/lib/supabase/service'
+import { botProblem, type ProblemCode } from '@/lib/agent-surface/problem'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 30
@@ -36,6 +37,11 @@ const MODEL = ANTHROPIC_MODELS.HAIKU
 const QUOTA_SCOPE = 'bots:lead-follow-up'
 
 const UNAVAILABLE = { error: 'The demo bot is not available right now. You can send your details with the form instead.', fallback: 'form' } as const
+const INSTANCE = '/api/bots/lead-chat'
+
+function fail(status: number, code: ProblemCode, error: string, headers?: HeadersInit, fallback?: string) {
+  return botProblem({ status, code, detail: error, instance: INSTANCE, error, fallback, headers })
+}
 
 type ChatMessage = { role: 'user' | 'assistant'; content: string }
 
@@ -71,30 +77,27 @@ export async function POST(request: Request) {
   try {
     raw = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+    return fail(400, 'invalid_json', 'Invalid JSON body')
   }
 
   const parsed = parseBody(raw)
-  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
+  if (!parsed.ok) return fail(400, 'bad_request', parsed.error)
 
   if (isRateLimited(clientIp(request))) {
-    return NextResponse.json(
-      { error: 'Too many messages. Please wait a minute and try again.' },
-      { status: 429, headers: { 'Retry-After': '60' } },
-    )
+    return fail(429, 'rate_limited', 'Too many messages. Please wait a minute and try again.', { 'Retry-After': '60' })
   }
 
   const founderId = process.env.FOUNDER_USER_ID?.trim()
   if (!founderId) {
     console.error('[bots/lead-chat] FOUNDER_USER_ID not configured')
-    return NextResponse.json(UNAVAILABLE, { status: 503 })
+    return fail(503, 'unavailable', UNAVAILABLE.error, undefined, UNAVAILABLE.fallback)
   }
 
   let client: Anthropic
   try {
     client = getAIClient()
   } catch {
-    return NextResponse.json(UNAVAILABLE, { status: 503 })
+    return fail(503, 'unavailable', UNAVAILABLE.error, undefined, UNAVAILABLE.fallback)
   }
 
   // Durable daily ceiling + kill switch, before any model call. Fails closed, including when the
@@ -104,16 +107,13 @@ export async function POST(request: Request) {
     supabase = createServiceClient()
   } catch {
     console.error('[bots/lead-chat] service client unavailable')
-    return NextResponse.json(UNAVAILABLE, { status: 503 })
+    return fail(503, 'unavailable', UNAVAILABLE.error, undefined, UNAVAILABLE.fallback)
   }
   const quota = await claimPublicAgentQuota(supabase, founderId, QUOTA_SCOPE, 'chat')
   if (!quota.ok) {
     console.warn(`[bots/lead-chat] quota refused: ${quota.reason}`)
     const refusal = quotaRefusalResponse(quota.reason)
-    return NextResponse.json(UNAVAILABLE, {
-      status: refusal.status,
-      headers: { 'Retry-After': String(refusal.retryAfterSeconds) },
-    })
+    return fail(refusal.status, refusal.status === 429 ? 'rate_limited' : 'unavailable', UNAVAILABLE.error, { 'Retry-After': String(refusal.retryAfterSeconds) }, UNAVAILABLE.fallback)
   }
 
   const startedAt = Date.now()
@@ -128,7 +128,7 @@ export async function POST(request: Request) {
     })
   } catch {
     // Never pass provider internals to a public caller.
-    return NextResponse.json({ error: 'The demo bot could not answer just now. Please try again.' }, { status: 502 })
+    return fail(502, 'bad_gateway', 'The demo bot could not answer just now. Please try again.')
   }
 
   // Fail-soft by design: the one existing recorder (ai_usage_logs), no second metering store.

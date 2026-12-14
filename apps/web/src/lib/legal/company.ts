@@ -12,6 +12,16 @@
 
 export const COMPANY_NAME = 'Unite-Group Nexus Pty Ltd'
 
+/**
+ * Postal address as far as the ABR check on 25/10/2026 states it: Queensland,
+ * postcode 4305. No street is published there, so none is invented here.
+ */
+export const COMPANY_REGISTERED_ADDRESS = {
+  addressRegion: 'QLD',
+  postalCode: '4305',
+  addressCountry: 'AU',
+} as const
+
 /** The ABN verified on the ABR on 25/10/2026; used when COMPANY_ABN is unset, blank or invalid. */
 const VERIFIED_ABN = '95691477844'
 

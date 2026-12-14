@@ -132,9 +132,9 @@ const nextConfig = {
       destination: '/founder/command-centre',
       permanent: false,
     })),
-    // Go-live audit D11: the two obvious guesses a visitor types.
+    // Go-live audit D11: /terms is the guess for the terms page.
+    // /contact is a real page (the enquiry form). Do not redirect it back to /#contact.
     { source: '/terms', destination: '/terms-of-service', permanent: false },
-    { source: '/contact', destination: '/#contact', permanent: false },
     { source: '/privacy', destination: '/privacy-policy', permanent: false },
     { source: '/signup', destination: '/pricing', permanent: false },
     { source: '/auth/signup', destination: '/pricing', permanent: false },

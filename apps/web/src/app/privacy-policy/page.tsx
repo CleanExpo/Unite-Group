@@ -297,7 +297,7 @@ export default function PrivacyPolicyPage() {
               passed to the card owner by email.
             </li>
             <li>
-              Stripe, and our related company CARSI Pty Ltd, which processes card payments. Stripe collects your payment
+              Stripe, and {COMPANY}, which takes the card payment. Stripe collects your payment
               details at checkout; we do not see your full card number.
             </li>
             <li>Supabase, which hosts our database.</li>

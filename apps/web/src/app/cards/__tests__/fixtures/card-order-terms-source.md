@@ -7,7 +7,7 @@ Draft dated 25 October 2026.
 ## 1. Who we are
 
 1. Your card is supplied by Unite-Group Nexus Pty Ltd (ABN 95 691 477 844) ("we", "us").
-2. Payment is processed by our related company, CARSI Pty Ltd. That name appears on the checkout page and on your bank statement. Unite-Group Nexus Pty Ltd is responsible for your order and any refund.
+2. Payment is taken by Unite-Group Nexus Pty Ltd. The checkout page and your bank statement show Unite-Group Nexus. Unite-Group Nexus Pty Ltd is responsible for your order and any refund.
 3. When you pay, you agree to these terms. Please read them before you pay.
 
 ## 2. What you get
@@ -101,7 +101,7 @@ We supply only what this section lists. Anything else is quoted separately befor
 1. We use what you send us to make and host your card, reply to you and manage your order.
 2. People who view your card can send you an enquiry or feedback. Unite-Group Nexus Pty Ltd stores it and emails it to you. Our staff who look after the database can see it.
 3. We use cloud, email and payment providers to run your card. Your information is stored mainly in Australia (our database is in Sydney), but some of these providers may also handle it in other countries, such as the United States. We take reasonable steps to make sure these providers protect it the way Australian privacy law requires.
-4. Our related company CARSI Pty Ltd handles your payment and sees your payment details. We do not sell your personal information.
+4. Unite-Group Nexus Pty Ltd takes your payment and sees your payment details. We do not sell your personal information.
 5. You can ask what we hold about you, ask us to correct it, or ask us to delete it, by emailing contact@unite-group.in. We will delete it unless the law says we must keep it. Our privacy policy explains more, including how to complain and how we handle complaints.
 6. We keep order and enquiry records while your card is hosted and for 12 months after, then delete them, except records we must keep by law (such as tax records).
 

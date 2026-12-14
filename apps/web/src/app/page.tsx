@@ -4,16 +4,16 @@ import { PublicHome } from "@/public/home/public-home";
 import { entityJsonLd } from "@/lib/entity";
 import { publicPageMetadata } from "@/lib/page-metadata";
 
-// Rendered at request time, as before UNI-3756; the page no longer reads the session.
-export const dynamic = 'force-dynamic';
+// The public home does not read the session. The proxy caches this document.
+export const revalidate = 300;
 
 export const metadata: Metadata = publicPageMetadata({
   path: "/",
-  title: "Unite Group | Living business cards & growth for Australian businesses",
+  title: "Unite-Group Nexus | Video business cards and AI marketing",
   description:
-    "Living business cards, Starter plans and email signatures for businesses in Australia and New Zealand. One system to be found, impress and convert — with Margot as your AI guide.",
-  openGraphTitle: "Unite Group | Every business. One system.",
-  openGraphDescription: "Living business cards and clear growth paths for Australian businesses.",
+    "Unite-Group Nexus makes video business cards and does AI marketing for small businesses in Brisbane, Queensland, and across Australia and New Zealand. Living business cards, a Starter plan and email signatures, with Margot as your AI guide.",
+  openGraphTitle: "Unite-Group Nexus | Video business cards and AI marketing",
+  openGraphDescription: "Video business cards and AI marketing for small businesses in Brisbane and across Australia and New Zealand.",
 });
 
 export default async function RootPage() {

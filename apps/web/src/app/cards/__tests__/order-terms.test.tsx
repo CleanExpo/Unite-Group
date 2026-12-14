@@ -18,6 +18,7 @@ const render = (edition: string | null, referrer: string | null) =>
  * difference sat between <footer and </footer>); they were first
  * captured from origin/main when the footer still said 'ABN pending'; the ABN fallback is a separate, tested
  * change (company.test.ts), so the old label is mapped to the new one here.
+ * The hero film's at-rest frame is the 704px still (09/12/2026); the clip stays off until play.
  */
 const norm = (h: string) =>
   h
@@ -30,13 +31,16 @@ const norm = (h: string) =>
 const NAV_LOGO_PRELOAD = '<link rel="preload" as="image" href="/landing/logos/unite-group-nexus-mark.webp"/>'
 const SITE_NAV_ADDITION = () => norm(renderToStaticMarkup(createElement(SiteNav))).replace(NAV_LOGO_PRELOAD, '')
 
-/** The one terms addition, in the buy box. 'By paying' only while there is something to pay (PC-UG-FUNNEL-CHECK, J3). */
-const TERMS_ONLINE =
-  '<p class="_chosen">By paying you agree to our order terms. <a href="/cards/terms" class="_navLink">Order terms</a></p>'
-const TERMS_OFFLINE =
-  '<p class="_chosen">Our order terms apply when we build your card. <a href="/cards/terms" class="_navLink">Order terms</a></p>'
+/**
+ * The one terms addition, in the buy box. 'By paying' only while there is something to pay (PC-UG-FUNNEL-CHECK, J3).
+ * Privacy and Refunds sit beside Order terms (CARD-12, UNI-3848).
+ */
+const TERMS_LINKS =
+  '<a href="/cards/terms" class="_navLink">Order terms</a> <a href="/privacy-policy" class="_navLink">Privacy</a> <a href="/cards/terms#refunds" class="_navLink">Refunds</a>'
+const TERMS_ONLINE = `<p class="_chosen">By paying you agree to our order terms. ${TERMS_LINKS}</p>`
+const TERMS_OFFLINE = `<p class="_chosen">Our order terms apply when we build your card. ${TERMS_LINKS}</p>`
 const terms = (on: boolean) => (on ? TERMS_ONLINE : TERMS_OFFLINE)
-/** The CARSI Pty Ltd payment line under each Order button (UNI-3017). */
+/** The Unite-Group Nexus Pty Ltd payment line under each Order button (UNI-3843). */
 const PAYMENT_ADDITION = /<p class="_payEntity">[^<]*<\/p>/g
 /** The shared APP 5 notice, inside the enquiry form directly before the submit button. */
 const NOTICE_ADDITION = /<aside[^>]*data-collection-notice="card-enquiry"[^>]*>[\s\S]*?<\/aside>/

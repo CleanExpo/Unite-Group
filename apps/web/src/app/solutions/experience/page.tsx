@@ -4,6 +4,8 @@ import { PillarPage } from '@/public/pillar/pillar-page'
 import { publicPageMetadata } from '@/lib/page-metadata'
 import { PILLARS, pillarPath } from '@/lib/public-site'
 
+export const revalidate = 300
+
 const pillar = PILLARS.find((p) => p.slug === 'experience')!
 
 export const metadata: Metadata = publicPageMetadata({

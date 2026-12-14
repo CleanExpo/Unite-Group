@@ -19,7 +19,7 @@ beforeEach(() => {
 })
 
 describe('owner card routes for signed-out visitors', () => {
-  it.each(['/c/sam', '/c/sam-cleaning-2', '/c/sam/contact.vcf', '/c/sam/review'])('lets a signed-out visitor reach %s', async (p) => {
+  it.each(['/c/sam', '/c/sam-cleaning-2', '/c/sam/contact.vcf', '/c/sam/review', '/c/sample', '/c/sample/contact.vcf'])('lets a signed-out visitor reach %s', async (p) => {
     expect(isPublicPath(p)).toBe(true)
     expect((await get(p)).headers.get('location')).toBeNull()
   })
@@ -39,4 +39,19 @@ describe('owner card routes for signed-out visitors', () => {
     expect(isPublicPath('/api/agents/runner/claim')).toBe(false)
     expect(isPublicPath('/founder')).toBe(false)
   })
+})
+
+describe('card checkout route (UNI-3855)', () => {
+  it('lets a signed-out buyer reach the exact checkout path', async () => {
+    expect(isPublicPath('/api/cards/checkout')).toBe(true)
+    expect(deniedTo(await get('/api/cards/checkout?tier=ready'))).toBe('served')
+  })
+
+  it.each(['/api/cards/checkout/x', '/api/cards/checkouts', '/api/cards', '/api/cards/other'])(
+    'opens no sibling or child: %s stays private',
+    async (p) => {
+      expect(isPublicPath(p)).toBe(false)
+      expect(deniedTo(await get(p))).not.toBe('served')
+    },
+  )
 })

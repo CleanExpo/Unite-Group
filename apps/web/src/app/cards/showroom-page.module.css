@@ -124,7 +124,7 @@
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
 }
 
-.qrFigure img {
+.qrFigure svg {
   display: block;
   width: 8rem;
   height: 8rem;

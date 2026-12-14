@@ -17,9 +17,13 @@ export type MarketingPath =
   | '/solutions/experience'
   | '/solutions/conversion'
   | '/solutions/intelligence'
+  | '/about'
+  | '/brisbane'
+  | '/contact'
+  | '/developers'
   | '/privacy-policy'
   | '/terms-of-service'
-  /** Public SMB offer; page metadata uses `robots: noindex`. */
+  /** Public SMB offer. Listed in the sitemap and llms.txt. */
   | '/grow'
 
 export type IndexedPageMetadataOptions = {
@@ -45,10 +49,18 @@ export function publicPageMetadata(opts: IndexedPageMetadataOptions): Metadata {
   const url = absoluteUrl(opts.path)
   const ogTitle = opts.openGraphTitle ?? opts.title
   const ogDesc = opts.openGraphDescription ?? opts.description
+  // Published owner cards live at /c/<slug> and have no Markdown file. Every
+  // other caller is a public page that does. This does not import the path
+  // list: that file names the offer page the link guard watches, and importing
+  // it would put that string on every page that loads this helper.
+  const markdown = opts.path.startsWith('/c/') ? {} : { types: { 'text/markdown': url } }
   return {
     title: opts.title,
     description: opts.description,
-    alternates: { canonical: url },
+    alternates: {
+      canonical: url,
+      ...markdown,
+    },
     robots: opts.robots ?? { index: true, follow: true },
     openGraph: {
       type: 'website',

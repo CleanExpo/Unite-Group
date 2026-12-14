@@ -26,21 +26,38 @@ export function buildIntakeBody(form: FormData, sessionId: string) {
 
 type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; message: string }
 
+/**
+ * UNI-3847. The buyer can land here before Stripe's webhook has written the order, and the intake route answers 404 until
+ * it has. A 404 is retried after each of these waits (three retries, about 6 seconds in all); no other answer is retried.
+ * The route gives the same 404 when the email is not the one paid with, so the final message covers both causes.
+ */
+export const INTAKE_RETRY_DELAYS_MS = [1500, 2000, 2500] as const
+export const ORDER_NOT_FOUND_MESSAGE =
+  'We could not find your payment yet. It may still be confirming, so please try again in a minute. Use the email you paid with, or reply to your payment receipt email with these details.'
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
 export function IntakeForm({ reference }: { reference: string }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    const body = JSON.stringify(buildIntakeBody(new FormData(event.currentTarget), reference))
     setStatus({ kind: 'sending' })
     try {
-      const res = await fetch('/api/cards/intake', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildIntakeBody(form, reference)),
-      })
+      const post = () => fetch('/api/cards/intake', { method: 'POST', headers: { 'content-type': 'application/json' }, body })
+      let res = await post()
+      for (const delay of INTAKE_RETRY_DELAYS_MS) {
+        if (res.status !== 404) break
+        await wait(delay)
+        res = await post()
+      }
       if (res.ok) {
         setStatus({ kind: 'sent' })
+        return
+      }
+      if (res.status === 404) {
+        setStatus({ kind: 'error', message: ORDER_NOT_FOUND_MESSAGE })
         return
       }
       const data = (await res.json().catch(() => null)) as { error?: string } | null
@@ -76,7 +93,7 @@ export function IntakeForm({ reference }: { reference: string }) {
           </p>
         </div>
         <div className={f.wide}>
-          <label htmlFor="email" className={f.label}>Email</label>
+          <label htmlFor="email" className={f.label}>Email (the one you paid with)</label>
           <input id="email" name="email" type="email" required maxLength={254} autoComplete="email" className={f.field} />
         </div>
         <div className={f.wide}>

@@ -241,6 +241,10 @@ export const PUBLIC_ROUTES = [
   '/pricing',
   '/signatures',
   ...PILLARS.map((p) => pillarPath(p.slug)),
+  '/about',
+  '/brisbane',
+  '/contact',
+  '/developers',
   '/privacy-policy',
   '/terms-of-service',
 ] as const

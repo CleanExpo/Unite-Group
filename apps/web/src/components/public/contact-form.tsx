@@ -5,19 +5,24 @@ import { useState, type FormEvent } from 'react'
 import { CollectionNotice } from '@/components/public/collection-notice'
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 import { formatAud } from '@/app/grow/packages'
+import { STARTER_PLAN } from '@/lib/public-pricing'
 import { CONTACT_EMAIL } from '@/lib/public-site'
 
 import s from './layout/public.module.css'
 
 type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; message: string }
 
+/** The interest a Starter enquiry arrives with. The pricing link selects this exact value. */
+export const STARTER_INTEREST = `Starter plan (${formatAud(STARTER_PLAN.priceAud)} a month)`
+
 export const INTEREST_OPTIONS = [
+  STARTER_INTEREST,
   ...CARD_TIERS.map((t) => `Video business card, ${t.name} (${formatAud(t.priceAud)})`),
   'Something else',
 ] as const
 
 /** The /api/leads body, same fields and business_key as the /grow form. Exported so a test checks the wire contract. */
-export function buildHomeLeadBody(form: FormData) {
+export function buildHomeLeadBody(form: FormData, referralSource = 'home') {
   const value = (name: string) => String(form.get(name) ?? '').trim()
   return {
     first_name: value('first_name'),
@@ -25,13 +30,20 @@ export function buildHomeLeadBody(form: FormData) {
     phone: value('phone') || undefined,
     interests: value('interest') || undefined,
     message: value('message') || undefined,
-    referral_source: 'home',
+    referral_source: referralSource,
     marketing_consent: form.get('marketing_consent') === 'on',
     business_key: 'unite-smb',
   }
 }
 
-export function ContactForm() {
+export function ContactForm({
+  referralSource = 'home',
+  defaultInterest = '',
+}: {
+  referralSource?: string
+  /** An INTEREST_OPTIONS value to select before the visitor types. */
+  defaultInterest?: string
+}) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -42,7 +54,7 @@ export function ContactForm() {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildHomeLeadBody(new FormData(event.currentTarget))),
+        body: JSON.stringify(buildHomeLeadBody(new FormData(event.currentTarget), referralSource)),
       })
       if (res.ok) {
         setStatus({ kind: 'sent' })
@@ -88,7 +100,7 @@ export function ContactForm() {
           <label htmlFor="interest" className={s.label}>
             Interested in
           </label>
-          <select id="interest" name="interest" defaultValue="" className={s.field}>
+          <select id="interest" name="interest" defaultValue={defaultInterest} className={s.field}>
             <option value="">Not sure yet</option>
             {INTEREST_OPTIONS.map((o) => (
               <option key={o} value={o}>

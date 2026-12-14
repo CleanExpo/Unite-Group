@@ -34,7 +34,8 @@ describe('privacy policy: public website and Living Business Cards', () => {
 
   it('names the recipients the code actually uses', () => {
     const s = section()
-    for (const r of ['Stripe', 'CARSI Pty Ltd', 'Supabase', 'Vercel', 'SendGrid', 'Mailtrap']) expect(s, r).toContain(r)
+    for (const r of ['Stripe', 'Unite-Group Nexus Pty Ltd', 'Supabase', 'Vercel', 'SendGrid', 'Mailtrap']) expect(s, r).toContain(r)
+    expect(s).not.toMatch(/carsi/i)
   })
 
   // Paid card orders send the order alert and the buyer's welcome email through Mailtrap (src/lib/cards/paid-order.ts).

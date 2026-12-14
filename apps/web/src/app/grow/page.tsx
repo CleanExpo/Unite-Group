@@ -16,12 +16,14 @@ import { GROW_PACKAGES, formatAud, paymentLinkFor, serializeJsonLd } from './pac
 
 const PAGE_URL = 'https://unite-group.in/grow'
 
+export const revalidate = 300
+
 export const metadata: Metadata = publicPageMetadata({
   path: '/grow',
-  title: 'Local business growth: websites, Google profile and AI search | Unite Group',
+  title: 'Local business growth: websites, Google profile and AI search | Unite-Group Nexus',
   description:
-    'Unite Group sets up and runs your website, Google Business Profile, reviews and AI-search visibility. Fixed prices in AUD. Free AI-visibility audit.',
-  robots: { index: false, follow: false },
+    'Unite-Group Nexus sets up and runs your website, Google Business Profile, reviews and AI-search visibility. Fixed prices in AUD. Free AI-visibility audit.',
+  robots: { index: true, follow: true },
 })
 
 const STEPS = [

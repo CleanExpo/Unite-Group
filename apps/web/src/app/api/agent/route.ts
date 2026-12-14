@@ -12,7 +12,6 @@
  * no new dependencies.
  */
 
-import { NextResponse } from 'next/server'
 import type Anthropic from '@anthropic-ai/sdk'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getAIClient } from '@/lib/ai/client'
@@ -21,6 +20,11 @@ import { validateSiteKey } from '@/lib/site-agent/site-keys'
 import { ground, formatGroundingContext } from '@/lib/site-agent/grounding'
 import { claimPublicAgentQuota, quotaRefusalResponse } from '@/lib/site-agent/quota'
 import { recordAiUsage } from '@/lib/ai/usage-recorder'
+import { botProblem, type ProblemCode } from '@/lib/agent-surface/problem'
+
+function fail(status: number, code: ProblemCode, error: string, headers: HeadersInit) {
+  return botProblem({ status, code, detail: error, instance: '/api/agent', error, headers })
+}
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -188,19 +192,16 @@ export async function POST(request: Request) {
   try {
     raw = await request.json()
   } catch {
-    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400, headers: cors })
+    return fail(400, 'invalid_json', 'Invalid JSON body', cors)
   }
 
   const parsed = parseBody(raw)
   if (!parsed.ok) {
-    return NextResponse.json({ error: parsed.error }, { status: 400, headers: cors })
+    return fail(400, 'bad_request', parsed.error, cors)
   }
 
   if (isRateLimited(`${parsed.siteKey}:${getClientIp(request)}`)) {
-    return NextResponse.json(
-      { error: 'Too many requests' },
-      { status: 429, headers: { ...cors, 'Retry-After': '60' } },
-    )
+    return fail(429, 'rate_limited', 'Too many requests', { ...cors, 'Retry-After': '60' })
   }
 
   const supabase = createServiceClient()
@@ -209,7 +210,7 @@ export async function POST(request: Request) {
     // Log the specific reason server-side but return a generic 401 — do not let
     // an anonymous caller distinguish unknown-key from inactive/wrong-origin.
     console.warn(`[agent] site key rejected: ${validation.reason}`)
-    return NextResponse.json({ error: 'Invalid site key' }, { status: 401, headers: cors })
+    return fail(401, 'unauthorized', 'Invalid site key', cors)
   }
 
   // Durable daily ceiling + kill switch (UNI-2917), checked AFTER the key is
@@ -219,9 +220,11 @@ export async function POST(request: Request) {
   if (!quota.ok) {
     console.warn(`[agent] quota refused: ${quota.reason}`)
     const refusal = quotaRefusalResponse(quota.reason)
-    return NextResponse.json(
-      { error: refusal.error },
-      { status: refusal.status, headers: { ...cors, 'Retry-After': String(refusal.retryAfterSeconds) } },
+    return fail(
+      refusal.status,
+      refusal.status === 429 ? 'rate_limited' : 'unavailable',
+      refusal.error,
+      { ...cors, 'Retry-After': String(refusal.retryAfterSeconds) },
     )
   }
 
@@ -229,7 +232,7 @@ export async function POST(request: Request) {
   try {
     client = getAIClient()
   } catch {
-    return NextResponse.json({ error: 'Agent is not configured' }, { status: 503, headers: cors })
+    return fail(503, 'unavailable', 'Agent is not configured', cors)
   }
 
   // Anthropic requires the first turn to be from the user; a client-side
