@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -23,6 +23,9 @@ const decode = (s: string) =>
 const policy = decode(renderToStaticMarkup(createElement(PrivacyPolicyPage)).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ')
 
 const forms = Object.keys(COLLECTION_PURPOSES) as CollectionNoticeForm[]
+
+const SRC = join(__dirname, '..', '..', '..')
+const source = (path: string) => readFileSync(join(SRC, path), 'utf8')
 
 /** The policy wording that backs each form's purpose (sections 10 and 13.1). */
 const PURPOSE_BACKING: Array<[CollectionNoticeForm, string[]]> = [
@@ -49,6 +52,7 @@ describe('collection notice parity with the privacy policy', () => {
     expect(policy).toContain('Vercel, which hosts the website and keeps request logs.')
     expect(policy).toContain('SendGrid, which delivers the emails our system sends.')
     expect(policy).toContain('Mailtrap, which delivers the emails sent when you buy a card')
+    expect(policy).toContain('Mailtrap also delivers the email that passes an enquiry to the card owner')
     expect(policy).toContain('We do not sell')
     expect(policy).toMatch(/see, correct or delete|access, correct or delete/)
   })
@@ -110,6 +114,39 @@ describe('collection notice parity with the privacy policy', () => {
     'card-profile-enquiry': 'Mailtrap',
     'card-intake': 'Mailtrap',
   }
+
+  /**
+   * Each enquiry form, the notice key it renders, and the module that sends its email. The provider table above is
+   * checked against the code, not only against itself: the form file must render that key, and the sender module must
+   * import that provider's integration. Two forms once shared one key while sending through different providers.
+   */
+  const ENQUIRY_FORMS: Array<{ file: string; form: CollectionNoticeForm; reaches: string; sender: string }> = [
+    {
+      file: 'app/cards/order/enquiry-form.tsx',
+      form: 'card-enquiry',
+      reaches: "fetch('/api/leads'",
+      sender: 'lib/notifications/lead-alert.ts',
+    },
+    {
+      file: 'app/c/[slug]/enquiry-form.tsx',
+      form: 'card-profile-enquiry',
+      reaches: "from './actions'",
+      sender: 'lib/card/enquiry-alert.ts',
+    },
+  ]
+
+  it.each(ENQUIRY_FORMS)('$file renders the $form notice, whose provider is the one $sender imports', ({ file, form, reaches, sender }) => {
+    const code = source(file)
+    expect(code).toContain(`<CollectionNotice form="${form}"`)
+    expect(code).toContain(reaches)
+    expect(source(sender)).toContain(`from '@/lib/integrations/${EMAIL_PROVIDER[form].toLowerCase()}'`)
+  })
+
+  it('wires the /api/leads alert and the card page enquiry action to those sender modules', () => {
+    expect(source('lib/notifications/index.ts')).toContain("from './lead-alert'")
+    expect(source('app/api/leads/route.ts')).toContain("from '@/lib/notifications'")
+    expect(source('app/c/[slug]/actions.ts')).toContain("from '@/lib/card/enquiry-alert'")
+  })
 
   it('maps every form to an email provider', () => {
     expect(Object.keys(EMAIL_PROVIDER).sort()).toEqual([...forms].sort())
