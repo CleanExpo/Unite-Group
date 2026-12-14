@@ -27,7 +27,8 @@ describe('card enquiries: terms and privacy policy tell the truth about delivery
   it('terms section 13 says the forms are not on yet and that messages will be stored and passed to the owner', () => {
     const t = terms()
     expect(t).toContain(TRUTH)
-    expect(t).toContain('stored in the Unite-Group database and passed to the card owner')
+    // src/lib/card/enquiry-alert.ts emails the owner only when the card lists a usable owner address (UNI-3179).
+    expect(t).toContain('stored in the Unite-Group database and, when the card lists an email address, passed to the card owner')
   })
 
   it('terms no longer say a message is emailed to the card owner', () => {
@@ -35,7 +36,7 @@ describe('card enquiries: terms and privacy policy tell the truth about delivery
   })
 
   it('privacy policy 13.2 says the forms are not on yet and that messages will be stored and passed to the owner', () => {
-    expect(policy()).toContain('Enquiry forms on cards are not switched on yet. When they are, messages will be stored and passed to the card owner.')
+    expect(policy()).toContain('Enquiry forms on cards are not switched on yet. When they are, messages will be stored and, when the card lists an email address, passed to the card owner.')
   })
 
   it('privacy policy no longer says a message is sent to the card owner by email', () => {

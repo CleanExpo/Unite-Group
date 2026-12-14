@@ -51,7 +51,7 @@ describe('privacy policy: public website and Living Business Cards', () => {
   })
 
   it('says card-owner delivery only once the forms are switched on', () => {
-    expect(section()).toContain('Enquiry forms on cards are not switched on yet. When they are, messages will be stored and passed to the card owner.')
+    expect(section()).toContain('Enquiry forms on cards are not switched on yet. When they are, messages will be stored and, when the card lists an email address, passed to the card owner.')
   })
 
   it('discloses the Margot phone line: AI answer, recording and transcription, CRM summary, and its two providers', () => {

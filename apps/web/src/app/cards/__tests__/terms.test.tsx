@@ -46,7 +46,7 @@ const TIER_NAME_DEVIATIONS: Record<string, string> = {
 const ENQUIRY_SOURCE_LINE =
   '2. People who view your card can send you an enquiry or feedback. Unite-Group Nexus Pty Ltd stores it and emails it to you. Our staff who look after the database can see it.'
 const ENQUIRY_TRUE_LINE =
-  '2. Enquiry forms on cards are not switched on yet. When they are, messages sent through a card will be stored in the Unite-Group database and passed to the card owner. Our database administrators can technically read them.'
+  '2. Enquiry forms on cards are not switched on yet. When they are, messages sent through a card will be stored in the Unite-Group database and, when the card lists an email address, passed to the card owner. Our database administrators can technically read them.'
 
 const RETENTION_SOURCE_LINE =
   '6. We keep order and enquiry records while your card is hosted and for 12 months after, then delete them, except records we must keep by law (such as tax records).'

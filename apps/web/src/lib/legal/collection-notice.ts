@@ -22,8 +22,19 @@ export const PRIVACY_POLICY_PATH = '/privacy-policy'
  */
 export const PRIVACY_CONTACT_EMAIL = 'contact@unite-group.in'
 
-/** Each public form that collects personal information. */
-export type CollectionNoticeForm = 'grow' | 'home' | 'card-enquiry' | 'card-profile-enquiry' | 'card-intake'
+/**
+ * Each notice. A key names a send path, not a page: every form that renders a key must post to the same path, so the
+ * notice is true for every form that shows it. lib/legal/__tests__/collection-notice.test.ts finds every renderer in
+ * src and checks its path. 'website-intake' is /get-a-website, which posts to /api/leads with source website_intake;
+ * that branch notifies in-app only and sends no email (UNI-3172), unlike every other /api/leads form.
+ */
+export type CollectionNoticeForm =
+  | 'grow'
+  | 'home'
+  | 'website-intake'
+  | 'card-enquiry'
+  | 'card-profile-enquiry'
+  | 'card-intake'
 
 /** Why each form collects the details, in the policy's own terms. */
 export const COLLECTION_PURPOSES: Record<CollectionNoticeForm, string> = {
@@ -31,12 +42,15 @@ export const COLLECTION_PURPOSES: Record<CollectionNoticeForm, string> = {
   grow: 'to run the free audit you asked for, send you the results and reply to your enquiry',
   // Section 10: "reply to your enquiry".
   home: 'to reply to your enquiry',
+  // Section 10: "reply to your enquiry".
+  'website-intake': 'to reply to your enquiry',
   // Section 10: "reply to your enquiry". The form is a pre-purchase enquiry ("Nothing has been charged"),
   // so the 13.1 buyer purpose "contact you about your order" is not claimed here.
   'card-enquiry': 'to reply to your enquiry',
-  // Section 13.1 (card visitors): "store it, and pass it to the card owner". This is the enquiry form on a
-  // card's own page (/c/[slug]); the card owner replies, not us.
-  'card-profile-enquiry': 'to pass it to the card owner',
+  // Section 13.1 (card visitors): "store it, and, when the card lists an email address, pass it to the card owner".
+  // This is the enquiry form on a card's own page (/c/[slug]). src/lib/card/enquiry-alert.ts emails the owner only
+  // when the card carries a usable owner address, so the condition is part of the purpose.
+  'card-profile-enquiry': 'to store it and, when the card lists an email address, pass it to the card owner',
   // Section 13.1 (card owners): "supply, host and support your card".
   'card-intake': 'to supply, host and support your card',
 }
@@ -65,6 +79,8 @@ function emailLine(subject: 'your enquiry' | 'your card order', provider: 'SendG
 export const COLLECTION_RECIPIENTS: Record<CollectionNoticeForm, string> = {
   grow: `${STORE_AND_HOST} ${emailLine('your enquiry', 'SendGrid')} ${NO_SALE}`,
   home: `${STORE_AND_HOST} ${emailLine('your enquiry', 'SendGrid')} ${NO_SALE}`,
+  // No email line: the website intake branch of /api/leads sends no email.
+  'website-intake': `${STORE_AND_HOST} ${NO_SALE}`,
   'card-enquiry': `${STORE_AND_HOST} ${emailLine('your enquiry', 'SendGrid')} ${NO_SALE}`,
   'card-profile-enquiry': `${STORE_AND_HOST} ${emailLine('your enquiry', 'Mailtrap')} ${NO_SALE}`,
   'card-intake': `${STORE_AND_HOST} ${emailLine('your card order', 'Mailtrap')} ${NO_SALE}`,

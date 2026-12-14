@@ -161,7 +161,7 @@ export default function PrivacyPolicyPage() {
               <tr><td>Google (OAuth + APIs)</td><td>Authentication, Gmail, Calendar, Drive</td><td>Global</td></tr>
               <tr><td>Xero</td><td>Accounting data</td><td>AU / NZ</td></tr>
               <tr><td>Twilio SendGrid</td><td>Enquiry alert emails (first name, business name and package requested)</td><td>Overseas / US</td></tr>
-              <tr><td>Mailtrap</td><td>Living card order emails: the order alert to us (your name, what you bought and the amount paid) and your welcome email (your name, email address, the card ordered and its price); and, once card enquiry forms are switched on, the email passing a card enquiry to the card owner (what the visitor typed, including any name and reply email) and our short alert (the card, first name and reference)</td><td>Overseas / US</td></tr>
+              <tr><td>Mailtrap</td><td>Living card order emails: the order alert to us (your name, what you bought and the amount paid), your welcome email (your name, email address, the card ordered and its price), and the email that brings us the card details you send after buying (your name, business name, email address, the contact details for your card, a logo link, your brief and where we met); and, once card enquiry forms are switched on, the email passing a card enquiry to the card owner (what the visitor typed, including any name and reply email) and our short alert (the card, first name and reference)</td><td>Overseas / US</td></tr>
             </tbody>
           </table>
           <p>
@@ -281,7 +281,7 @@ export default function PrivacyPolicyPage() {
             <li>
               <strong>Card visitors:</strong> enquiry forms on cards are not switched on yet. When a card has an enquiry or
               feedback form, we will collect what a visitor types into it, including any name or contact details they
-              give, store it, and pass it to the card owner.
+              give, store it, and, when the card lists an email address, pass it to the card owner.
             </li>
             <li>
               <strong>Everyone:</strong> standard server logs (IP address, browser type, pages visited and times) to keep
@@ -292,7 +292,10 @@ export default function PrivacyPolicyPage() {
 
           <SubHeading>13.2 Who receives it</SubHeading>
           <ul>
-            <li>Enquiry forms on cards are not switched on yet. When they are, messages will be stored and passed to the card owner.</li>
+            <li>
+              Enquiry forms on cards are not switched on yet. When they are, messages will be stored and, when the card
+              lists an email address, passed to the card owner.
+            </li>
             <li>
               Stripe, and our related company CARSI Pty Ltd, which processes card payments. Stripe collects your payment
               details at checkout; we do not see your full card number.
@@ -301,7 +304,8 @@ export default function PrivacyPolicyPage() {
             <li>Vercel, which hosts the website and keeps request logs.</li>
             <li>SendGrid, which delivers the emails our system sends.</li>
             <li>
-              Mailtrap, which delivers the emails sent when you buy a card: our order alert and your welcome email. When a
+              Mailtrap, which delivers the emails sent when you buy a card: our order alert, your welcome email, and the
+              email that brings us the card details you send after buying. When a
               card&#8217;s enquiry form is switched on, Mailtrap also delivers the email that passes an enquiry to the card
               owner, and a short alert to us with the card, the first name given and the reference.
             </li>
