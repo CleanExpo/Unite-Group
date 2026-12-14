@@ -12,7 +12,7 @@ export function pilotOwner() {
   if (
     !owner ||
     process.env.VERCEL_ENV !== 'preview' ||
-    process.env.VERCEL_GIT_COMMIT_REF !== 'feat/client-cycle-core-01' ||
+    process.env.VERCEL_GIT_COMMIT_REF !== 'feat/uni-4008-cycle-priorities' ||
     !db ||
     db !== 'https://jhqjxomxlvvmjslgzqhd.supabase.co'
   )
