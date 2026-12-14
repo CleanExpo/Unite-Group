@@ -11,10 +11,11 @@ import { STATES, type FormControl, type State } from './states'
  * selectors match something, for the coverage check.
  */
 
-const RECORD_DIR = join(__dirname, '..', '..', 'test-results', 'visual-records')
-const record: { state: string; matched: string[] }[] = []
-
-test.describe.configure({ mode: 'serial' })
+// One file per captured state, written before its screenshot is compared, inside the run's output folder
+// (Playwright empties it at the start of every run, so a record can never come from an earlier run).
+// No serial mode: a changed screenshot fails its own state only, and every later state still runs, so
+// one run reports every changed screenshot (UNI-4017).
+const RECORD_DIR = join(__dirname, '..', '..', 'test-results', 'visual', 'records')
 
 async function load(page: Page, state: State): Promise<FormControl> {
   let held: ((status: number, body: unknown) => void) | null = null
@@ -211,10 +212,13 @@ test('desktop header keeps the full link row on one line', async ({ page }, info
 })
 
 for (const state of STATES) {
-  test(state.id, async ({ page }) => {
+  test(state.id, async ({ page }, testInfo) => {
     const ctl = await load(page, state)
     await apply(page, state, ctl)
-    record.push({ state: state.id, matched: await matchedStateSelectors(page, state.fullPage ?? false) })
+    const matched = await matchedStateSelectors(page, state.fullPage ?? false)
+    const dir = join(RECORD_DIR, testInfo.project.name)
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, `${state.id}.json`), JSON.stringify({ state: state.id, matched }, null, 2))
     await expect(page).toHaveScreenshot(`${state.id}.png`, { fullPage: state.fullPage ?? false })
     if (state.kind === 'pressed') {
       // Release away from the element so the press never becomes a click or a navigation.
@@ -224,10 +228,3 @@ for (const state of STATES) {
   })
 }
 
-test.afterAll(({}, testInfo) => {
-  mkdirSync(RECORD_DIR, { recursive: true })
-  writeFileSync(
-    join(RECORD_DIR, `${testInfo.project.name}.json`),
-    JSON.stringify({ project: testInfo.project.name, states: STATES.map((s) => s.id), record }, null, 2),
-  )
-})

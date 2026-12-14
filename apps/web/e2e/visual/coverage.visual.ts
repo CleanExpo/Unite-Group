@@ -14,7 +14,7 @@ import { STATES, STYLE_SOURCES } from './states'
  */
 
 const WEB_ROOT = join(__dirname, '..', '..')
-const RECORD_DIR = join(WEB_ROOT, 'test-results', 'visual-records')
+const RECORD_DIR = join(WEB_ROOT, 'test-results', 'visual', 'records')
 const PROJECTS = ['desktop', 'mobile']
 
 test('every styled state in the page source was screenshotted', () => {
@@ -23,11 +23,15 @@ test('every styled state in the page source was screenshotted', () => {
 
   const covered = new Map<string, string[]>()
   for (const project of PROJECTS) {
-    const file = join(RECORD_DIR, `${project}.json`)
-    expect(existsSync(file), `${project} capture record`).toBe(true)
-    const data = JSON.parse(readFileSync(file, 'utf8')) as { states: string[]; record: { state: string; matched: string[] }[] }
-    expect(data.record.map((r) => r.state), `${project} captured every state in the list`).toEqual(STATES.map((s) => s.id))
-    for (const { state, matched } of data.record) {
+    // One record per state, written by order.visual.ts as the state is captured (UNI-4017).
+    const missing = STATES.filter((s) => !existsSync(join(RECORD_DIR, project, `${s.id}.json`))).map((s) => s.id)
+    expect(missing, `${project} captured every state in the list`).toEqual([])
+    for (const s of STATES) {
+      const { state, matched } = JSON.parse(readFileSync(join(RECORD_DIR, project, `${s.id}.json`), 'utf8')) as {
+        state: string
+        matched: string[]
+      }
+      expect(state, `${project}/${s.id}.json records its own state`).toBe(s.id)
       for (const compiled of matched) {
         const key = sourceKey(compiled)
         if (key) covered.set(key, [...(covered.get(key) ?? []), `${project}/${state}`])

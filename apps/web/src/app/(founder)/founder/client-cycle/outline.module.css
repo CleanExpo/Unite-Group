@@ -1,0 +1,70 @@
+.outline {
+  padding: 18px 22px;
+  background: #f1f7f4;
+  border: 1px solid #c6ddd6;
+  border-radius: 12px;
+  margin: 20px 0;
+  color: #123f40;
+}
+.outline summary {
+  font-weight: 650;
+  cursor: pointer;
+  padding: 8px 0;
+}
+.outline > summary {
+  font-size: 18px;
+}
+.outline section {
+  background: white;
+  padding: 12px 18px;
+  margin: 15px 0;
+  border-left: 4px solid #227469;
+  border-radius: 6px;
+}
+.outline fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+  gap: 14px;
+  border: none;
+  padding: 10px 0 22px;
+  min-width: 0;
+}
+.outline legend {
+  font-weight: bold;
+  margin-top: 12px;
+}
+.outline label {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  font-size: 14px;
+  gap: 5px;
+  min-width: 0;
+}
+.outline input,
+.outline select {
+  font: inherit;
+  background: white;
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #8ea8a1;
+  border-radius: 5px;
+  padding: 9px;
+  color: inherit;
+}
+.outline form {
+  display: block;
+  width: 100%;
+}
+.outline button {
+  background: #116b60;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 12px 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.outline p {
+  overflow-wrap: anywhere;
+}
