@@ -23,7 +23,26 @@ export interface Decision {
   actor: string
   sentence?: string
 }
+export type CostRequest = {
+  goal: string
+  extra: number
+  total: number
+  requestedRevision: number
+  requestedAt: string
+  requestedBy: string
+  eventCount: number
+}
 export interface Cycle {
+  pendingCost?: CostRequest & { key: string }
+  costLog?: Array<
+    (CostRequest | Omit<CostRequest, 'requestedRevision' | 'requestedAt' | 'requestedBy'>) & {
+      recordedRevision: number
+      actor: string
+      at: string
+      decision: 'approved' | 'cancelled' | 'forecast'
+      remaining: number
+    }
+  >
   clientId: string
   month: string
   events: Event[]
@@ -46,32 +65,7 @@ export interface Pack {
   next: string[]
 }
 export function project(c: Cycle) {
-  const ledger = new ClientCycleLedger()
-  for (const e of c.events) {
-    switch (e.method) {
-      case 'addClient':
-        ledger.addClient(...e.args)
-        break
-      case 'addGoal':
-        ledger.addGoal(...e.args)
-        break
-      case 'transitionGoal':
-        ledger.transitionGoal(...e.args)
-        break
-      case 'requestClientReview':
-        ledger.requestClientReview(...e.args)
-        break
-      case 'acceptGoal':
-        ledger.acceptGoal(...e.args)
-        break
-      case 'updateCosts':
-        ledger.updateCosts(...e.args)
-        break
-      default:
-        throw Error('Unknown event')
-    }
-  }
-  return ledger.snapshot(c.clientId, c.month)
+  return ClientCycleLedger.history(c)
 }
 function plain(value: string) {
   return value

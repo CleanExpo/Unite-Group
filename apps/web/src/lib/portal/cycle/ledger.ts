@@ -1,4 +1,17 @@
-import { clientActions, VERDICT_RESULT, type ClientVerdict } from '../projects/state'
+import { getFounderUserId } from '@/lib/auth/founder-user-id'
+import { createHash } from 'node:crypto'
+import { clientActions, VERDICT_RESULT, type ClientVerdict } from '@/lib/portal/projects/state'
+import type { Cycle } from '@/lib/portal/cycle/cycle'
+
+type Costs = Pick<GoalInput, 'spentCents' | 'committedCents' | 'expectedToFinishCents'>
+type Quote = { revision: number; total: number; ceiling: number; key: string }
+const sumCosts = (cost: Costs) => cost.spentCents + cost.committedCents + cost.expectedToFinishCents
+const warning = (total: number, limit: number) =>
+  total >= limit
+    ? 'Phill: stop new commitments. Reduce scope, defer work or renegotiate.'
+    : total >= limit - Math.floor(limit / 5)
+      ? 'Phill: monthly cost has reached 80% of the ceiling'
+      : null
 
 export type Stage = 'built' | 'tested' | 'staffApproved' | 'released' | 'checkedLive'
 export type WorkList = 'oldDefects' | 'disputedWork' | 'newRequests' | 'awaitingRelease'
@@ -34,7 +47,8 @@ export interface GoalInput {
 
 const STAGES: readonly Stage[] = ['built', 'tested', 'staffApproved', 'released', 'checkedLive']
 const LISTS: readonly WorkList[] = ['oldDefects', 'disputedWork', 'newRequests', 'awaitingRelease']
-const positive = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
+const positive = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 const engineerKey = (id: string) => id.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
 const copy = <T>(v: T): T => structuredClone(v)
@@ -56,6 +70,155 @@ export class ClientCycleLedger {
   #clients = new Map<string, ClientRecord>()
   #goals = new Map<string, GoalRecord>()
   #engineers = new Set<string>()
+
+  // Historical display names stay readable. The founder action instead uses the signed-in ID.
+  readonly #authority = getFounderUserId()
+  #mayRecord(actor: string) {
+    return (
+      text(actor) && (actor === this.#authority || (this.#historical && actor === 'Phill McGurk'))
+    )
+  }
+  #historical = false
+  #revision = 0
+  #issued = new Map<string, Quote>()
+  #permission?: Quote
+  #history: Array<Quote & { actor: string; at: string }> = []
+
+  // Only a snapshot can leave this projection. Reading a historical entry grants no new authority.
+  static #restore(c: Cycle) {
+    const ledger = new ClientCycleLedger()
+    ledger.#historical = true
+    for (const e of c.events) {
+      switch (e.method) {
+        case 'addClient':
+          ledger.addClient(...e.args)
+          break
+        case 'addGoal':
+          ledger.addGoal(...e.args)
+          break
+        case 'transitionGoal':
+          ledger.transitionGoal(...e.args)
+          break
+        case 'requestClientReview':
+          ledger.requestClientReview(...e.args)
+          break
+        case 'acceptGoal':
+          ledger.acceptGoal(...e.args)
+          break
+        case 'updateCosts':
+          ledger.updateCosts(...e.args)
+          break
+        default:
+          throw Error('Unknown event')
+      }
+    }
+    ledger.#historical = false
+    return ledger
+  }
+  static history(c: Cycle) {
+    return this.#restore(c).snapshot(c.clientId, c.month)
+  }
+  static costChange(
+    c: Cycle,
+    id: string,
+    amount: number,
+    mode: 'extra' | 'forecast',
+    actor: string,
+    approvedKey?: string,
+  ) {
+    if (!text(actor) || actor !== getFounderUserId()) throw Error('Founder identity required')
+    const ledger = this.#restore(c)
+    const g = ledger.#goals.get(id)
+    if (!g || g.clientId !== c.clientId || g.month !== c.month || !positive(amount))
+      throw Error('Invalid goal or amount')
+    const costs = {
+      spentCents: g.spentCents,
+      committedCents: g.committedCents,
+      expectedToFinishCents: g.expectedToFinishCents,
+    }
+    if (mode === 'forecast') costs.expectedToFinishCents = amount
+    else {
+      if (!amount || g.list === 'disputedWork') throw Error('Commitment refused')
+      costs.committedCents += amount
+      const quote = ledger.quoteCosts(id, costs)
+      if (approvedKey === undefined) return { costs, total: quote.total, key: quote.key }
+      if (!approvedKey || approvedKey !== quote.key) throw Error('Stale commitment')
+      ledger.approveCost(quote, actor)
+    }
+    ledger.updateCosts(id, actor, costs)
+    const b = ledger.snapshot(c.clientId, c.month).privateBudgetCents
+    const total = b.spent + b.committed + b.expected
+    if (!positive(total)) throw Error('Invalid forecast')
+    return { costs, total, key: approvedKey }
+  }
+  #quote(g: GoalInput, costs: Costs, creating: boolean) {
+    const client = this.#clients.get(g.clientId)
+    if (!client) throw Error('Unknown client')
+    const current = [...this.#goals.values()]
+      .filter((x) => x.clientId === g.clientId && x.month === g.month)
+      .reduce((sum, x) => sum + sumCosts(x), 0)
+    const total = current - (creating ? 0 : sumCosts(g)) + sumCosts(costs)
+    const ceiling = client.costCeilingCents!
+    if (!Number.isSafeInteger(total) || Math.max(total, current) >= ceiling)
+      throw Error('Cost ceiling reached; new commitment refused')
+    const key = createHash('sha256')
+      .update(
+        JSON.stringify(
+          [this.#authority, client, creating, g, costs, current, this.#revision],
+          (_name, value) => {
+            // JSONB may change the key order between preview and confirmation.
+            if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+            return Object.fromEntries(
+              Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+            )
+          },
+        ),
+      )
+      .digest('hex')
+    const quote = { key, revision: this.#revision, total, ceiling }
+    this.#issued.set(key, copy(quote))
+    return quote
+  }
+  quoteGoal(g: GoalInput) {
+    const input =
+      sumCosts(g) === 0 ? { ...g, expectedToFinishCents: g.privateCostEstimateCents } : g
+    return this.#quote(input, input, true)
+  }
+  quoteCosts(id: string, costs: Costs) {
+    const g = this.#goals.get(id)
+    if (!g) throw Error('Unknown goal')
+    return this.#quote(g, costs, false)
+  }
+  approveCost(q: Quote, actor: string) {
+    if (!this.#mayRecord(actor)) throw Error('Only Phill may approve commitments')
+    if (q.revision !== this.#revision || q.total >= q.ceiling)
+      throw Error('Stale or blocked commitment')
+    const issued = this.#issued.get(q.key)
+    if (!issued || issued.total !== q.total || issued.ceiling !== q.ceiling)
+      throw Error('Stale commitment')
+    this.#permission = copy(issued)
+    this.#issued.clear()
+    this.#history.push({ ...copy(q), actor, at: new Date().toISOString() })
+  }
+  costHistory() {
+    return copy(this.#history)
+  }
+  #require(q: Quote, current: number) {
+    if (!warning(Math.max(current, q.total), q.ceiling)) return
+    const allowed = this.#permission
+    if (
+      !allowed ||
+      q.key !== allowed.key ||
+      q.total !== allowed.total ||
+      q.ceiling !== allowed.ceiling
+    )
+      throw Error('Fresh founder approval required for this commitment')
+  }
+  #changed() {
+    this.#permission = undefined
+    this.#issued.clear()
+    this.#revision++
+  }
 
   constructor(clients: ClientRecord[] = []) {
     for (const client of clients) this.addClient(client)
@@ -84,7 +247,7 @@ export class ClientCycleLedger {
   }
 
   addGoal(input: GoalInput, actor: string): { warning: string | null } {
-    if (actor !== 'Phill McGurk') throw Error('Only Phill may record a goal')
+    if (!this.#mayRecord(actor)) throw Error('Only Phill may record a goal')
     const client = this.#clients.get(input.clientId)
     if (!client) throw Error('Unknown client')
     if (this.#goals.has(input.id)) throw Error('Goal already exists')
@@ -120,7 +283,10 @@ export class ClientCycleLedger {
     if (input.spentCents + input.committedCents + input.expectedToFinishCents === 0)
       input = { ...input, expectedToFinishCents: input.privateCostEstimateCents }
     const total =
-      monthGoals.reduce((sum, g) => sum + g.spentCents + g.committedCents + g.expectedToFinishCents, 0) +
+      monthGoals.reduce(
+        (sum, g) => sum + g.spentCents + g.committedCents + g.expectedToFinishCents,
+        0,
+      ) +
       input.spentCents +
       input.committedCents +
       input.expectedToFinishCents
@@ -128,6 +294,7 @@ export class ClientCycleLedger {
     if (total >= ceiling) throw Error('Cost ceiling reached; new commitment refused')
     if (monthGoals.filter((g) => !g.evidence.checkedLive).length >= client.engineeringCapacity)
       throw Error('Client engineering capacity exceeded')
+    if (!this.#historical) this.#require(this.quoteGoal(input), total - sumCosts(input))
     const goal: GoalRecord = {
       ...copy(input),
       evidence: {},
@@ -137,9 +304,8 @@ export class ClientCycleLedger {
     }
     this.#goals.set(goal.id, goal)
     this.#engineers.add(engineerKey(goal.engineer))
-    return {
-      warning: total >= ceiling * 0.8 ? 'Phill: monthly cost has reached 80% of the ceiling' : null,
-    }
+    this.#changed()
+    return { warning: warning(total, ceiling) }
   }
 
   transitionGoal(id: string, stage: Stage, evidence: string, actor?: string): void {
@@ -164,7 +330,7 @@ export class ClientCycleLedger {
     costs: { spentCents: number; committedCents: number; expectedToFinishCents: number },
   ): { warning: string | null } {
     const goal = this.#goals.get(id)
-    if (!goal || actor !== 'Phill McGurk') throw Error('Only Phill may update a known goal budget')
+    if (!goal || !this.#mayRecord(actor)) throw Error('Only Phill may update a known goal budget')
     if (![costs.spentCents, costs.committedCents, costs.expectedToFinishCents].every(positive))
       throw Error('Invalid cost values')
     const client = this.#clients.get(goal.clientId)!
@@ -172,7 +338,10 @@ export class ClientCycleLedger {
       (g) => g.clientId === goal.clientId && g.month === goal.month && g.id !== id,
     )
     const total =
-      others.reduce((sum, g) => sum + g.spentCents + g.committedCents + g.expectedToFinishCents, 0) +
+      others.reduce(
+        (sum, g) => sum + g.spentCents + g.committedCents + g.expectedToFinishCents,
+        0,
+      ) +
       costs.spentCents +
       costs.committedCents +
       costs.expectedToFinishCents
@@ -181,15 +350,13 @@ export class ClientCycleLedger {
     if (newCommitments > oldCommitments && total >= client.costCeilingCents!)
       throw Error('Cost ceiling reached; new commitment refused')
     if (costs.spentCents < goal.spentCents) throw Error('Recorded spend cannot decrease')
+    if (!this.#historical && newCommitments > oldCommitments)
+      this.#require(this.quoteCosts(id, costs), total - sumCosts(costs) + sumCosts(goal))
     goal.spentCents = costs.spentCents
     goal.committedCents = costs.committedCents
     goal.expectedToFinishCents = costs.expectedToFinishCents
-    return {
-      warning:
-        total >= client.costCeilingCents! * 0.8
-          ? 'Phill: monthly cost has reached 80% of the ceiling'
-          : null,
-    }
+    this.#changed()
+    return { warning: warning(total, client.costCeilingCents!) }
   }
 
   requestClientReview(id: string): void {
@@ -201,12 +368,19 @@ export class ClientCycleLedger {
 
   acceptGoal(
     id: string,
-    input: { approver: string; decision: ClientVerdict; agreementVersion: string; evidence: string },
+    input: {
+      approver: string
+      decision: ClientVerdict
+      agreementVersion: string
+      evidence: string
+    },
   ): void {
     const goal = this.#goals.get(id)
     const client = goal && this.#clients.get(goal.clientId)
-    if (!goal || !client || !goal.awaitingClientReview) throw Error('No goal is awaiting client review')
-    if (!client.authorisedApprovers.includes(input.approver)) throw Error('Approver is not authorised')
+    if (!goal || !client || !goal.awaitingClientReview)
+      throw Error('No goal is awaiting client review')
+    if (!client.authorisedApprovers.includes(input.approver))
+      throw Error('Approver is not authorised')
     if (input.agreementVersion !== client.agreementVersion || !text(input.evidence))
       throw Error('Agreement version or decision evidence does not match')
     const allowed = clientActions('awaiting_client_review', 'client')
@@ -221,14 +395,17 @@ export class ClientCycleLedger {
   snapshot(clientId: string, month: string) {
     const client = this.#clients.get(clientId)
     if (!client) throw Error('Unknown client')
-    const goals = [...this.#goals.values()].filter((g) => g.clientId === clientId && g.month === month)
+    const goals = [...this.#goals.values()].filter(
+      (g) => g.clientId === clientId && g.month === month,
+    )
     const queues = Object.fromEntries(
       LISTS.map((list) => [
         list,
         goals
           .filter(
             (g) =>
-              (!g.evidence.released || g.list === 'disputedWork') && (g.list ?? 'newRequests') === list,
+              (!g.evidence.released || g.list === 'disputedWork') &&
+              (g.list ?? 'newRequests') === list,
           )
           .map((g) => ({ id: g.id, businessResult: g.businessResult, engineer: g.engineer })),
       ]),

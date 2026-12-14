@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest'
+import { beforeEach, afterEach, describe, it, expect, vi } from 'vitest'
 import {
   carry,
   calendar,
@@ -38,6 +38,96 @@ const goal: GoalInput = {
   outOfScope: ['Delivery'],
   engineer: 'Sky',
 }
+beforeEach(() => {
+  vi.stubEnv('FOUNDER_USER_ID', 'invented-founder')
+})
+afterEach(() => vi.unstubAllEnvs())
+it('accepts a historical name only for replay, never for new approvals', () => {
+  const l = new ClientCycleLedger([client])
+  expect(() => l.approveCost(l.quoteGoal(goal), 'Phill McGurk')).toThrow()
+  expect(() => l.addGoal(goal, 'Phill McGurk')).toThrow()
+  expect(project(sample()).goals).toHaveLength(1)
+  const c = sample()
+  c.events.push({
+    method: 'updateCosts',
+    args: [
+      goal.id,
+      'unknown',
+      { spentCents: 700, committedCents: 300, expectedToFinishCents: 1000 },
+    ],
+  })
+  expect(() => project(c)).toThrow()
+})
+describe('private commitment decisions', () => {
+  const actor = 'invented-founder'
+  const below = { ...goal, expectedToFinishCents: 999 }
+  const costs = (committedCents: number, expectedToFinishCents = 999) => ({
+    spentCents: 700,
+    committedCents,
+    expectedToFinishCents,
+  })
+  it('refuses the first commitment at 80% and never accepts at the ceiling', () => {
+    const l = new ClientCycleLedger([client])
+    expect(() => l.addGoal(goal, actor)).toThrow(/approval/)
+    expect(l.snapshot('one', goal.month).goals).toHaveLength(0)
+    const request = l.quoteGoal(goal)
+    expect(request.total).toBe(2000)
+    expect(() => l.approveCost(request, 'Casey')).toThrow()
+    l.approveCost(request, actor)
+    expect(() => l.addGoal({ ...goal, businessResult: 'Other work' }, actor)).toThrow(/approval/)
+    expect(() => l.addGoal({ ...goal, committedCents: 800 }, actor)).toThrow(/ceiling/)
+    l.addGoal(goal, actor)
+    expect(l.costHistory()).toHaveLength(1)
+  })
+  it('blocks an increase of one cent, stale approval and replay', () => {
+    const l = new ClientCycleLedger([client])
+    l.addGoal(below, actor)
+    expect(() => l.updateCosts(goal.id, actor, costs(301))).toThrow(/approval/)
+    const request = l.quoteCosts(goal.id, costs(301))
+    l.approveCost(request, actor)
+    expect(() => l.updateCosts(goal.id, actor, costs(302))).toThrow(/approval/)
+    l.updateCosts(goal.id, actor, costs(301))
+    expect(() => l.approveCost(request, actor)).toThrow(/stale/i)
+    expect(() => l.updateCosts(goal.id, actor, costs(302))).toThrow(/approval/)
+  })
+  it('records the overrun and prevents hiding it by simultaneously cutting the forecast', () => {
+    const l = new ClientCycleLedger([client])
+    l.addGoal(below, actor)
+    expect(l.updateCosts(goal.id, actor, costs(300, 1600)).warning).toMatch(/defer/)
+    expect(l.snapshot('one', goal.month).privateBudgetCents.expected).toBe(1600)
+    expect(() => l.updateCosts(goal.id, actor, costs(301, 0))).toThrow(/ceiling/)
+    expect(() => l.updateCosts(goal.id, actor, costs(801))).toThrow(/ceiling/)
+  })
+
+  it('does not transfer authority between clients, changed amounts or a restarted ledger', () => {
+    const clients = [client, { ...client, id: 'two' }]
+    const l = new ClientCycleLedger(clients)
+    const request = l.quoteGoal(goal)
+    expect(() => l.approveCost({ ...request, total: 1999 }, actor)).toThrow()
+    expect(() => new ClientCycleLedger(clients).approveCost(request, actor)).toThrow()
+    l.approveCost(request, actor)
+    expect(() => l.addGoal({ ...goal, clientId: 'two' }, actor)).toThrow(/approval/)
+    expect(() => l.addGoal({ ...goal, month: '2026-12' }, actor)).toThrow(/approval/)
+    l.addGoal(goal, actor)
+  })
+  it('counts all goals, and treats a switch from expected to committed as new work', () => {
+    const l = new ClientCycleLedger([client])
+    l.addGoal(below, actor)
+    const extra = {
+      ...goal,
+      id: 'next',
+      engineer: 'Someone else',
+      spentCents: 0,
+      committedCents: 1,
+      expectedToFinishCents: 0,
+    }
+    expect(() => l.addGoal(extra, actor)).toThrow(/approval/)
+    l.approveCost(l.quoteGoal(extra), actor)
+    l.addGoal(extra, actor)
+    expect(() => l.updateCosts(goal.id, actor, costs(301, 998))).toThrow(/approval/)
+  })
+})
+
 function sample(): Cycle {
   return {
     clientId: 'one',
@@ -58,7 +148,8 @@ function approve(c: Cycle) {
 describe('private cycle', () => {
   it('warns on 80%, refuses at and over 100%, records actuals and protects other clients', () => {
     const l = new ClientCycleLedger([client, { ...client, id: 'two' }])
-    expect(l.addGoal(goal, 'Phill McGurk').warning).toContain('80%')
+    l.approveCost(l.quoteGoal(goal), 'invented-founder')
+    expect(l.addGoal(goal, 'invented-founder').warning).toContain('80%')
     for (const amount of [500, 501])
       expect(() =>
         l.addGoal(
@@ -70,13 +161,13 @@ describe('private cycle', () => {
             committedCents: 0,
             expectedToFinishCents: amount,
           },
-          'Phill McGurk',
+          'invented-founder',
         ),
       ).toThrow(/ceiling/)
     expect(() =>
-      l.addGoal({ ...goal, id: 'busy', clientId: 'two', engineer: ' SKY ' }, 'Phill McGurk'),
+      l.addGoal({ ...goal, id: 'busy', clientId: 'two', engineer: ' SKY ' }, 'invented-founder'),
     ).toThrow(/active outcome/)
-    l.updateCosts(goal.id, 'Phill McGurk', {
+    l.updateCosts(goal.id, 'invented-founder', {
       spentCents: 2700,
       committedCents: 0,
       expectedToFinishCents: 0,
@@ -85,7 +176,8 @@ describe('private cycle', () => {
   })
   it('requires the named tester, distinguishes silence, disputes and acceptance from release', () => {
     const l = new ClientCycleLedger([client])
-    l.addGoal(goal, 'Phill McGurk')
+    l.approveCost(l.quoteGoal(goal), 'invented-founder')
+    l.addGoal(goal, 'invented-founder')
     for (const stage of ['built', 'tested'] as const) l.transitionGoal(goal.id, stage, 'check')
     expect(() => l.transitionGoal(goal.id, 'staffApproved', 'check', 'unknown')).toThrow()
     l.transitionGoal(goal.id, 'staffApproved', 'check', 'Casey')

@@ -161,6 +161,13 @@ export function CycleScreen({
       )}
       <h2>Monthly goals</h2>
       {goals.map((g, i) => {
+        const pending = cycle.pendingCost?.goal === g.id ? cycle.pendingCost : null
+        const fields = (
+          <>
+            <input type="hidden" name="revision" value={revision} />
+            <input type="hidden" name="goal" value={g.id} />
+          </>
+        )
         let proposed
         let option
         try {
@@ -182,6 +189,79 @@ export function CycleScreen({
                 .join(' · ') || 'Awaiting build'}{' '}
               · {g.met ? 'Accepted' : 'Acceptance pending'}
             </p>
+            <details open={!!pending}>
+              <summary>Private delivery costs</summary>
+              {total >= b.ceiling && (
+                <p role="alert">No extra spending. Reduce scope, defer work or renegotiate.</p>
+              )}
+              {pending && (
+                <form action={submit}>
+                  {fields}
+                  <input type="hidden" name="extra" value={pending.extra} />
+                  <p>
+                    Extra commitment {money(pending.extra)}. Monthly forecast after approval{' '}
+                    {money(pending.total)}. The remaining estimate stays unchanged.
+                  </p>
+                  {pending.requestedRevision === revision &&
+                  pending.eventCount === cycle.events.length &&
+                  total < b.ceiling ? (
+                    <button name="action" value="cost-confirm">
+                      Approve extra {money(pending.extra)}
+                    </button>
+                  ) : (
+                    <p>Details changed. Cancel this request and calculate it again.</p>
+                  )}
+                  <button name="action" value="cost-cancel">
+                    Cancel request
+                  </button>
+                </form>
+              )}
+              {!cycle.pendingCost &&
+                total + 1 < b.ceiling &&
+                !queues.disputedWork.some((x) => x.id === g.id) && (
+                  <form action={submit}>
+                    {fields}
+                    <label>
+                      Extra commitment in AUD{' '}
+                      <input
+                        required
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        max={((b.ceiling - total - 1) / 100).toFixed(2)}
+                        name="amount"
+                      />
+                    </label>
+                    <button name="action" value="cost-preview">
+                      Review before committing
+                    </button>
+                  </form>
+                )}
+              <form action={submit}>
+                {fields}
+                <label>
+                  Revised cost to finish this goal in AUD, excluding existing commitments{' '}
+                  <input type="number" min="0" step="0.01" name="amount" required />
+                </label>
+                {cycle.pendingCost && (
+                  <p>Saving a forecast cancels the pending request for this month.</p>
+                )}
+                <button name="action" value="cost-forecast">
+                  Save forecast only
+                </button>
+              </form>
+              {cycle.costLog
+                ?.filter((x) => x.goal === g.id)
+                .map((x, i) => (
+                  <p key={i}>
+                    {x.decision === 'forecast'
+                      ? 'Cost to finish ' + money(x.remaining)
+                      : 'Extra ' + money(x.extra) + ' ' + x.decision}{' '}
+                    · {new Date(x.at).toLocaleString('en-AU', { timeZone: 'Australia/Brisbane' })}{' '}
+                    AEST
+                  </p>
+                ))}
+            </details>
             <details>
               <summary>Goal details</summary>
               <p>Checks · {g.acceptanceChecks.join(' / ')}</p>
