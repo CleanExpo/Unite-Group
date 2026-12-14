@@ -107,7 +107,7 @@ We supply only what this section lists. Anything else is quoted separately befor
 ## 13. Privacy
 
 1. We use what you send us to make and host your card, reply to you and manage your order.
-2. Enquiry forms on cards are not switched on yet. When they are, messages sent through a card will be stored in the Unite-Group database and, when the card lists an email address, passed to the card owner. Our database administrators can technically read them.
+2. Enquiry forms on cards are not switched on yet. When they are, messages sent through a card will be stored in the Unite-Group database and, where we can, passed to the card owner by email. Our database administrators can technically read them.
 3. We use cloud, email and payment providers to run your card. Your information is stored mainly in Australia (our database is in Sydney), but some of these providers may also handle it in other countries, such as the United States. We take reasonable steps to make sure these providers protect it the way Australian privacy law requires.
 4. Our related company CARSI Pty Ltd handles your payment and sees your payment details. We do not sell your personal information.
 5. You can ask what we hold about you, ask us to correct it, or ask us to delete it, by emailing contact@unite-group.in. We will delete it unless the law says we must keep it. Our privacy policy explains more, including how to complain and how we handle complaints.

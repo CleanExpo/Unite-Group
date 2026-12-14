@@ -1,8 +1,9 @@
 // UNI-3021: tell the card owner about a stored enquiry, through the same Mailtrap path as the card order alerts.
 // Best effort only: the enquiry row is already stored before this runs, and nothing here throws.
-// The owner gets the whole enquiry when the card lists a usable owner address (privacy policy 13.1: "store it, and,
-// when the card lists an email address, pass it to the card owner"). Unite Group gets a
-// minimal alert (card, first name, reference) so the message and the visitor's email stay in the database, as in section 10.
+// The owner gets the whole enquiry when the card lists a usable owner address and Mailtrap is set up (privacy policy
+// 13.1: "store it, and, where we can, pass it to the card owner by email"). Unite Group gets a minimal alert (card, first
+// name, reference) so the message and the visitor's email stay in the database, unless the owner address is our own
+// alert mailbox, in which case only the owner email is sent.
 
 import { leadAlertEmailTo, mailtrapFromEmail, sendEmail } from '@/lib/integrations/mailtrap'
 import { EMAIL_RE } from './enquiry'

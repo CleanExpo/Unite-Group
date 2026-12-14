@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -22,25 +22,49 @@ import {
   collectionNoticeText,
   type CollectionNoticeForm,
 } from '../collection-notice'
+import { EXPECTED_KEY, KEY_PATH, PATH_PROVIDER, code, noticeImporters, sendEmailProvider } from './notice-paths'
 
 const decode = (s: string) =>
   s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
 const policy = decode(renderToStaticMarkup(createElement(PrivacyPolicyPage)).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ')
 
+/** The rendered policy between two headings, so a sentence is checked in the section that must carry it. */
+function between(start: string, end: string): string {
+  const from = policy.indexOf(start)
+  const to = policy.indexOf(end, from + start.length)
+  if (from < 0 || to < 0) throw new Error(`policy section ${start} .. ${end} not found`)
+  return policy.slice(from, to)
+}
+const SECTION_10 = between('10. Website Enquiries and Free Audits', '11. Changes to This Policy')
+const SECTION_13_1 = between('13.1 What we collect, and why', '13.2 Who receives it')
+const SECTION_13_2 = between('13.2 Who receives it', '13.3 How long we keep it')
+
 const forms = Object.keys(COLLECTION_PURPOSES) as CollectionNoticeForm[]
 
-const SRC = join(__dirname, '..', '..', '..')
-const source = (path: string) => readFileSync(join(SRC, path), 'utf8')
-
-/** The policy wording that backs each form's purpose (sections 10 and 13.1). */
-const PURPOSE_BACKING: Array<[CollectionNoticeForm, string[]]> = [
-  ['grow', ['run the audit you asked for', 'send you the results', 'reply to your enquiry']],
-  ['home', ['reply to your enquiry']],
-  ['website-intake', ['reply to your enquiry']],
-  ['card-enquiry', ['reply to your enquiry']],
-  ['card-profile-enquiry', ['store it', 'when the card lists an email address', 'pass it to the card owner']],
-  ['card-intake', ['supply, host and support your card']],
+/** The policy section and wording that back each form's purpose. */
+const PURPOSE_BACKING: Array<[CollectionNoticeForm, string, string[]]> = [
+  ['grow', SECTION_10, ['run the audit you asked for', 'send you the results', 'reply to your enquiry']],
+  ['home', SECTION_10, ['reply to your enquiry']],
+  ['website-intake', SECTION_10, ['reply to your enquiry']],
+  ['card-enquiry', SECTION_10, ['reply to your enquiry']],
+  ['card-profile-enquiry', SECTION_13_1, ['store it', 'where we can', 'pass it to the card owner by email']],
+  ['card-intake', SECTION_13_1, ['supply, host and support your card']],
 ]
+
+const provider = (form: CollectionNoticeForm) => PATH_PROVIDER[KEY_PATH[form]]
+
+/** Every rendered form of a notice: both layouts, both tones. */
+function renderedTexts(form: CollectionNoticeForm): string[] {
+  const out: string[] = []
+  for (const collapsible of [false, true])
+    for (const tone of ['light', 'dark'] as const)
+      out.push(
+        decode(renderToStaticMarkup(createElement(CollectionNotice, { form, collapsible, tone })).replace(/<[^>]+>/g, ' '))
+          .replace(/\s+/g, ' ')
+          .trim(),
+      )
+  return out
+}
 
 describe('collection notice parity with the privacy policy', () => {
   it('names the company the policy names, and starts with it', () => {
@@ -53,32 +77,34 @@ describe('collection notice parity with the privacy policy', () => {
     expect(PRIVACY_CONTACT_EMAIL).toBe(CONTACT_EMAIL)
   })
 
-  it('has the policy sentences behind the recipients, the no-sale promise and access', () => {
-    expect(policy).toContain('Supabase, which hosts our database.')
-    expect(policy).toContain('Vercel, which hosts the website and keeps request logs.')
-    expect(policy).toContain('SendGrid, which delivers the emails our system sends.')
-    expect(policy).toContain('Mailtrap, which delivers the emails sent when you buy a card')
-    expect(policy).toContain('Mailtrap also delivers the email that passes an enquiry to the card owner')
-    // The card intake form's own email (app/api/cards/intake/route.ts), separate from the order alert and welcome email.
-    // Section 13.2 itself, not only the provider table.
-    expect(policy).toContain(
-      'Mailtrap, which delivers the emails sent when you buy a card: our order alert, your welcome email, and the email that brings us the card details you send after buying.',
+  it('has the section 13.2 sentences behind the recipients, and the no-sale promise and access', () => {
+    expect(SECTION_13_2).toContain('Supabase, which hosts our database.')
+    expect(SECTION_13_2).toContain('Vercel, which hosts the website and keeps request logs.')
+    expect(SECTION_13_2).toContain('SendGrid, which delivers the emails our system sends.')
+    // Card order emails, including the card details email from /cards/thanks (app/api/cards/intake/route.ts).
+    expect(SECTION_13_2).toContain(
+      'Mailtrap, which delivers the emails sent when you buy a card, including our order alert, your welcome email, and the email that brings us the card details you send after buying.',
     )
+    expect(SECTION_13_2).toContain(
+      'Mailtrap also delivers the emails about an enquiry, which can go to the card owner and to us.',
+    )
+    expect(SECTION_13_2).toContain('messages will be stored and, where we can, passed to the card owner by email.')
+    // What the card details email carries (app/api/cards/intake/route.ts lines and extraBusinessLine).
     expect(policy).toContain(
-      'the card details you send after buying (your name, business name, email address, the contact details for your card, a logo link, your brief and where we met)',
+      'the card details you send after buying (the order reference, card tier and film, your name, business name and email address, the contact details for your card, a logo link, your brief, where we met, and how many staff cards were paid for with your email)',
     )
     expect(policy).toContain('We do not sell')
     expect(policy).toMatch(/see, correct or delete|access, correct or delete/)
   })
 
-  it('covers every form in the backing table, and the policy backs each purpose', () => {
+  it('covers every form in the backing table, and the right policy section backs each purpose', () => {
     expect(PURPOSE_BACKING.map(([form]) => form).sort()).toEqual([...forms].sort())
-    for (const [form, phrases] of PURPOSE_BACKING)
-      for (const phrase of phrases) expect(policy, `${form}: ${phrase}`).toContain(phrase)
+    for (const [form, section, phrases] of PURPOSE_BACKING)
+      for (const phrase of phrases) expect(section, `${form}: ${phrase}`).toContain(phrase)
   })
 
   it('states no purpose the policy does not state: the notice purpose is made only of the backed phrases', () => {
-    for (const [form, phrases] of PURPOSE_BACKING) {
+    for (const [form, , phrases] of PURPOSE_BACKING) {
       // The notice calls the audit "free"; the policy sentence does not carry that word.
       let rest = COLLECTION_PURPOSES[form].replace('the free audit', 'the audit')
       for (const phrase of phrases) {
@@ -87,6 +113,17 @@ describe('collection notice parity with the privacy policy', () => {
       }
       expect(rest.replace(/\b(to|and)\b|[\s,]/g, ''), `${form}: unbacked purpose text`).toBe('')
     }
+  })
+
+  it('pins every purpose', () => {
+    expect(COLLECTION_PURPOSES).toEqual({
+      grow: 'to run the free audit you asked for, send you the results and reply to your enquiry',
+      home: 'to reply to your enquiry',
+      'website-intake': 'to reply to your enquiry',
+      'card-enquiry': 'to reply to your enquiry',
+      'card-profile-enquiry': 'to store it and, where we can, pass it to the card owner by email',
+      'card-intake': 'to supply, host and support your card',
+    })
   })
 
   it('pins the recipient and access sentences to the wording the policy sentences above back', () => {
@@ -100,10 +137,9 @@ describe('collection notice parity with the privacy policy', () => {
       'card-enquiry': sendgrid,
       // /get-a-website: the website intake branch of /api/leads notifies in-app only and sends no email (UNI-3172).
       'website-intake': `${store} We do not sell your information.`,
-      // The /c/[slug] enquiry goes through src/lib/card/enquiry-alert.ts (Mailtrap): to the owner only when the card
-      // has a usable owner address, and always to our internal alert mailbox. So no recipient is named here either.
+      // The /c/[slug] enquiry goes through src/lib/card/enquiry-alert.ts (Mailtrap); who receives it depends on the
+      // card, so no recipient is named in this sentence.
       'card-profile-enquiry': `${store} Email about your enquiry is delivered by Mailtrap. We do not sell your information.`,
-      // UNI-3179: card order and intake emails are sent through Mailtrap, not SendGrid.
       'card-intake': `${store} Email about your card order is delivered by Mailtrap. We do not sell your information.`,
     })
     expect(COLLECTION_ACCESS).toBe(
@@ -116,86 +152,32 @@ describe('collection notice parity with the privacy policy', () => {
     expect(existsSync(join(__dirname, '..', '..', '..', 'app', 'privacy-policy', 'page.tsx'))).toBe(true)
   })
 
-  /**
-   * Where each notice key's forms send their details, and the provider that emails them (null: no email). UNI-3179.
-   * A key names a send path, so every form that renders it must post to that path. Each path is checked against the
-   * code below; the behaviour of the website intake branch (in-app notification, no email) is tested in
-   * src/app/api/leads/__tests__/route.test.ts.
-   */
-  type SendPath = 'leads' | 'leads-website-intake' | 'card-page-action' | 'cards-intake'
-  const KEY_PATH: Record<CollectionNoticeForm, SendPath> = {
-    grow: 'leads',
-    home: 'leads',
-    'website-intake': 'leads-website-intake',
-    'card-enquiry': 'leads',
-    'card-profile-enquiry': 'card-page-action',
-    'card-intake': 'cards-intake',
-  }
-  const PATH_PROVIDER: Record<SendPath, 'SendGrid' | 'Mailtrap' | null> = {
-    leads: 'SendGrid',
-    'leads-website-intake': null,
-    'card-page-action': 'Mailtrap',
-    'cards-intake': 'Mailtrap',
-  }
-  /** What a renderer's own file must contain to reach each path. */
-  const PATH_MARKER: Record<SendPath, string> = {
-    leads: "fetch('/api/leads'",
-    'leads-website-intake': "fetch('/api/leads'",
-    'card-page-action': "from './actions'",
-    'cards-intake': "fetch('/api/cards/intake'",
-  }
-  const provider = (form: CollectionNoticeForm) => PATH_PROVIDER[KEY_PATH[form]]
-
-  /** Every file under src that renders a collection notice, found by reading the tree, never listed by hand. */
-  function renderers(dir = SRC): Array<{ file: string; form: string }> {
-    const found: Array<{ file: string; form: string }> = []
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name)
-      if (statSync(full).isDirectory()) {
-        if (name !== '__tests__' && name !== 'node_modules') found.push(...renderers(full))
-      } else if (/\.tsx?$/.test(name)) {
-        for (const m of readFileSync(full, 'utf8').matchAll(/<CollectionNotice\b[^>]*?\bform=(?:"([^"]*)"|\{([^}]*)\})/g))
-          found.push({ file: full.slice(SRC.length + 1), form: m[1] ?? `{${m[2]}}` })
-      }
-    }
-    return found
-  }
-  const RENDERERS = renderers()
-
-  it('finds the renderers (positive control: the scan sees the known card page form)', () => {
-    expect(RENDERERS).toContainEqual({ file: join('app', 'c', '[slug]', 'enquiry-form.tsx'), form: 'card-profile-enquiry' })
-    expect(RENDERERS.length).toBeGreaterThanOrEqual(8)
+  it('finds every renderer by reading src, and each is in the expected-key table (positive control: the card page)', () => {
+    const found = noticeImporters()
+    expect(found).toContain('app/c/[slug]/enquiry-form.tsx')
+    expect(found).toEqual(Object.keys(EXPECTED_KEY).sort())
   })
 
-  it.each(RENDERERS)('$file renders a literal notice key whose send path its own code reaches', ({ file, form }) => {
-    expect(forms, `${file} renders form=${form}`).toContain(form)
-    const key = form as CollectionNoticeForm
-    const code = source(file)
-    expect(code, `${file} must reach ${KEY_PATH[key]}`).toContain(PATH_MARKER[KEY_PATH[key]])
-    // /api/leads sends email unless the body carries the website intake source, so the two leads paths are told apart
-    // by whether the form sends that source.
-    const sendsIntakeSource = /\bsource:\s*INTAKE_SOURCE\b|['"]website_intake['"]/.test(code)
-    if (KEY_PATH[key] === 'leads-website-intake') expect(sendsIntakeSource, file).toBe(true)
-    if (KEY_PATH[key] === 'leads') expect(sendsIntakeSource, file).toBe(false)
-  })
-
-  it('ties each send path to the module that sends its email and the provider that module imports', () => {
-    // /api/leads (not website intake): route -> lib/notifications -> lead-alert.ts -> SendGrid.
-    expect(source('app/api/leads/route.ts')).toContain("from '@/lib/notifications'")
-    expect(source('lib/notifications/index.ts')).toContain("from './lead-alert'")
-    expect(source('lib/notifications/lead-alert.ts')).toContain("from '@/lib/integrations/sendgrid'")
-    // /api/leads website intake: the source the form sends is the one the route branches on.
-    expect(source('app/api/leads/route.ts')).toContain(`const WEBSITE_INTAKE_SOURCE = '${INTAKE_SOURCE}'`)
-    // Card page: actions.ts -> enquiry-alert.ts -> Mailtrap.
-    expect(source('app/c/[slug]/actions.ts')).toContain("from '@/lib/card/enquiry-alert'")
-    expect(source('lib/card/enquiry-alert.ts')).toContain("from '@/lib/integrations/mailtrap'")
-    // Card intake: the route sends through Mailtrap itself.
-    expect(source('app/api/cards/intake/route.ts')).toContain("from '@/lib/integrations/mailtrap'")
-  })
-
-  it('gives every notice key a send path, and every key is rendered somewhere', () => {
+  it('gives every notice key a send path, and every key is expected somewhere', () => {
     expect(Object.keys(KEY_PATH).sort()).toEqual([...forms].sort())
-    for (const form of forms) expect(RENDERERS.map((r) => r.form), form).toContain(form)
+    for (const form of forms) expect(Object.values(EXPECTED_KEY), form).toContain(form)
+  })
+
+  it('ties each send path to the module that calls sendEmail and the integration it takes sendEmail from', () => {
+    // /api/leads (not website intake): route -> lib/notifications -> lead-alert.ts -> SendGrid.
+    expect(code('app/api/leads/route.ts')).toMatch(/import\s*\{[^}]*\bnotify\b[^}]*\}\s*from\s*'@\/lib\/notifications'/)
+    expect(code('lib/notifications/index.ts')).toMatch(/import\s*\{[^}]*\bdeliverLeadAlert\b[^}]*\}\s*from\s*'\.\/lead-alert'/)
+    expect(sendEmailProvider('lib/notifications/lead-alert.ts')).toBe('sendgrid')
+    // /api/leads website intake: the route branches on the same source the form sends, and only that branch skips notify.
+    expect(code('app/api/leads/route.ts')).toContain(`const WEBSITE_INTAKE_SOURCE = '${INTAKE_SOURCE}'`)
+    // Card page: actions.ts -> enquiry-alert.ts -> Mailtrap.
+    expect(code('app/c/[slug]/actions.ts')).toMatch(/import\s*\{[^}]*\bsendCardEnquiryAlerts\b[^}]*\}\s*from\s*'@\/lib\/card\/enquiry-alert'/)
+    expect(sendEmailProvider('lib/card/enquiry-alert.ts')).toBe('mailtrap')
+    // Card intake: the route sends through Mailtrap itself.
+    expect(sendEmailProvider('app/api/cards/intake/route.ts')).toBe('mailtrap')
+    // The modules on the SendGrid path take nothing from Mailtrap's sendEmail, and the reverse.
+    expect(sendEmailProvider('app/api/leads/route.ts')).toBe(null)
+    expect(sendEmailProvider('app/c/[slug]/actions.ts')).toBe(null)
   })
 
   it.each(forms)('the %s notice states its purpose, the recipients and the contact', (form) => {
@@ -214,37 +196,46 @@ describe('collection notice parity with the privacy policy', () => {
 
   /**
    * A recipient may be named only where the claim is true on every path of that form. The allowed claims carry their
-   * condition; anything else that names a recipient fails. Applies to the purpose and to the recipients sentence.
+   * condition; anything else that names a recipient fails. Checked over every rendered layout and tone, policy link
+   * sentence included.
    */
   const ALLOWED_RECIPIENT_CLAIMS: Partial<Record<CollectionNoticeForm, string[]>> = {
     grow: ['send you the results'],
-    'card-profile-enquiry': ['when the card lists an email address, pass it to the card owner'],
+    'card-profile-enquiry': ['where we can, pass it to the card owner by email'],
   }
+  const RECIPIENT =
+    /\b(send|sends|sent|sending|email|emails|emailed|emailing|forward|forwards|forwarded|pass|passes|passed|copy|copies|copied|deliver|delivers|delivered|share|shares|shared)\b[^.]*?\b(you|your inbox|your email|the address you|owner|cardholder|buyer|customer|visitor|recipient)\b/i
   it.each(forms)('the %s notice names no recipient except an allowed claim with its condition', (form) => {
-    let text = collectionNoticeText(form)
-    for (const claim of ALLOWED_RECIPIENT_CLAIMS[form] ?? []) text = text.replace(claim, '')
-    expect(text).not.toMatch(/send(s)? you|sent to you|emailed? (to )?you|to you\b|your inbox|card owner|the owner/i)
+    for (const rendered of renderedTexts(form)) {
+      let text = rendered
+      for (const claim of ALLOWED_RECIPIENT_CLAIMS[form] ?? []) text = text.replace(claim, '')
+      // The access sentence names our address for requests; it sends nothing to anyone.
+      text = text.replace(COLLECTION_ACCESS, '')
+      expect(text).not.toMatch(RECIPIENT)
+    }
   })
 
-  /** The whole rendered notice, both layouts, so wording added in the component is caught too. */
-  it.each(forms)('the %s notice renders exactly the notice text, in both layouts', (form) => {
-    const textOf = (collapsible: boolean) =>
-      decode(renderToStaticMarkup(createElement(CollectionNotice, { form, collapsible })).replace(/<[^>]+>/g, ' '))
-        .replace(/\s+/g, ' ')
-        .trim()
+  it('the recipient pattern catches the phrasings it is meant to (negative controls)', () => {
+    for (const s of [
+      'We send you a copy.',
+      'We email you a copy.',
+      'A copy goes to the buyer.',
+      'We forward it to the cardholder.',
+      'We will email a copy to the address you supplied.',
+      'We pass it to the card owner.',
+      'Email we send you is delivered by SendGrid.',
+    ])
+      expect(s, s).toMatch(RECIPIENT)
+  })
+
+  it.each(forms)('the %s notice renders exactly the notice text, in both layouts and both tones', (form) => {
     const body = `${collectionNoticeText(form)} ${COLLECTION_POLICY_LEAD} ${COLLECTION_POLICY_LINK_TEXT} ${COLLECTION_POLICY_TAIL.trim()}`
-    expect(textOf(false)).toBe(`Privacy ${body}`)
-    expect(textOf(true)).toBe(`Privacy: what we collect and why ${body} See our ${COLLECTION_POLICY_LINK_TEXT} .`)
-  })
-
-  it('pins every purpose', () => {
-    expect(COLLECTION_PURPOSES).toEqual({
-      grow: 'to run the free audit you asked for, send you the results and reply to your enquiry',
-      home: 'to reply to your enquiry',
-      'website-intake': 'to reply to your enquiry',
-      'card-enquiry': 'to reply to your enquiry',
-      'card-profile-enquiry': 'to store it and, when the card lists an email address, pass it to the card owner',
-      'card-intake': 'to supply, host and support your card',
-    })
+    const [plainLight, plainDark, foldLight, foldDark] = renderedTexts(form)
+    for (const t of [plainLight, plainDark]) expect(t).toBe(`Privacy ${body}`)
+    for (const t of [foldLight, foldDark]) expect(t).toBe(`Privacy: what we collect and why ${body} See our ${COLLECTION_POLICY_LINK_TEXT} .`)
+    // The link sentence is pinned, so wording added to it is caught too.
+    expect(`${COLLECTION_POLICY_LEAD} ${COLLECTION_POLICY_LINK_TEXT}${COLLECTION_POLICY_TAIL}`).toBe(
+      'Read our privacy policy for full details, including how to make a complaint.',
+    )
   })
 })

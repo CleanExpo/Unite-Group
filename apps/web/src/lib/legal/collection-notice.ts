@@ -47,10 +47,10 @@ export const COLLECTION_PURPOSES: Record<CollectionNoticeForm, string> = {
   // Section 10: "reply to your enquiry". The form is a pre-purchase enquiry ("Nothing has been charged"),
   // so the 13.1 buyer purpose "contact you about your order" is not claimed here.
   'card-enquiry': 'to reply to your enquiry',
-  // Section 13.1 (card visitors): "store it, and, when the card lists an email address, pass it to the card owner".
-  // This is the enquiry form on a card's own page (/c/[slug]). src/lib/card/enquiry-alert.ts emails the owner only
-  // when the card carries a usable owner address, so the condition is part of the purpose.
-  'card-profile-enquiry': 'to store it and, when the card lists an email address, pass it to the card owner',
+  // Section 13.1 (card visitors): "store it, and, where we can, pass it to the card owner by email". This is the
+  // enquiry form on a card's own page (/c/[slug]). src/lib/card/enquiry-alert.ts emails the owner only when the card
+  // carries a usable owner address and Mailtrap is set up (canEmailCardOwner), so the condition is part of the purpose.
+  'card-profile-enquiry': 'to store it and, where we can, pass it to the card owner by email',
   // Section 13.1 (card owners): "supply, host and support your card".
   'card-intake': 'to supply, host and support your card',
 }
@@ -61,8 +61,9 @@ const NO_SALE = 'We do not sell your information.'
 /**
  * The one way an email sentence is written: what the email is about and which provider delivers it. It never names a
  * recipient, because the recipient depends on the path: the lead forms' SendGrid alert goes to our own alert mailbox
- * (src/lib/notifications/lead-alert.ts), the /c/[slug] enquiry reaches the card owner only when the card has a usable
- * owner address and always reaches our alert mailbox (src/lib/card/enquiry-alert.ts), and order emails go to the buyer.
+ * (src/lib/notifications/lead-alert.ts); a /c/[slug] enquiry email goes to the card owner only when we can email them
+ * and, unless the owner address is our own alert mailbox, a short alert goes to us (src/lib/card/enquiry-alert.ts; a
+ * repeated enquiry within ten minutes sends nothing); card order emails go to the buyer and to us.
  */
 function emailLine(subject: 'your enquiry' | 'your card order', provider: 'SendGrid' | 'Mailtrap'): string {
   return `Email about ${subject} is delivered by ${provider}.`
