@@ -1,5 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
-import { calendar, decide, draft, project, proposal, review, tick, type Cycle } from '../cycle'
+import {
+  carry,
+  calendar,
+  decide,
+  draft,
+  project,
+  proposal,
+  review,
+  tick,
+  type Cycle,
+} from '../cycle'
 import { dispatch } from '../delivery'
 import { ClientCycleLedger, type GoalInput } from '../ledger'
 
@@ -104,6 +114,11 @@ describe('private cycle', () => {
     'Fix checkout retry queue',
     'Fix CHECKOUT - retry queue',
     'UNI-9876',
+    'uni 9876',
+    'ABC 456',
+    'ABC-123',
+    'Allow 2 hours',
+    'Margin 2',
     'Pay 12 hours',
     'Add 50 AUD',
     'Increase margin',
@@ -130,7 +145,10 @@ describe('private cycle', () => {
     }
     const event = c.events[1]
     if (event.method === 'addGoal')
-      event.args[0] = { ...goal, businessResult: 'Customers can choose collection dates' }
+      event.args[0] = {
+        ...goal,
+        businessResult: 'Customers can choose collection dates',
+      }
     expect(() => draft(c, 'mid')).toThrow()
   })
   it('recovers missing runs from persisted calendar and keeps failed jobs visible', () => {
@@ -182,7 +200,11 @@ it('holds unapproved wording out of the durable preparation and rejects ticket f
   const c = sample()
   c.internalTitles = ['UNI-25 Fix checkout retry queue']
   expect(() =>
-    proposal(c, { ...goal, ...project(c).goals[0], result: 'Fix checkout retry queue' }),
+    proposal(c, {
+      ...goal,
+      ...project(c).goals[0],
+      result: 'Fix checkout retry queue',
+    }),
   ).toThrow()
   const p = proposal(c, project(c).goals[0])
   decide(c, 'owner', p.target, p.hash, 'clarify')
@@ -200,4 +222,33 @@ it('restores the mid run before an existing end run without losing its receipt',
   tick(c, mid.start - 1)
   expect(c.runs).toEqual([mid, end])
   expect(c.runs[1].notified).toBe('notice')
+})
+
+it('accepts ordinary customer quantities', () => {
+  const c = sample()
+  expect(
+    proposal(c, {
+      ...project(c).goals[0],
+      result: 'Customers can order 2 items',
+    }).text,
+  ).toBe('Customers can order 2 items.')
+})
+it('keeps carry-forward explicit and invalidates an older mid-month approval even after removal', () => {
+  const c = sample(),
+    g = project(c).goals[0]
+  expect(carry(c, g)).toBeNull()
+  approve(c)
+  const mid = review(c, 'mid'),
+    end = review(c, 'end')
+  expect(mid.pack.next).toEqual([])
+  decide(c, 'owner', mid.target, mid.hash, 'approve')
+  const option = carry(c, g)!
+  decide(c, 'owner', option.target, option.hash, 'include')
+  expect(c.prepared?.mid?.next).toEqual([proposal(c, g).text])
+  expect(() => decide(c, 'owner', option.target, option.hash, 'include')).toThrow()
+  decide(c, 'owner', option.target, option.hash, 'remove')
+  expect(review(c, 'mid').hash).not.toBe(mid.hash)
+  expect(review(c, 'end').hash).toBe(end.hash)
+  expect(c.prepared?.mid?.next).toEqual([])
+  expect(() => decide(c, 'owner', mid.target, mid.hash, 'include')).toThrow()
 })

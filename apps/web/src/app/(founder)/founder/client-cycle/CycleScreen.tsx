@@ -1,4 +1,12 @@
-import { project, latest, proposal, review, type Cycle, type Kind } from '@/lib/portal/cycle/cycle'
+import {
+  carry,
+  project,
+  latest,
+  proposal,
+  review,
+  type Cycle,
+  type Kind,
+} from '@/lib/portal/cycle/cycle'
 import styles from './cycle.module.css'
 
 const money = (cents: number) =>
@@ -143,8 +151,10 @@ export function CycleScreen({
       <h2>Monthly goals</h2>
       {goals.map((g, i) => {
         let proposed
+        let option
         try {
           proposed = proposal(cycle, g)
+          option = carry(cycle, g)
         } catch {
           proposed = null
         }
@@ -170,6 +180,16 @@ export function CycleScreen({
               <p>Estimate · {money(b.estimates[i].estimate)}</p>
             </details>
             {proposed && controls(proposed.target, proposed.hash)}
+            {option && (
+              <form action={submit} className={styles.actions}>
+                <input type="hidden" name="target" value={option.target} />
+                <input type="hidden" name="hash" value={option.hash} />
+                <input type="hidden" name="revision" value={revision} />
+                <button name="action" value={option.selected ? 'remove' : 'include'}>
+                  {option.selected ? 'Remove from proposal' : 'Propose this goal for next month'}
+                </button>
+              </form>
+            )}
           </article>
         )
       })}

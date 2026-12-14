@@ -36,7 +36,10 @@ it('renders the cost warning, controlled drafts and an explicit synthetic decisi
       { method: 'addClient', args: [client] },
       { method: 'addGoal', args: [goal, 'Phill McGurk'] },
       { method: 'transitionGoal', args: [goal.id, 'built', 'Sample basket'] },
-      { method: 'transitionGoal', args: [goal.id, 'tested', 'Reservation seen'] },
+      {
+        method: 'transitionGoal',
+        args: [goal.id, 'tested', 'Reservation seen'],
+      },
     ],
     internalTitles: ['Fix basket logic'],
     runs: calendar(goal.month),
@@ -57,7 +60,11 @@ it('renders the cost warning, controlled drafts and an explicit synthetic decisi
   decide(cycle, 'synthetic-owner', r.target, r.hash, 'clarify', new Date('2026-11-15T02:00Z'))
   const after = draw()
   expect(after).toContain('Clarification requested')
-  expect(after).toContain('Not met')
+  expect(after).toContain(
+    'Testing passed. Our team still needs to sign off before release. Client acceptance is pending.',
+  )
+  expect(after).toContain('Propose this goal for next month')
+  expect(after).toContain('No further goals proposed.')
   expect(after).toContain('Ask for clarification')
   expect(after).not.toContain('Fix basket logic')
 })
