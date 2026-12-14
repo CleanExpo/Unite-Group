@@ -63,7 +63,8 @@ const NO_SALE = 'We do not sell your information.'
  * recipient, because the recipient depends on the path: the lead forms' SendGrid alert goes to our own alert mailbox
  * (src/lib/notifications/lead-alert.ts); a /c/[slug] enquiry email goes to the card owner only when we can email them
  * and, unless the owner address is our own alert mailbox, a short alert goes to us (src/lib/card/enquiry-alert.ts; a
- * repeated enquiry within ten minutes sends nothing); card order emails go to the buyer and to us.
+ * repeat of a stored enquiry may send nothing); card order emails go to the buyer and to us. The line names the
+ * provider that delivers such email; it does not promise that every submission sends one.
  */
 function emailLine(subject: 'your enquiry' | 'your card order', provider: 'SendGrid' | 'Mailtrap'): string {
   return `Email about ${subject} is delivered by ${provider}.`
@@ -75,7 +76,7 @@ function emailLine(subject: 'your enquiry' | 'your card order', provider: 'SendG
  * goes through src/lib/integrations/sendgrid.ts; the card intake form and every card order email go through
  * src/lib/integrations/mailtrap.ts (13.2: "Mailtrap, which delivers the emails sent when you buy a card"). The
  * enquiry form on a card's own page (/c/[slug]) sends through src/lib/card/enquiry-alert.ts, which also uses Mailtrap
- * (13.2: "Mailtrap also delivers the email that passes an enquiry to the card owner").
+ * (13.2: "Mailtrap also delivers the emails about an enquiry, which can go to the card owner and to us").
  */
 export const COLLECTION_RECIPIENTS: Record<CollectionNoticeForm, string> = {
   grow: `${STORE_AND_HOST} ${emailLine('your enquiry', 'SendGrid')} ${NO_SALE}`,
