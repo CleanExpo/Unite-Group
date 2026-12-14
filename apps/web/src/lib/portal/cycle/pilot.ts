@@ -1,3 +1,4 @@
+import { recordOutline } from '@/lib/portal/cycle/outline'
 import { getUser } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { getFounderUserId } from '@/lib/auth/founder-user-id'
@@ -12,7 +13,7 @@ export function pilotOwner() {
   if (
     !owner ||
     process.env.VERCEL_ENV !== 'preview' ||
-    process.env.VERCEL_GIT_COMMIT_REF !== 'feat/client-cycle-core-01' ||
+    process.env.VERCEL_GIT_COMMIT_REF !== 'feat/uni-4015-monthly-evidence' ||
     !db ||
     db !== 'https://jhqjxomxlvvmjslgzqhd.supabase.co'
   )
@@ -52,6 +53,11 @@ export async function record(form: FormData) {
   const owner = await founder()
   const row = await load(owner)
   if (String(row.revision) !== form.get('revision')) throw Error('Review changed')
+  if (String(form.get('action')).startsWith('outline-')) {
+    recordOutline(row.payload, owner, form)
+    await save(owner, row)
+    return
+  }
   decide(
     row.payload,
     owner,

@@ -1,3 +1,4 @@
+import { MonthlyOutline } from '@/app/(founder)/founder/client-cycle/MonthlyOutline'
 import {
   carry,
   project,
@@ -159,6 +160,13 @@ export function CycleScreen({
           {money(Math.max(0, b.ceiling - total))} remaining.
         </aside>
       )}
+      <MonthlyOutline
+        key={revision}
+        cycle={cycle}
+        revision={revision}
+        submit={submit}
+        approvers={client.authorisedApprovers}
+      />
       <h2>Monthly goals</h2>
       {goals.map((g, i) => {
         let proposed
