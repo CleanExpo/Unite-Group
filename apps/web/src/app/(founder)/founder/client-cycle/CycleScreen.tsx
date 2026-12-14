@@ -34,7 +34,8 @@ export function CycleScreen({
   revision: number
   submit: (data: FormData) => Promise<void>
 }) {
-  const { client, goals, queues, privateBudgetCents: b } = project(cycle)
+  const snapshot = project(cycle)
+  const { client, goals, queues, privateBudgetCents: b } = snapshot
   const total = b.spent + b.committed + b.expected
   const pct = b.ceiling ? Math.floor((100 * total) / b.ceiling) : 100
   function controls(target: string, hash: string) {
@@ -73,16 +74,26 @@ export function CycleScreen({
   }
   function pack(kind: Kind) {
     const run = cycle.runs.find((r) => r.kind === kind)
+    const status = (
+      <small role={run?.status === 'failed' || run?.status === 'missing' ? 'alert' : undefined}>
+        Scheduled draft · {run?.status ?? 'No schedule'}
+      </small>
+    )
     let item
     try {
-      item = review(cycle, kind)
+      item = review(cycle, kind, snapshot)
     } catch {
-      return <p>Waiting for approved result sentences.</p>
+      return (
+        <>
+          {status}
+          <p>Waiting for approved result sentences.</p>
+        </>
+      )
     }
     const { pack: p } = item
     return (
       <>
-        <small>Scheduled draft · {run?.status ?? 'No schedule'}</small>
+        {status}
         <h4>{kind === 'mid' ? 'Progress' : 'Goal results'}</h4>
         {p.lines.map((line, i) => (
           <p key={i}>{line}</p>
@@ -153,8 +164,8 @@ export function CycleScreen({
         let proposed
         let option
         try {
-          proposed = proposal(cycle, g)
-          option = carry(cycle, g)
+          proposed = proposal(cycle, g, snapshot)
+          option = carry(cycle, g, snapshot)
         } catch {
           proposed = null
         }

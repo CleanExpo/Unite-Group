@@ -49,7 +49,9 @@ it('renders the cost warning, controlled drafts and an explicit synthetic decisi
     renderToStaticMarkup(
       <CycleScreen cycle={cycle} revision={1 + cycle.decisions.length} submit={async () => {}} />,
     )
+  tick(cycle, cycle.runs[0].start)
   const before = draw()
+  expect(before).toContain('Scheduled draft · failed')
   expect(before).toContain('Waiting for approved result sentences')
   expect(before).toContain('Cost warning')
   const p = proposal(cycle, project(cycle).goals[0])
@@ -59,6 +61,7 @@ it('renders the cost warning, controlled drafts and an explicit synthetic decisi
   const r = review(cycle, 'mid')
   decide(cycle, 'synthetic-owner', r.target, r.hash, 'clarify', new Date('2026-11-15T02:00Z'))
   const after = draw()
+  expect(after).toContain('Scheduled draft · ready')
   expect(after).toContain('Clarification requested')
   expect(after).toContain(
     'Testing passed. Our team still needs to sign off before release. Client acceptance is pending.',

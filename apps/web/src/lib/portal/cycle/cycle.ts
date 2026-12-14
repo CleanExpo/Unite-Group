@@ -82,15 +82,19 @@ function plain(value: string) {
 }
 export function sentence(result: string, titles: string[]) {
   const text = result.normalize('NFKC').trim().replace(/[.]$/, '')
+  const normal = plain(text)
+  const compact = normal.replaceAll(' ', '')
   if (
     !/^[A-Za-z][A-Za-z0-9 ,’'()-]{5,155}$/.test(text) ||
-    /\b[A-Z]{2,10} \d+\b/.test(text) ||
+    /\b[A-Z]{2,10} \d+\b|\b[a-zA-Z]{2,}\d+\b/.test(text) ||
     !Array.isArray(titles) ||
     titles.some((t) => {
-      const key = plain(t).replace(/^(?:[a-z]+ [0-9]+ )/, '')
-      const normal = plain(text)
+      const key = plain(t).replace(/^(?:[a-z]+ ?[0-9]+ )/, '')
+      const words = key.split(' ')
       return (
-        !key || normal.includes(key) || normal.replaceAll(' ', '').includes(key.replaceAll(' ', ''))
+        !key ||
+        compact.includes(words.join('')) ||
+        words.slice(1).some((word, i) => compact.includes(words[i] + word))
       )
     }) ||
     /[a-z]+-\d+|\b(?:uni|jira|pr|pc)\s*\d+|\d+\s*(?:h(?:r|rs)?|mins?|minutes?|hours?|dollars?|aud|cents?)\b|\b(?:jira|linear|pr|api|internal|ticket|debug|engineering|commit|branch|localhost|deploy\w*|refactor\w*|backend|frontend|hour\w*|hrs?|cost\w*|fees?|margin\w*|spend\w*|budget\w*|aud|dollars?|cents?|price\w*|profit\w*|rates?|invoices?|billing|per cent|percent\w*|estimates?)\b/i.test(
@@ -103,20 +107,20 @@ export function sentence(result: string, titles: string[]) {
 export function digest(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex')
 }
-export function proposal(c: Cycle, g: Snapshot['goals'][number]) {
+export function proposal(c: Cycle, g: Snapshot['goals'][number], snapshot = project(c)) {
   const target = 'goal/' + g.id
   const text = sentence(g.result, c.internalTitles)
   return {
     target,
     text,
-    hash: digest([c.clientId, c.month, target, text, project(c).client.agreementVersion]),
+    hash: digest([c.clientId, c.month, target, text, snapshot.client.agreementVersion]),
   }
 }
 export function latest(c: Cycle, target: string) {
   return c.decisions.filter((d) => d.target === target).at(-1)
 }
-export function carry(c: Cycle, g: Snapshot['goals'][number]) {
-  const p = proposal(c, g)
+export function carry(c: Cycle, g: Snapshot['goals'][number], snapshot = project(c)) {
+  const p = proposal(c, g, snapshot)
   const a = latest(c, p.target)
   if (g.met || a?.action !== 'approve' || a.hash !== p.hash || a.sentence !== p.text) return null
   const target = 'carry/' + g.id
@@ -128,12 +132,12 @@ export function carry(c: Cycle, g: Snapshot['goals'][number]) {
     selected: last?.hash === hash && last.action === 'include',
   }
 }
-export function draft(c: Cycle, kind: Kind): Pack {
-  const goals = project(c).goals
+export function draft(c: Cycle, kind: Kind, snapshot = project(c)): Pack {
+  const { goals } = snapshot
   if (!goals.length || !['mid', 'end'].includes(kind)) throw Error('No review available')
   const pack: Pack = { kind, lines: [], problems: [], next: [] }
   for (const g of goals) {
-    const p = proposal(c, g),
+    const p = proposal(c, g, snapshot),
       a = latest(c, p.target)
     if (a?.action !== 'approve' || a.sentence !== p.text || a.hash !== p.hash)
       throw Error('Sentence approval pending')
@@ -152,23 +156,32 @@ export function draft(c: Cycle, kind: Kind): Pack {
                 : g.stages.built
                   ? 'Testing pending'
                   : 'Work pending'
-    if (kind === 'end' && !g.met && state === 'Staff approval pending') {
-      pack.lines.push(a.sentence)
-      pack.problems.push(
+    const reason = {
+      'Awaiting an explicit decision': 'Client acceptance is pending.',
+      'Changes requested': 'Changes were requested. Client acceptance is pending.',
+      'Awaiting acceptance': 'Live checks passed. Client acceptance is pending.',
+      'Live check pending': 'Released. The live check is pending.',
+      'Waiting for release': 'Our team signed off. Release is pending.',
+      'Staff approval pending':
         'Testing passed. Our team still needs to sign off before release. Client acceptance is pending.',
-      )
-      continue
-    }
-    pack.lines.push((g.met ? 'Met' : kind === 'mid' ? state : 'Not met') + ' — ' + a.sentence)
+      'Testing pending': 'The work is built. Testing is pending.',
+      'Work pending': 'Work is still outstanding.',
+    }[state]
+    pack.lines.push(
+      g.met ? 'Met — ' + a.sentence : kind === 'mid' ? state + ' — ' + a.sentence : a.sentence,
+    )
     if (!g.met) {
-      pack.problems.push('Goal ' + pack.lines.length + ' — ' + state + '.')
-      if (kind === 'mid' && carry(c, g)?.selected) pack.next.push(a.sentence)
+      const label = 'Goal ' + pack.lines.length + ' — '
+      pack.problems.push(
+        kind === 'mid' ? label + state + '.' : (goals.length > 1 ? label : '') + reason,
+      )
+      if (kind === 'mid' && carry(c, g, snapshot)?.selected) pack.next.push(a.sentence)
     }
   }
   return pack
 }
-export function review(c: Cycle, kind: Kind) {
-  const pack = draft(c, kind)
+export function review(c: Cycle, kind: Kind, snapshot = project(c)) {
+  const pack = draft(c, kind, snapshot)
   const target = 'pack/' + kind
   return {
     target,
@@ -176,7 +189,7 @@ export function review(c: Cycle, kind: Kind) {
     hash: digest([
       c.clientId,
       c.month,
-      project(c).client.agreementVersion,
+      snapshot.client.agreementVersion,
       pack,
       c.decisions
         .filter(
@@ -195,16 +208,19 @@ export function decide(
   now = new Date(),
 ) {
   if (!actor.trim()) throw Error('Invalid decision')
+  const snapshot = project(c)
   if (target.startsWith('carry/')) {
-    const item = project(c).goals.find((g) => 'carry/' + g.id === target)
-    const option = item && carry(c, item)
+    const item = snapshot.goals.find((g) => 'carry/' + g.id === target)
+    const option = item && carry(c, item, snapshot)
     if (!option || option.hash !== hash || action !== (option.selected ? 'remove' : 'include'))
       throw Error('Stale decision')
     c.decisions.push({ target, hash, action, actor, at: now.toISOString() })
   } else {
     if (!['approve', 'clarify'].includes(action)) throw Error('Invalid decision')
-    const goal = project(c).goals.find((g) => 'goal/' + g.id === target)
-    const candidate = goal ? proposal(c, goal) : review(c, target === 'pack/mid' ? 'mid' : 'end')
+    const goal = snapshot.goals.find((g) => 'goal/' + g.id === target)
+    const candidate = goal
+      ? proposal(c, goal, snapshot)
+      : review(c, target === 'pack/mid' ? 'mid' : 'end', snapshot)
     if (candidate.target !== target || candidate.hash !== hash) throw Error('Stale decision')
     const previous = latest(c, target)
     if (previous?.hash === hash && (previous.action === 'approve' || action === 'clarify'))
@@ -218,7 +234,14 @@ export function decide(
     }
     if (action === 'approve') {
       const body = 'text' in candidate ? candidate.text : JSON.stringify(candidate.pack)
-      approveDraft({ id: target, body, channel: 'email', status: 'awaiting_approval' }, actor, 'ui')
+      // The shared gate is pure. Only its approval record is retained, never a sendable draft.
+      const { approval } = approveDraft(
+        { id: target, body, channel: 'email', status: 'awaiting_approval' },
+        actor,
+        'ui',
+      )
+      receipt.actor = approval.approvedBy
+      receipt.target = approval.draftId
       if ('text' in candidate) receipt.sentence = candidate.text
     }
     c.decisions.push(receipt)
@@ -227,7 +250,7 @@ export function decide(
   c.prepared = {}
   for (const kind of ['mid', 'end'] as const) {
     try {
-      c.prepared[kind] = draft(c, kind)
+      c.prepared[kind] = draft(c, kind, snapshot)
     } catch {
       delete c.prepared[kind]
     }
@@ -251,9 +274,9 @@ export function tick(c: Cycle, now: number, finish: () => number = () => now) {
     (expected) => c.runs.find((run) => run.kind === expected.kind) ?? expected,
   )
   for (const run of c.runs) {
-    if (run.status !== 'expected' || now < run.start) continue
+    if ((run.status !== 'expected' && run.status !== 'failed') || now < run.start) continue
     if (now >= run.due) {
-      run.status = 'missing'
+      if (run.status === 'expected') run.status = 'missing'
       continue
     }
     try {

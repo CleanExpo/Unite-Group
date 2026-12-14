@@ -10,7 +10,7 @@ import {
   tick,
   type Cycle,
 } from '../cycle'
-import { dispatch } from '../delivery'
+
 import { ClientCycleLedger, type GoalInput } from '../ledger'
 
 const client = {
@@ -114,6 +114,9 @@ describe('private cycle', () => {
     'Fix checkout retry queue',
     'Fix CHECKOUT - retry queue',
     'UNI-9876',
+    'Checkout retry queue works for shoppers',
+    'Customers use XYZ9876',
+    'Customers see retry queue',
     'uni 9876',
     'ABC 456',
     'ABC-123',
@@ -163,27 +166,19 @@ describe('private cycle', () => {
     tick(ok, ok.runs[0].start)
     expect(ok.runs[0].draft?.lines).toHaveLength(1)
   })
-  it('blocks all routes even with approval, with the sole enabled exception of an internal failure', async () => {
-    const send = vi.fn(async () => {})
-    for (const route of [
-      'message',
-      'export',
-      'download',
-      'notification',
-      'webhook',
-      'link',
-      'scheduled',
-      'founder_failure',
-      'other',
-    ]) {
-      await expect(dispatch(false, route, 'failed', send)).rejects.toThrow()
-      if (route !== 'founder_failure')
-        await expect(dispatch(true, route, 'failed', send)).rejects.toThrow()
+  // Outbound refusal tests exercise the real SQL gate in scripts/client-cycle/assertions.sql.
+  it('records approval without calling any network transport', () => {
+    const send = vi.fn()
+    vi.stubGlobal('fetch', send)
+    try {
+      const c = sample()
+      approve(c)
+      const r = review(c, 'mid')
+      decide(c, 'owner', r.target, r.hash, 'approve')
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
     }
-    await expect(dispatch(true, 'founder_failure', 'ready', send)).rejects.toThrow()
-    expect(send).not.toHaveBeenCalled()
-    await dispatch(true, 'founder_failure', 'missing', send)
-    expect(send).toHaveBeenCalledTimes(1)
   })
 })
 it('detects absent schedule rows and late completion', () => {
@@ -251,4 +246,56 @@ it('keeps carry-forward explicit and invalidates an older mid-month approval eve
   expect(review(c, 'end').hash).toBe(end.hash)
   expect(c.prepared?.mid?.next).toEqual([])
   expect(() => decide(c, 'owner', mid.target, mid.hash, 'include')).toThrow()
+})
+
+it('replays a multi-client journal once for one review and enforces shared engineering capacity', () => {
+  const c = sample()
+  const other = { ...client, id: 'two' }
+  const second = { ...goal, id: 'second', clientId: other.id }
+  c.events.push(
+    { method: 'addClient', args: [other] },
+    { method: 'addGoal', args: [second, 'Phill McGurk'] },
+  )
+  expect(() => project(c)).toThrow(/active outcome/)
+  second.engineer = 'Sam'
+  c.events.push({
+    method: 'addGoal',
+    args: [
+      {
+        ...goal,
+        id: 'third',
+        engineer: 'Terry',
+        spentCents: 1,
+        committedCents: 1,
+        expectedToFinishCents: 1,
+      },
+      'Phill McGurk',
+    ],
+  })
+  const snapshot = project(c)
+  for (const g of snapshot.goals) {
+    const p = proposal(c, g, snapshot)
+    decide(c, 'owner', p.target, p.hash, 'approve')
+  }
+  const spy = vi.spyOn(ClientCycleLedger.prototype, 'snapshot')
+  try {
+    const pack = review(c, 'end').pack
+    expect(spy).toHaveBeenCalledTimes(1)
+    expect(pack.lines).toHaveLength(2)
+    expect(pack.problems).toEqual([
+      'Goal 1 — Work is still outstanding.',
+      'Goal 2 — Work is still outstanding.',
+    ])
+  } finally {
+    spy.mockRestore()
+  }
+})
+it('retries failed drafts only within the window and retains the alert receipt', () => {
+  const c = sample(),
+    now = c.runs[0].start
+  tick(c, now)
+  c.runs[0].notified = 'receipt'
+  approve(c)
+  tick(c, now + 1)
+  expect(c.runs[0]).toMatchObject({ status: 'ready', notified: 'receipt' })
 })
