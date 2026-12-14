@@ -1,0 +1,192 @@
+import { describe, it, expect, vi } from 'vitest'
+import { calendar, decide, draft, project, proposal, review, tick, type Cycle } from '../cycle'
+import { dispatch } from '../delivery'
+import { ClientCycleLedger, type GoalInput } from '../ledger'
+
+const client = {
+  id: 'one',
+  legalEntity: 'Example Shop',
+  authorisedApprovers: ['Avery'],
+  agreementVersion: 'v1',
+  monthlyFeeCents: 10000,
+  engineeringCapacity: 3,
+}
+const goal: GoalInput = {
+  id: 'order',
+  clientId: 'one',
+  month: '2026-11',
+  businessResult: 'Shoppers can reserve an item for collection',
+  decisionMaker: 'Avery',
+  staffTester: 'Casey',
+  acceptanceChecks: ['A reservation appears'],
+  privateCostEstimateCents: 2000,
+  spentCents: 700,
+  committedCents: 300,
+  expectedToFinishCents: 1000,
+  clientNeeds: 'Sample catalogue',
+  releaseRoute: 'Test',
+  outOfScope: ['Delivery'],
+  engineer: 'Sky',
+}
+function sample(): Cycle {
+  return {
+    clientId: 'one',
+    month: goal.month,
+    internalTitles: ['Fix checkout retry queue'],
+    events: [
+      { method: 'addClient', args: [client] },
+      { method: 'addGoal', args: [goal, 'Phill McGurk'] },
+    ],
+    runs: calendar(goal.month),
+    decisions: [],
+  }
+}
+function approve(c: Cycle) {
+  const p = proposal(c, project(c).goals[0])
+  decide(c, 'owner', p.target, p.hash, 'approve')
+}
+describe('private cycle', () => {
+  it('warns on 80%, refuses at and over 100%, records actuals and protects other clients', () => {
+    const l = new ClientCycleLedger([client, { ...client, id: 'two' }])
+    expect(l.addGoal(goal, 'Phill McGurk').warning).toContain('80%')
+    for (const amount of [500, 501])
+      expect(() =>
+        l.addGoal(
+          {
+            ...goal,
+            id: 'over',
+            engineer: 'Dev',
+            spentCents: 0,
+            committedCents: 0,
+            expectedToFinishCents: amount,
+          },
+          'Phill McGurk',
+        ),
+      ).toThrow(/ceiling/)
+    expect(() =>
+      l.addGoal({ ...goal, id: 'busy', clientId: 'two', engineer: ' SKY ' }, 'Phill McGurk'),
+    ).toThrow(/active outcome/)
+    l.updateCosts(goal.id, 'Phill McGurk', {
+      spentCents: 2700,
+      committedCents: 0,
+      expectedToFinishCents: 0,
+    })
+    expect(l.snapshot('one', goal.month).privateBudgetCents.spent).toBe(2700)
+  })
+  it('requires the named tester, distinguishes silence, disputes and acceptance from release', () => {
+    const l = new ClientCycleLedger([client])
+    l.addGoal(goal, 'Phill McGurk')
+    for (const stage of ['built', 'tested'] as const) l.transitionGoal(goal.id, stage, 'check')
+    expect(() => l.transitionGoal(goal.id, 'staffApproved', 'check', 'unknown')).toThrow()
+    l.transitionGoal(goal.id, 'staffApproved', 'check', 'Casey')
+    expect(l.snapshot('one', goal.month).queues.awaitingRelease).toHaveLength(1)
+    for (const stage of ['released', 'checkedLive'] as const)
+      l.transitionGoal(goal.id, stage, 'simulated')
+    l.requestClientReview(goal.id)
+    const snap = () => l.snapshot('one', goal.month)
+    expect(snap().goals[0].met).toBe(false)
+    const verdict = {
+      approver: 'Avery',
+      agreementVersion: 'v1',
+      decision: 'accept' as const,
+      evidence: 'sample',
+    }
+    expect(() => l.acceptGoal(goal.id, { ...verdict, approver: 'other' })).toThrow()
+    expect(() => l.acceptGoal(goal.id, { ...verdict, agreementVersion: 'v0' })).toThrow()
+    l.acceptGoal(goal.id, { ...verdict, decision: 'request_changes' })
+    expect(snap().queues.disputedWork).toHaveLength(1)
+    l.requestClientReview(goal.id)
+    l.acceptGoal(goal.id, verdict)
+    expect(snap().queues.disputedWork).toHaveLength(0)
+    expect(snap().goals[0].decisions).toHaveLength(2)
+  })
+  it.each([
+    'Fix checkout retry queue',
+    'Fix CHECKOUT - retry queue',
+    'UNI-9876',
+    'Pay 12 hours',
+    'Add 50 AUD',
+    'Increase margin',
+    'Track costs',
+    'Allow 6hrs',
+  ])('rejects %s', (result) => {
+    const c = sample()
+    expect(() => proposal(c, { ...project(c).goals[0], result })).toThrow()
+  })
+  it('requires sentence approval and rejects stale or replayed decisions', () => {
+    const c = sample()
+    expect(() => draft(c, 'mid')).toThrow()
+    const p = proposal(c, project(c).goals[0])
+    decide(c, 'owner', p.target, p.hash, 'clarify')
+    expect(c.decisions[0].sentence).toBeUndefined()
+    expect(() => draft(c, 'end')).toThrow()
+    approve(c)
+    for (const k of ['mid', 'end'] as const) {
+      const r = review(c, k)
+      expect(JSON.stringify(r.pack)).not.toMatch(/hour|margin|cost|fee|ticket|Sky|Avery/i)
+      expect(() => decide(c, 'owner', r.target, 'changed', 'approve')).toThrow()
+      decide(c, 'owner', r.target, r.hash, 'approve')
+      expect(() => decide(c, 'owner', r.target, r.hash, 'approve')).toThrow()
+    }
+    const event = c.events[1]
+    if (event.method === 'addGoal')
+      event.args[0] = { ...goal, businessResult: 'Customers can choose collection dates' }
+    expect(() => draft(c, 'mid')).toThrow()
+  })
+  it('recovers missing runs from persisted calendar and keeps failed jobs visible', () => {
+    const c = sample()
+    tick(c, c.runs[0].start)
+    expect(c.runs[0].status).toBe('failed')
+    const restored: Cycle = JSON.parse(JSON.stringify(c))
+    tick(restored, restored.runs[1].due)
+    expect(restored.runs.map((r) => r.status)).toEqual(['failed', 'missing'])
+    const ok = sample()
+    approve(ok)
+    tick(ok, ok.runs[0].start)
+    expect(ok.runs[0].draft?.lines).toHaveLength(1)
+  })
+  it('blocks all routes even with approval, with the sole enabled exception of an internal failure', async () => {
+    const send = vi.fn(async () => {})
+    for (const route of [
+      'message',
+      'export',
+      'download',
+      'notification',
+      'webhook',
+      'link',
+      'scheduled',
+      'founder_failure',
+      'other',
+    ]) {
+      await expect(dispatch(false, route, 'failed', send)).rejects.toThrow()
+      if (route !== 'founder_failure')
+        await expect(dispatch(true, route, 'failed', send)).rejects.toThrow()
+    }
+    await expect(dispatch(true, 'founder_failure', 'ready', send)).rejects.toThrow()
+    expect(send).not.toHaveBeenCalled()
+    await dispatch(true, 'founder_failure', 'missing', send)
+    expect(send).toHaveBeenCalledTimes(1)
+  })
+})
+it('detects absent schedule rows and late completion', () => {
+  const c = sample()
+  approve(c)
+  const mid = c.runs[0]
+  c.runs = []
+  tick(c, mid.start, () => mid.due)
+  expect(c.runs[0].status).toBe('missing')
+  expect(c.runs[0].draft).toBeUndefined()
+  expect(c.runs[1].status).toBe('expected')
+})
+it('holds unapproved wording out of the durable preparation and rejects ticket fragments without IDs', () => {
+  const c = sample()
+  c.internalTitles = ['UNI-25 Fix checkout retry queue']
+  expect(() =>
+    proposal(c, { ...goal, ...project(c).goals[0], result: 'Fix checkout retry queue' }),
+  ).toThrow()
+  const p = proposal(c, project(c).goals[0])
+  decide(c, 'owner', p.target, p.hash, 'clarify')
+  expect(c.prepared?.mid).toBeUndefined()
+  approve(c)
+  expect(c.prepared?.mid?.lines[0]).toContain(p.text)
+})
