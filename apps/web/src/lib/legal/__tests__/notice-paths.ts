@@ -5,8 +5,10 @@
 // the tables against the code that sends; collection-notice-submit.test.tsx submits every renderer and checks where
 // its details actually go.
 
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join, posix } from 'node:path'
+
+import ts from 'typescript'
 
 import type { CollectionNoticeForm } from '../collection-notice'
 
@@ -53,28 +55,60 @@ export function code(path: string): string {
     .replace(/(^|[^:'"`\\])\/\/.*$/gm, '$1')
 }
 
-/** Every source file under src (tests excluded) that imports the CollectionNotice component, by any import path. */
+export const NOTICE_COMPONENT = 'components/public/collection-notice.tsx'
+
+/**
+ * The path aliases this app resolves (tsconfig.json compilerOptions.paths), read from the file rather than copied,
+ * most specific first. Each entry maps an alias prefix such as '@/public/' to a src-relative folder.
+ */
+function aliases(): Array<[string, string]> {
+  // TypeScript's own reader: tsconfig.json allows comments and trailing commas, and "@/*" is not a comment.
+  const { config, error } = ts.readConfigFile(join(SRC, '..', 'tsconfig.json'), ts.sys.readFile)
+  if (error) throw new Error(`tsconfig.json: ${ts.flattenDiagnosticMessageText(error.messageText, ' ')}`)
+  const paths = (config as { compilerOptions: { paths: Record<string, string[]> } }).compilerOptions.paths
+  return Object.entries(paths)
+    .flatMap(([alias, targets]) =>
+      targets.map((t): [string, string] => [alias.replace(/\*$/, ''), posix.normalize(t.replace(/\*$/, '')).replace(/^src\/?/, '')]),
+    )
+    .sort((a, b) => b[0].length - a[0].length)
+}
+
+const EXTENSIONS = ['.tsx', '.ts', '.jsx', '.js', '.mjs', '.cjs']
+
+/** The src-relative file a module specifier in `fromRel` resolves to, or null for a package or an unresolvable path. */
+export function resolveSpecifier(fromRel: string, spec: string): string | null {
+  const bases: string[] = []
+  if (spec.startsWith('.')) bases.push(posix.join(posix.dirname(fromRel), spec))
+  else for (const [alias, folder] of aliases()) if (spec.startsWith(alias)) bases.push(posix.join(folder, spec.slice(alias.length)))
+  for (const base of bases)
+    for (const candidate of [base, ...EXTENSIONS.map((e) => base + e), ...EXTENSIONS.map((e) => posix.join(base, 'index' + e))]) {
+      const full = join(SRC, candidate)
+      if (existsSync(full) && statSync(full).isFile()) return posix.normalize(candidate)
+    }
+  return null
+}
+
+/** Every module specifier a file names: static imports and re-exports, side-effect imports, import() and require(). */
+export function specifiers(rel: string): string[] {
+  return [...code(rel).matchAll(/(?:\bfrom|\bimport|\brequire)\s*\(?\s*(['"`])([^'"`]+)\1/g)].map((m) => m[2])
+}
+
+/**
+ * Every source file under src (tests excluded) that names the CollectionNotice module, however the specifier is
+ * written: relative, through any tsconfig alias, or re-exported. A re-exporting file is found too, and since it is not
+ * a form it fails the expected-key table, so a form cannot reach the notice through a barrel unseen.
+ */
 export function noticeImporters(dir = SRC): string[] {
   const found: string[] = []
   for (const name of readdirSync(dir)) {
     const full = join(dir, name)
     if (statSync(full).isDirectory()) {
       if (name !== '__tests__' && name !== 'node_modules') found.push(...noticeImporters(full))
-    } else if (/\.(t|j)sx?$/.test(name) && !/\.test\.|\.spec\./.test(name)) {
-      const rel = full.slice(SRC.length + 1)
-      if (rel === 'components/public/collection-notice.tsx') continue
-      if (/from\s*['"][^'"]*public\/collection-notice['"]|import\(\s*['"][^'"]*public\/collection-notice['"]/.test(code(rel)))
-        found.push(rel)
+    } else if (/\.(m|c)?(t|j)sx?$/.test(name) && !/\.test\.|\.spec\./.test(name)) {
+      const rel = full.slice(SRC.length + 1).split('\\').join('/')
+      if (rel === NOTICE_COMPONENT) continue
+      if (specifiers(rel).some((spec) => resolveSpecifier(rel, spec) === NOTICE_COMPONENT)) found.push(rel)
     }
   }
   return found.sort()
-}
-
-/** The integration module a file takes its sendEmail from, or null when it imports none. Refuses an ambiguous file. */
-export function sendEmailProvider(path: string): string | null {
-  const imports = [...code(path).matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@\/lib\/integrations\/(\w+)['"]/g)]
-    .filter((m) => /(^|[\s,])sendEmail(\s*(,|$)|\s+as\s)/.test(m[1]))
-    .map((m) => m[2])
-  if (imports.length > 1) throw new Error(`${path} imports sendEmail from ${imports.join(' and ')}`)
-  return imports[0] ?? null
 }

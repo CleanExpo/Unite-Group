@@ -42,10 +42,11 @@ describe('privacy policy: public website and Living Business Cards', () => {
     const h = html()
     const row = h.match(/<tr><td>Mailtrap<\/td><td>([\s\S]*?)<\/td><td>([^<]*)<\/td><\/tr>/)
     expect(row, 'Mailtrap provider row').not.toBeNull()
-    expect(decode(row![1])).toContain('email address')
-    // Both emails state the price paid (paid-order.ts sendOrderAlert and buildBuyerWelcome).
-    expect(decode(row![1])).toContain('amount paid')
-    expect(decode(row![1])).toContain('its price')
+    // The row names kinds of information, not each email's fields (UNI-3179 round 2): what the buyer gave us covers
+    // name and email address; order and payment details cover the price paid that paid-order.ts sendOrderAlert and
+    // buildBuyerWelcome state.
+    expect(decode(row![1])).toContain('what you gave us when you ordered or sent your card details')
+    expect(decode(row![1])).toContain('details of your order and payments')
     expect(row![2]).toMatch(/US/)
     expect(section()).toContain('Mailtrap, which delivers the emails sent when you buy a card')
   })

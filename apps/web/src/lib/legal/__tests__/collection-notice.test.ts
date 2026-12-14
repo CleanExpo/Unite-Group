@@ -4,7 +4,6 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 
-import { INTAKE_SOURCE } from '@/app/get-a-website/offer'
 import PrivacyPolicyPage from '@/app/privacy-policy/page'
 import { CollectionNotice } from '@/components/public/collection-notice'
 import { CONTACT_EMAIL } from '@/lib/public-site'
@@ -22,7 +21,14 @@ import {
   collectionNoticeText,
   type CollectionNoticeForm,
 } from '../collection-notice'
-import { EXPECTED_KEY, KEY_PATH, PATH_PROVIDER, code, noticeImporters, sendEmailProvider } from './notice-paths'
+import {
+  EXPECTED_KEY,
+  KEY_PATH,
+  NOTICE_COMPONENT,
+  PATH_PROVIDER,
+  noticeImporters,
+  resolveSpecifier,
+} from './notice-paths'
 
 const decode = (s: string) =>
   s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
@@ -89,10 +95,16 @@ describe('collection notice parity with the privacy policy', () => {
       'Mailtrap also delivers the emails about an enquiry, which can go to the card owner and to us.',
     )
     expect(SECTION_13_2).toContain('messages will be stored and, where we can, passed to the card owner by email.')
-    // What the card details email carries (app/api/cards/intake/route.ts lines and extraBusinessLine).
+    // The provider row describes kinds of information, not a field list, so it cannot go stale when an email's
+    // contents change (round 2 review: a field list missed the payment count; a stated minimum was false when the
+    // owner address is the internal mailbox).
     expect(policy).toContain(
-      'the card details you send after buying (the order reference, card tier and film, your name, business name and email address, the contact details for your card, a logo link, your brief, where we met, and how many staff cards were paid for with your email)',
+      'These carry what you gave us when you ordered or sent your card details, and details of your order and payments.',
     )
+    expect(policy).toContain(
+      'which can go to the card owner and to us and can include what the visitor typed (including any name and reply email) and the card it came from.',
+    )
+    expect(policy, 'no hand-copied minimum of what an email carries').not.toMatch(/\bat least the\b/)
     expect(policy).toContain('We do not sell')
     expect(policy).toMatch(/see, correct or delete|access, correct or delete/)
   })
@@ -158,27 +170,27 @@ describe('collection notice parity with the privacy policy', () => {
     expect(found).toEqual(Object.keys(EXPECTED_KEY).sort())
   })
 
+  it('resolves every way of naming the notice module, so a sibling, alias or barrel import is still found', () => {
+    // Round 2 review: a re-export at components/public/notice-export.ts, imported as '@/public/notice-export', was
+    // missed because the scan matched the specifier text. Specifiers are now resolved to files, aliases from tsconfig.
+    expect(resolveSpecifier('components/public/notice-export.ts', './collection-notice')).toBe(NOTICE_COMPONENT)
+    expect(resolveSpecifier('app/cards/thanks/intake-form.tsx', '@/public/collection-notice')).toBe(NOTICE_COMPONENT)
+    expect(resolveSpecifier('app/cards/thanks/intake-form.tsx', '@/components/public/collection-notice')).toBe(NOTICE_COMPONENT)
+    expect(resolveSpecifier('app/c/[slug]/enquiry-form.tsx', '../../../components/public/collection-notice')).toBe(
+      NOTICE_COMPONENT,
+    )
+    // Negative controls: a package and a different module never resolve to the notice.
+    expect(resolveSpecifier('app/grow/lead-form.tsx', 'react')).toBeNull()
+    expect(resolveSpecifier('app/grow/lead-form.tsx', '@/lib/legal/collection-notice')).toBe('lib/legal/collection-notice.ts')
+  })
+
   it('gives every notice key a send path, and every key is expected somewhere', () => {
     expect(Object.keys(KEY_PATH).sort()).toEqual([...forms].sort())
     for (const form of forms) expect(Object.values(EXPECTED_KEY), form).toContain(form)
   })
 
-  it('ties each send path to the module that calls sendEmail and the integration it takes sendEmail from', () => {
-    // /api/leads (not website intake): route -> lib/notifications -> lead-alert.ts -> SendGrid.
-    expect(code('app/api/leads/route.ts')).toMatch(/import\s*\{[^}]*\bnotify\b[^}]*\}\s*from\s*'@\/lib\/notifications'/)
-    expect(code('lib/notifications/index.ts')).toMatch(/import\s*\{[^}]*\bdeliverLeadAlert\b[^}]*\}\s*from\s*'\.\/lead-alert'/)
-    expect(sendEmailProvider('lib/notifications/lead-alert.ts')).toBe('sendgrid')
-    // /api/leads website intake: the route branches on the same source the form sends, and only that branch skips notify.
-    expect(code('app/api/leads/route.ts')).toContain(`const WEBSITE_INTAKE_SOURCE = '${INTAKE_SOURCE}'`)
-    // Card page: actions.ts -> enquiry-alert.ts -> Mailtrap.
-    expect(code('app/c/[slug]/actions.ts')).toMatch(/import\s*\{[^}]*\bsendCardEnquiryAlerts\b[^}]*\}\s*from\s*'@\/lib\/card\/enquiry-alert'/)
-    expect(sendEmailProvider('lib/card/enquiry-alert.ts')).toBe('mailtrap')
-    // Card intake: the route sends through Mailtrap itself.
-    expect(sendEmailProvider('app/api/cards/intake/route.ts')).toBe('mailtrap')
-    // The modules on the SendGrid path take nothing from Mailtrap's sendEmail, and the reverse.
-    expect(sendEmailProvider('app/api/leads/route.ts')).toBe(null)
-    expect(sendEmailProvider('app/c/[slug]/actions.ts')).toBe(null)
-  })
+  // Which provider each send path really uses is proven at the network edge, from the entry point each form calls, in
+  // notice-senders.test.ts. A source-text check of imports was bypassed in round 2 by a namespace import.
 
   it.each(forms)('the %s notice states its purpose, the recipients and the contact', (form) => {
     const text = collectionNoticeText(form)
