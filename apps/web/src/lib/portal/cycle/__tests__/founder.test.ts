@@ -7,7 +7,7 @@ vi.mock('next/navigation', () => ({
     throw Error('Not found')
   },
 }))
-import { calendar, project, proposal, type Cycle } from '../cycle'
+import { calendar, draft, decide, project, proposal, type Cycle } from '../cycle'
 import { founder, pilotOwner, record } from '../pilot'
 
 it('rejects production, another branch, a different database, unsigned and non-founder decisions', async () => {
@@ -159,4 +159,92 @@ it('includes a sentence approved inside the active window before evaluating the 
   await record(form)
   expect(payload.runs[0].status).toBe('ready')
   expect(payload.runs[0].draft?.lines[0]).toContain('Buyers can reserve a notebook.')
+})
+
+it('uses the authenticated owner and saves a one-use approval with the cost in one revision', async () => {
+  const { query, form, payload } = database()
+  form.set('goal', 'g')
+  form.set('amount', '60.00')
+  form.set('action', 'cost-preview')
+  query.single.mockResolvedValueOnce({ data: { revision: 8 } })
+  await record(form)
+  expect(payload.pendingCost?.total).toBe(8000)
+  expect(payload.pendingCost).toMatchObject({
+    requestedBy: 'owner',
+    requestedRevision: 8,
+    requestedAt: expect.any(String),
+  })
+  expect(project(payload).privateBudgetCents.committed).toBe(0)
+  const restored: Cycle = JSON.parse(JSON.stringify(payload))
+  const fresh = () =>
+    query.single.mockResolvedValueOnce({ data: { revision: 8, payload: restored } })
+  form.set('revision', '8')
+  form.set('action', 'cost-confirm')
+  form.set('extra', '6001')
+  fresh()
+  await expect(record(form)).rejects.toThrow('Stale')
+  expect(query.update).toHaveBeenCalledTimes(1)
+  form.set('extra', '6000')
+  fresh().mockResolvedValueOnce({ data: { revision: 9 } })
+  await record(form)
+  const saved: Cycle = JSON.parse(JSON.stringify(query.update.mock.calls[1][0].payload))
+  expect(project(saved).privateBudgetCents.committed).toBe(6000)
+  expect(saved.costLog?.[0]).toMatchObject({
+    actor: 'owner',
+    decision: 'approved',
+    extra: 6000,
+    total: 8000,
+  })
+  const baseline = JSON.parse(JSON.stringify(payload)) as Cycle
+  delete baseline.pendingCost
+  const packs = (cycle: Cycle) => {
+    const p = proposal(cycle, project(cycle).goals[0])
+    decide(cycle, 'invented-owner', p.target, p.hash, 'approve')
+    return [draft(cycle, 'mid'), draft(cycle, 'end')]
+  }
+  expect(packs(structuredClone(saved))).toEqual(packs(baseline))
+  expect(saved.costLog?.[0].recordedRevision).toBe(9)
+  expect(saved.events.at(-1)?.args[1]).toBe('owner')
+  expect(saved.pendingCost).toBeUndefined()
+  expect(saved.decisions).toEqual([])
+  form.set('revision', '9')
+  query.single.mockResolvedValueOnce({ data: { revision: 9, payload: saved } })
+  await expect(record(form)).rejects.toThrow('No matching')
+  expect(query.update).toHaveBeenCalledTimes(2)
+})
+it('refuses 100% but saves the true overrun without a new commitment', async () => {
+  const { query, form, payload } = database()
+  form.set('goal', 'g')
+  form.set('action', 'cost-preview')
+  form.set('amount', '80')
+  await expect(record(form)).rejects.toThrow(/ceiling/)
+  expect(query.update).not.toHaveBeenCalled()
+  form.set('amount', '102.01')
+  form.set('action', 'cost-forecast')
+  query.single
+    .mockResolvedValueOnce({ data: { revision: 7, payload } })
+    .mockResolvedValueOnce({ data: { revision: 8 } })
+  await record(form)
+  expect(project(payload).privateBudgetCents).toMatchObject({ expected: 10201, committed: 0 })
+  expect(payload.costLog?.[0].decision).toBe('forecast')
+  expect(payload.runs.some((x) => x.draft)).toBe(false)
+})
+
+it('refuses a change to the agreed result even if the same amount and revision are presented', async () => {
+  const { form, payload, query } = database()
+  form.set('action', 'cost-preview')
+  form.set('goal', 'g')
+  form.set('amount', '60')
+  query.single.mockResolvedValueOnce({ data: { revision: 8 } })
+  await record(form)
+  const event = payload.events[1]
+  if (event.method !== 'addGoal') throw Error('Missing goal')
+  event.args[0].businessResult = 'A different agreed result'
+  form.set('revision', '8')
+  form.set('action', 'cost-confirm')
+  form.set('extra', '6000')
+  query.single.mockResolvedValueOnce({ data: { revision: 8, payload } })
+  await expect(record(form)).rejects.toThrow('Stale commitment')
+  expect(query.update).toHaveBeenCalledTimes(1)
+  expect(payload.costLog).toBeUndefined()
 })
