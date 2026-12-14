@@ -11,7 +11,7 @@ create table public.cycle_pilot(
  payload->'runs'->0->>'kind'='mid' and payload->'runs'->1->>'kind'='end')
 );
 alter table public.cycle_pilot enable row level security;
-revoke all on public.cycle_pilot from public, anon, authenticated;
+revoke all on public.cycle_pilot from public, anon, authenticated, service_role;
 grant select, update(payload,revision) on public.cycle_pilot to service_role;
 
 -- Existing founder bell reads founder_notifications. No fan-out via notify().

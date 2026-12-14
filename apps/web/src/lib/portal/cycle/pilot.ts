@@ -52,7 +52,6 @@ export async function record(form: FormData) {
   const owner = await founder()
   const row = await load(owner)
   if (String(row.revision) !== form.get('revision')) throw Error('Review changed')
-  tick(row.payload, Date.now(), Date.now)
   decide(
     row.payload,
     owner,
@@ -60,5 +59,6 @@ export async function record(form: FormData) {
     String(form.get('hash')),
     String(form.get('action')) as Decision['action'],
   )
+  tick(row.payload, Date.now(), Date.now)
   await save(owner, row)
 }

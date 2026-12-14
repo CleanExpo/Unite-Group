@@ -197,9 +197,7 @@ export function calendar(month: string): Cycle['runs'] {
   })
 }
 export function tick(c: Cycle, now: number, finish: () => number = () => now) {
-  for (const expected of calendar(c.month)) {
-    if (!c.runs.some((run) => run.kind === expected.kind)) c.runs.push(expected)
-  }
+  c.runs = calendar(c.month).map((expected) => c.runs.find((run) => run.kind === expected.kind) ?? expected)
   for (const run of c.runs) {
     if (run.status !== 'expected' || now < run.start) continue
     if (now >= run.due) {

@@ -190,3 +190,14 @@ it('holds unapproved wording out of the durable preparation and rejects ticket f
   approve(c)
   expect(c.prepared?.mid?.lines[0]).toContain(p.text)
 })
+
+it('restores the mid run before an existing end run without losing its receipt', () => {
+  const c = sample()
+  const [mid, end] = c.runs
+  end.status = 'failed'
+  end.notified = 'notice'
+  c.runs = [end]
+  tick(c, mid.start - 1)
+  expect(c.runs).toEqual([mid, end])
+  expect(c.runs[1].notified).toBe('notice')
+})

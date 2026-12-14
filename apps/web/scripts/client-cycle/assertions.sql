@@ -25,6 +25,12 @@ begin
  assert not has_function_privilege('authenticated','public.cycle_pilot_tick()','EXECUTE');
  assert not has_function_privilege('service_role','public.cycle_pilot_failure(uuid,text,integer)','EXECUTE');
  assert not has_table_privilege('authenticated','public.cycle_pilot','SELECT');
+ assert not has_column_privilege('service_role','public.cycle_pilot','alerts_enabled','UPDATE');
+ assert not has_column_privilege('service_role','public.cycle_pilot','authority','UPDATE');
+ assert not has_table_privilege('service_role','public.cycle_pilot','INSERT');
+ assert not has_table_privilege('service_role','public.cycle_pilot','DELETE');
+ assert has_column_privilege('service_role','public.cycle_pilot','payload','UPDATE');
+ assert has_column_privilege('service_role','public.cycle_pilot','revision','UPDATE');
  raise notice 'PASS: missed, failed, off, unapproved, stale, duplicate, one-shot private delivery and access controls';
 end; $$;
 rollback;
