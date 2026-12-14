@@ -1,0 +1,235 @@
+import {
+  carry,
+  project,
+  latest,
+  proposal,
+  review,
+  type Cycle,
+  type Kind,
+} from '@/lib/portal/cycle/cycle'
+import styles from './cycle.module.css'
+
+const money = (cents: number) =>
+  new Intl.NumberFormat('en-AU', { style: 'currency', currency: 'AUD' }).format(cents / 100)
+const labels = {
+  oldDefects: 'Old defects',
+  disputedWork: 'Disputed work',
+  newRequests: 'New requests',
+  awaitingRelease: 'Awaiting release',
+}
+const ladder = {
+  built: 'Built',
+  tested: 'Tested',
+  staffApproved: 'Staff approved',
+  released: 'Released',
+  checkedLive: 'Checked live',
+}
+
+export function CycleScreen({
+  cycle,
+  revision,
+  submit,
+}: {
+  cycle: Cycle
+  revision: number
+  submit: (data: FormData) => Promise<void>
+}) {
+  const snapshot = project(cycle)
+  const { client, goals, queues, privateBudgetCents: b } = snapshot
+  const total = b.spent + b.committed + b.expected
+  const pct = b.ceiling ? Math.floor((100 * total) / b.ceiling) : 100
+  function controls(target: string, hash: string) {
+    const last = latest(cycle, target)
+    const current = last?.hash === hash ? last : null
+    return (
+      <div className={styles.actions}>
+        {current && (
+          <strong>
+            {current.action === 'approve' ? 'Approved' : 'Clarification requested'} ·{' '}
+            {new Date(current.at).toLocaleString('en-AU', {
+              timeZone: 'Australia/Brisbane',
+              dateStyle: 'medium',
+              timeStyle: 'short',
+            })}{' '}
+            AEST
+          </strong>
+        )}
+        {current?.action !== 'approve' && (
+          <form action={submit}>
+            <input type="hidden" name="revision" value={revision} />
+            <input type="hidden" name="target" value={target} />
+            <input type="hidden" name="hash" value={hash} />
+            <button name="action" value="approve">
+              Approve
+            </button>
+            {!current && (
+              <button name="action" value="clarify">
+                Ask for clarification
+              </button>
+            )}
+          </form>
+        )}
+      </div>
+    )
+  }
+  function pack(kind: Kind) {
+    const run = cycle.runs.find((r) => r.kind === kind)
+    const status = (
+      <small role={run?.status === 'failed' || run?.status === 'missing' ? 'alert' : undefined}>
+        Scheduled draft · {run?.status ?? 'No schedule'}
+      </small>
+    )
+    let item
+    try {
+      item = review(cycle, kind, snapshot)
+    } catch {
+      return (
+        <>
+          {status}
+          <p>Waiting for approved result sentences.</p>
+        </>
+      )
+    }
+    const { pack: p } = item
+    return (
+      <>
+        {status}
+        <h4>{kind === 'mid' ? 'Progress' : 'Goal results'}</h4>
+        {p.lines.map((line, i) => (
+          <p key={i}>{line}</p>
+        ))}
+        <h4>{kind === 'mid' ? 'Problems' : 'What held up the work'}</h4>
+        {p.problems.length ? (
+          p.problems.map((line, i) => <p key={i}>{line}</p>)
+        ) : (
+          <p>No recorded blockers.</p>
+        )}
+        {kind === 'mid' && (
+          <>
+            <h4>Proposed for next month</h4>
+            {p.next.length ? (
+              p.next.map((line, i) => <p key={i}>{line}</p>)
+            ) : (
+              <p>No further goals proposed.</p>
+            )}
+          </>
+        )}
+        {controls(item.target, item.hash)}
+      </>
+    )
+  }
+  return (
+    <main className={styles.shell}>
+      <header>
+        <span>Unite-Group &nbsp; / &nbsp; Founder workspace</span>
+        <b>Private pilot · Delivery off</b>
+      </header>
+      <h1>{client.legalEntity}</h1>
+      <p>
+        {new Date(cycle.month + '-01T00:00Z').toLocaleDateString('en-AU', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'Australia/Brisbane',
+        })}{' '}
+        · Agreement {client.agreementVersion} · Approvers {client.authorisedApprovers.join(', ')} ·
+        Engineering capacity {client.engineeringCapacity}
+      </p>
+      <section className={styles.budget}>
+        <div>
+          <small>Monthly fee</small>
+          <h2>{money(b.monthlyFee)}</h2>
+        </div>
+        <div>
+          <small>Forecast total</small>
+          <h2>{money(total)}</h2>
+        </div>
+        <div>
+          <small>Cost ceiling</small>
+          <h2>{money(b.ceiling)}</h2>
+        </div>
+        <div>
+          <small>Ceiling used</small>
+          <h2>{pct}%</h2>
+        </div>
+      </section>
+      {pct >= 80 && (
+        <aside role="alert">
+          {pct >= 100 ? 'New commitments blocked' : 'Cost warning'} · {money(b.spent)} spent +{' '}
+          {money(b.committed)} committed + {money(b.expected)} to finish.{' '}
+          {money(Math.max(0, b.ceiling - total))} remaining.
+        </aside>
+      )}
+      <h2>Monthly goals</h2>
+      {goals.map((g, i) => {
+        let proposed
+        let option
+        try {
+          proposed = proposal(cycle, g, snapshot)
+          option = carry(cycle, g, snapshot)
+        } catch {
+          proposed = null
+        }
+        return (
+          <article key={g.id}>
+            <small>
+              Result sentence {i + 1} · {g.decisionMaker} decides · {g.staffTester} tests
+            </small>
+            <h3>{proposed?.text ?? 'Private wording needs revision before approval.'}</h3>
+            <p>
+              {Object.entries(ladder)
+                .filter(([k]) => g.stages[k as keyof typeof ladder])
+                .map(([, label]) => label)
+                .join(' · ') || 'Awaiting build'}{' '}
+              · {g.met ? 'Accepted' : 'Acceptance pending'}
+            </p>
+            <details>
+              <summary>Goal details</summary>
+              <p>Checks · {g.acceptanceChecks.join(' / ')}</p>
+              <p>Needed · {g.clientNeeds}</p>
+              <p>Release · {g.releaseRoute}</p>
+              <p>Excluded · {g.outOfScope.join(', ')}</p>
+              <p>Estimate · {money(b.estimates[i].estimate)}</p>
+            </details>
+            {proposed && controls(proposed.target, proposed.hash)}
+            {option && (
+              <form action={submit} className={styles.actions}>
+                <input type="hidden" name="target" value={option.target} />
+                <input type="hidden" name="hash" value={option.hash} />
+                <input type="hidden" name="revision" value={revision} />
+                <button name="action" value={option.selected ? 'remove' : 'include'}>
+                  {option.selected ? 'Remove from proposal' : 'Propose this goal for next month'}
+                </button>
+              </form>
+            )}
+          </article>
+        )
+      })}
+      <h2>Work lists</h2>
+      <section className={styles.grid}>
+        {Object.entries(labels).map(([key, title]) => {
+          const items = queues[key as keyof typeof queues]
+          return (
+            <article key={key}>
+              <h4>
+                {title} · {items.length}
+              </h4>
+              {items.map((item) => (
+                <p key={item.id}>{item.businessResult}</p>
+              ))}
+            </article>
+          )
+        })}
+      </section>
+      <h2>Private review drafts</h2>
+      <section className={styles.packs}>
+        {(['mid', 'end'] as const).map((k) => (
+          <article key={k}>
+            <h3>{k === 'mid' ? 'Mid-month review' : 'Month-end report'}</h3>
+            {pack(k)}
+          </article>
+        ))}
+      </section>
+      <p>Approval records your decision only. Client delivery stays off.</p>
+    </main>
+  )
+}

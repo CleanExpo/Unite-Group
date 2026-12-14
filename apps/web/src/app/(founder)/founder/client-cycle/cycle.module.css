@@ -1,0 +1,146 @@
+.shell {
+  --ink: #193b3c;
+  box-sizing: border-box;
+  max-width: 1150px;
+  margin: auto;
+  padding: 36px clamp(16px, 4vw, 56px);
+  background: #f6f6f0;
+  color: var(--ink);
+  font:
+    16px/1.5 'Segoe UI',
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.shell header,
+.actions,
+.shell form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.shell header {
+  padding-bottom: 16px;
+  border-bottom: 1px solid #b4c9c1;
+  font-weight: 600;
+}
+.shell b,
+.shell aside {
+  color: #77430d;
+  background: #fff0d4;
+  border-radius: 6px;
+  padding: 7px 12px;
+}
+.shell h1,
+.shell h2,
+.shell h3 {
+  font-family: Georgia, serif;
+  font-weight: normal;
+  line-height: 1.2;
+  margin: 0 0 10px;
+}
+.shell h1 {
+  font-size: clamp(32px, 4vw, 48px);
+  margin-top: 28px;
+}
+.shell h2 {
+  font-size: 29px;
+  margin-top: 25px;
+}
+.shell h3 {
+  font-size: 23px;
+  margin-top: 6px;
+}
+.shell h4,
+.shell p {
+  margin: 6px 0;
+}
+.shell small,
+.shell summary {
+  color: #426862;
+  font-size: 14px;
+}
+.shell summary,
+.shell button {
+  cursor: pointer;
+}
+.grid,
+.packs,
+.budget {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.budget {
+  background: #103f41;
+  color: white;
+  border-radius: 12px;
+  padding: 20px 24px;
+  margin: 22px 0 10px;
+}
+.budget small {
+  color: #c6e5df;
+}
+.budget h2 {
+  margin: 4px 0 0;
+}
+.packs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.packs h4 {
+  margin-top: 16px;
+}
+.shell article {
+  border: 1px solid #d7e1db;
+  background: white;
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 10px;
+}
+.grid article {
+  padding: 12px;
+}
+.grid p {
+  font-size: 14px;
+}
+.actions {
+  margin-top: 12px;
+  color: #06635a;
+  font-size: 14px;
+}
+.shell button {
+  border: 1px solid #12675c;
+  background: #12675c;
+  color: white;
+  font:
+    600 14px/1.5 'Segoe UI',
+    sans-serif;
+  padding: 9px 14px;
+  border-radius: 6px;
+}
+.shell button + button {
+  background: white;
+  color: #12675c;
+}
+.shell button:hover {
+  outline: 2px solid #91b7af;
+}
+@media (max-width: 760px) {
+  .grid,
+  .budget {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .packs {
+    grid-template-columns: 1fr;
+  }
+  .shell {
+    padding: 18px 12px;
+  }
+  .shell article {
+    padding: 14px;
+  }
+  .budget h2 {
+    font-size: 23px;
+  }
+}
