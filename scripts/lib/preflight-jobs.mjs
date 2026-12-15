@@ -215,3 +215,44 @@ export function jobMatches(job, files, runAll = false) {
     job.paths.some((p) => (job.matchSuffix ? f === p || f.endsWith(`/${p}`) : f.startsWith(p))),
   );
 }
+
+/**
+ * The lint and type-check half of each package gate, run by the root `type-check` and
+ * `lint` scripts (scripts/changed-package-checks.mjs) for the packages a change touches.
+ *
+ * WHY (UNI-4036). The PR release gate's receipt runner derives its pre-review static check
+ * from the ROOT package.json's `type-check` / `lint` scripts. The root declared neither, so
+ * every Dependabot and other-agent PR was refused before review and needed a person to hand
+ * it the per-package commands. Keyed by JOBS id, so the paths that select a package stay
+ * owned by JOBS above; a test fails when a package gate (`npm run verify:*`) has no entry.
+ *
+ * Each command is the one that package's ci.yml job (and its verify:* script) already runs,
+ * never a new one: apps/workspace and apps/empire declare `lint` scripts that CI does not
+ * run, so they are not run here either. `install` is the job's frozen install. A package with
+ * no type-check script uses its compile step (mcp: `npm run build`, as its CI job does).
+ */
+const PNPM_FROZEN = ['corepack', ['pnpm@9.15.0', 'install', '--frozen-lockfile']];
+const NPM_CLEAN = ['npm', ['ci']];
+export const STATIC_CHECKS = {
+  web: {
+    cwd: 'apps/web',
+    install: PNPM_FROZEN,
+    'type-check': ['corepack', ['pnpm@9.15.0', 'run', 'type-check']],
+    lint: ['corepack', ['pnpm@9.15.0', 'run', 'lint']],
+  },
+  workspace: {
+    cwd: 'apps/workspace',
+    install: PNPM_FROZEN,
+    'type-check': ['corepack', ['pnpm@9.15.0', 'exec', 'tsc', '--noEmit']],
+  },
+  autopilot: { cwd: 'apps/autopilot-runner', install: NPM_CLEAN, 'type-check': ['npm', ['run', 'type-check']] },
+  mcp: { cwd: 'packages/pi-ceo-operator-mcp', install: NPM_CLEAN, 'type-check': ['npm', ['run', 'build']] },
+  spine: { cwd: 'packages/spine/packages/spine', install: NPM_CLEAN, 'type-check': ['npm', ['run', 'typecheck']] },
+  'spec-board': { cwd: 'apps/spec-board', install: NPM_CLEAN, 'type-check': ['npx', ['tsc', '--noEmit']] },
+  'mission-control-local': {
+    cwd: 'apps/mission-control-local',
+    install: NPM_CLEAN,
+    'type-check': ['npm', ['run', 'type-check']],
+  },
+  empire: { cwd: 'apps/empire', install: NPM_CLEAN, 'type-check': ['npm', ['run', 'type-check']] },
+};

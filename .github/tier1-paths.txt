@@ -1,0 +1,37 @@
+# Unite-Group Tier 1 paths (UNI-4036). Read by the PR release gate's tier_classify.py from
+# the BASE branch, never the PR head, so a PR cannot reclassify itself. One match makes the
+# whole PR Tier 1 (full review until PASS, and it always waits for Phill).
+#
+# These ADD to the gate's built-in substrings, which already catch any path containing:
+# migration, prisma, schema.sql, auth, session, login, permission, rbac, role, tenan, rls,
+# polic, stripe, billing, payment, invoice, checkout, webhook, secret, credential, .env,
+# middleware, supabase, claim, insur, personal, pii.
+# Listed here: Unite-Group areas those words miss. Over-matching only costs a wait.
+# Globs: `**` crosses folders, `*` does not, a trailing `/` means everything under it.
+
+# Database schema and data access
+**/*.sql
+apps/empire/database/
+packages/spine/
+
+# Next.js 16 request proxy (the renamed middleware: auth, redirects, headers)
+**/proxy.ts
+**/proxy.js
+
+# Secrets, keys and capability tokens (not design tokens: those are look and layout, Tier 2)
+**/[token]/
+**/approvals/
+**/*crypt*
+**/vault/
+**/*keys*
+
+# Money and bookkeeping
+**/xero/
+**/bookkeeper/
+**/*bank*
+**/*gst*
+
+# Customer and personal data
+**/contacts/
+**/*privacy*
+**/*consent*
