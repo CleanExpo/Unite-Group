@@ -219,6 +219,57 @@ test('the CLI runs when invoked through a symlink, and a bad argument exits 2', 
   assert.equal(bad.status, 2, bad.stdout + bad.stderr);
 });
 
+// The CLI copied into a fixture repository, so its repo root is the fixture, never this checkout.
+function cliFixture(t) {
+  const fx = fixtureRepo(t);
+  for (const path of ['scripts/changed-package-checks.mjs', 'scripts/lib/preflight-jobs.mjs', 'scripts/lib/web-build-inputs.mjs']) {
+    fx.write(path, readFileSync(resolve(repoRoot, path), 'utf8'));
+  }
+  fx.run('add', '-A');
+  fx.run('commit', '-q', '-m', 'scripts');
+  fx.run('branch', '-f', 'main', 'HEAD');
+  const cli = (...args) => spawnSync(process.execPath, [join(fx.dir, 'scripts/changed-package-checks.mjs'), ...args], {
+    cwd: fx.dir, encoding: 'utf8', env: { ...process.env, npm_config_offline: 'true' },
+  });
+  return { ...fx, cli };
+}
+
+test('with no default base the CLI checks every package, never nothing', (t) => {
+  const { run, cli } = cliFixture(t);
+  run('branch', '-m', 'main', 'trunk');
+  const out = cli('type-check', '--list');
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  assert.match(out.stdout, /no base ref could be resolved, so every package is checked/);
+  assert.match(out.stdout, /type-check: web, workspace, autopilot, mcp, spine, spec-board, mission-control-local, empire/);
+});
+
+test('a failing install exits 1 and its check does not run', (t) => {
+  const { run, write, cli } = cliFixture(t);
+  write('packages/pi-ceo-operator-mcp/package.json', '{"name":"fixture","version":"0.0.0","scripts":{"build":"exit 0"}}\n');
+  run('add', '-A');
+  run('commit', '-q', '-m', 'mcp without a lockfile');
+  const out = cli('type-check', '--base', 'main');
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  assert.match(out.stdout, /type-check: FAILED in mcp/);
+  assert.doesNotMatch(out.stdout, /\$ npm run build/);
+});
+
+test('a selected package whose folder is missing fails, it is not skipped', (t) => {
+  const { run, write, cli } = cliFixture(t);
+  write('packages/spine/README.md');
+  run('add', '-A');
+  run('commit', '-q', '-m', 'spine outer folder only');
+  const out = cli('type-check', '--base', 'main');
+  assert.equal(out.status, 1, out.stdout + out.stderr);
+  assert.match(out.stdout, /spine: FAIL — packages\/spine\/packages\/spine is missing/);
+});
+
+test('a git read that fails throws, it never reads as an empty change', (t) => {
+  const { dir } = fixtureRepo(t);
+  writeFileSync(join(dir, '.git/index'), 'not an index');
+  assert.throws(() => changedFiles('main', dir));
+});
+
 test('root package.json routes type-check and lint to this script', () => {
   const scripts = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).scripts;
   assert.equal(scripts['type-check'], 'node scripts/changed-package-checks.mjs type-check');
