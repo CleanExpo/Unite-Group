@@ -17,15 +17,23 @@
 import { WEB_BUILD_INPUTS } from './web-build-inputs.mjs';
 import { win32 } from 'node:path';
 
+// The JS entrypoints, under Node's own node_modules, of the tools Windows installs as .cmd shims.
+// npx and corepack are used by STATIC_CHECKS (UNI-4036).
+const WINDOWS_NODE_SHIMS = {
+  npm: ['npm', 'bin', 'npm-cli.js'],
+  npx: ['npm', 'bin', 'npx-cli.js'],
+  corepack: ['corepack', 'dist', 'corepack.js'],
+};
+
 export function buildJobInvocation(executable, args, {
   platform = process.platform,
   nodeExecutable = process.execPath,
 } = {}) {
-  // Windows npm is a .cmd shim; launch its JS entrypoint without a shell.
-  if (platform === 'win32' && executable === 'npm') {
+  // Windows npm, npx and corepack are .cmd shims; launch their JS entrypoints without a shell.
+  if (platform === 'win32' && Object.hasOwn(WINDOWS_NODE_SHIMS, executable)) {
     return {
       executable: nodeExecutable,
-      args: [win32.join(win32.dirname(nodeExecutable), 'node_modules', 'npm', 'bin', 'npm-cli.js'), ...args],
+      args: [win32.join(win32.dirname(nodeExecutable), 'node_modules', ...WINDOWS_NODE_SHIMS[executable]), ...args],
     };
   }
   return { executable, args };
@@ -135,6 +143,13 @@ export const JOBS = [
       'scripts/__tests__/idea-evidence-journey-witness.test.mjs',
       'scripts/__tests__/idea-evidence-admin.test.mjs',
       'scripts/__tests__/idea-value-event.test.mjs',
+      // Read by the web build from outside apps/web (UNI-4036): the `file:` dependency
+      // @cleanexpo/premium-visuals, the media manifest apps/web/src imports, and the queue
+      // apps/web/scripts/sync-founder-queue.mjs copies in at prebuild. Not yet in
+      // WEB_BUILD_INPUTS, so they select the local check but not a Vercel build.
+      'packages/premium-visuals/',
+      'media.manifest.json',
+      'docs/governance/FOUNDER-QUEUE.md',
     ],
     cmd: ['npm', ['run', 'verify:web']],
   },
@@ -142,7 +157,8 @@ export const JOBS = [
     id: 'workspace',
     ciJob: 'workspace',
     label: 'apps/workspace — type-check, test, build',
-    paths: ['apps/workspace/'],
+    // apps/workspace/src/server/lanes imports the root control-plane contract (UNI-4036).
+    paths: ['apps/workspace/', 'contracts/control-plane/'],
     cmd: ['npm', ['run', 'verify:workspace']],
   },
   {
@@ -215,3 +231,44 @@ export function jobMatches(job, files, runAll = false) {
     job.paths.some((p) => (job.matchSuffix ? f === p || f.endsWith(`/${p}`) : f.startsWith(p))),
   );
 }
+
+/**
+ * The lint and type-check half of each package gate, run by the root `type-check` and
+ * `lint` scripts (scripts/changed-package-checks.mjs) for the packages a change touches.
+ *
+ * WHY (UNI-4036). The PR release gate's receipt runner derives its pre-review static check
+ * from the ROOT package.json's `type-check` / `lint` scripts. The root declared neither, so
+ * every Dependabot and other-agent PR was refused before review and needed a person to hand
+ * it the per-package commands. Keyed by JOBS id, so the paths that select a package stay
+ * owned by JOBS above; a test fails when a package gate (`npm run verify:*`) has no entry.
+ *
+ * Each command is the one that package's ci.yml job (and its verify:* script) already runs,
+ * never a new one: apps/workspace and apps/empire declare `lint` scripts that CI does not
+ * run, so they are not run here either. `install` is the job's frozen install. A package with
+ * no type-check script uses its compile step (mcp: `npm run build`, as its CI job does).
+ */
+const PNPM_FROZEN = ['corepack', ['pnpm@9.15.0', 'install', '--frozen-lockfile']];
+const NPM_CLEAN = ['npm', ['ci']];
+export const STATIC_CHECKS = {
+  web: {
+    cwd: 'apps/web',
+    install: PNPM_FROZEN,
+    'type-check': ['corepack', ['pnpm@9.15.0', 'run', 'type-check']],
+    lint: ['corepack', ['pnpm@9.15.0', 'run', 'lint']],
+  },
+  workspace: {
+    cwd: 'apps/workspace',
+    install: PNPM_FROZEN,
+    'type-check': ['corepack', ['pnpm@9.15.0', 'exec', 'tsc', '--noEmit']],
+  },
+  autopilot: { cwd: 'apps/autopilot-runner', install: NPM_CLEAN, 'type-check': ['npm', ['run', 'type-check']] },
+  mcp: { cwd: 'packages/pi-ceo-operator-mcp', install: NPM_CLEAN, 'type-check': ['npm', ['run', 'build']] },
+  spine: { cwd: 'packages/spine/packages/spine', install: NPM_CLEAN, 'type-check': ['npm', ['run', 'typecheck']] },
+  'spec-board': { cwd: 'apps/spec-board', install: NPM_CLEAN, 'type-check': ['npx', ['tsc', '--noEmit']] },
+  'mission-control-local': {
+    cwd: 'apps/mission-control-local',
+    install: NPM_CLEAN,
+    'type-check': ['npm', ['run', 'type-check']],
+  },
+  empire: { cwd: 'apps/empire', install: NPM_CLEAN, 'type-check': ['npm', ['run', 'type-check']] },
+};
