@@ -146,6 +146,7 @@ function fixtureRepo(t) {
   run('config', 'user.email', 'fixture@example.invalid');
   run('config', 'user.name', 'fixture');
   run('config', 'core.quotepath', 'true');
+  run('config', 'core.excludesFile', '/dev/null');
   const write = (path, text = 'x\n') => {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), text);
@@ -161,11 +162,11 @@ function fixtureRepo(t) {
 test('a non-ASCII filename selects its package when committed, staged or untracked', (t) => {
   const { dir, run, write } = fixtureRepo(t);
   write('apps/web/src/café.ts');
-  assert.deepEqual(changedFiles('main', dir).files, ['apps/web/src/café.ts'], 'untracked');
+  assert.deepEqual(changedFiles('refs/heads/main', dir).files, ['apps/web/src/café.ts'], 'untracked');
   run('add', '-A');
-  assert.deepEqual(changedFiles('main', dir).files, ['apps/web/src/café.ts'], 'staged');
+  assert.deepEqual(changedFiles('refs/heads/main', dir).files, ['apps/web/src/café.ts'], 'staged');
   run('commit', '-q', '-m', 'add');
-  const { files } = changedFiles('main', dir);
+  const { files } = changedFiles('refs/heads/main', dir);
   assert.deepEqual(files, ['apps/web/src/café.ts'], 'committed');
   assert.deepEqual(ids(planStaticChecks('type-check', files)), ['web']);
 });
@@ -174,7 +175,7 @@ test('a file moved out of a package still selects the package it left', (t) => {
   const { dir, run } = fixtureRepo(t);
   run('mv', 'apps/web/src/a.ts', 'docs-a.ts');
   run('commit', '-q', '-m', 'move');
-  const { files } = changedFiles('main', dir);
+  const { files } = changedFiles('refs/heads/main', dir);
   assert.ok(files.includes('apps/web/src/a.ts'), `the old path is reported: ${files}`);
   assert.deepEqual(ids(planStaticChecks('type-check', files)), ['web']);
 });
@@ -197,11 +198,15 @@ test('an explicit --base that is not a commit is an error, never "nothing to run
 });
 
 test('arguments are parsed strictly', () => {
-  assert.deepEqual(parseArgs(['lint', '--base', 'main', '--list']), { mode: 'lint', base: 'main', all: false, list: true });
+  assert.deepEqual(parseArgs(['lint', '--base', 'refs/heads/main', '--list']), { mode: 'lint', base: 'refs/heads/main', all: false, list: true });
+  const sha = 'a'.repeat(40);
+  assert.equal(parseArgs(['lint', '--base', sha]).base, sha);
   for (const bad of [
     ['test'], [], ['type-check', '--base'], ['type-check', '--base', ''], ['type-check', '--base', '--list'],
     ['type-check', '--base', 'a', '--base', 'b'], ['type-check', '--unknown'], ['type-check', '--al'],
-    ['type-check', '--all', '--base', 'main'],
+    ['type-check', '--all', '--base', 'refs/heads/main'],
+    // Short names are refused: a tag or branch with the same short name could stand in for them.
+    ['type-check', '--base', 'main'], ['type-check', '--base', 'origin/main'], ['type-check', '--base', 'abc1234'],
   ]) {
     assert.throws(() => parseArgs(bad), UsageError, JSON.stringify(bad));
   }
@@ -211,7 +216,12 @@ test('the CLI runs when invoked through a symlink, and a bad argument exits 2', 
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'changed-package-checks-link-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const link = join(dir, 'link.mjs');
-  symlinkSync(resolve(repoRoot, 'scripts/changed-package-checks.mjs'), link);
+  try {
+    symlinkSync(resolve(repoRoot, 'scripts/changed-package-checks.mjs'), link);
+  } catch (err) {
+    if (err.code === 'EPERM' && process.platform === 'win32') return t.skip('symlinks need a privilege on Windows');
+    throw err;
+  }
   const listed = spawnSync(process.execPath, [link, 'type-check', '--all', '--list'], { encoding: 'utf8' });
   assert.equal(listed.status, 0, listed.stderr);
   assert.match(listed.stdout, /type-check: web, workspace/);
@@ -248,7 +258,7 @@ test('a failing install exits 1 and its check does not run', (t) => {
   write('packages/pi-ceo-operator-mcp/package.json', '{"name":"fixture","version":"0.0.0","scripts":{"build":"exit 0"}}\n');
   run('add', '-A');
   run('commit', '-q', '-m', 'mcp without a lockfile');
-  const out = cli('type-check', '--base', 'main');
+  const out = cli('type-check', '--base', 'refs/heads/main');
   assert.equal(out.status, 1, out.stdout + out.stderr);
   assert.match(out.stdout, /type-check: FAILED in mcp/);
   assert.doesNotMatch(out.stdout, /\$ npm run build/);
@@ -259,7 +269,7 @@ test('a selected package whose folder is missing fails, it is not skipped', (t) 
   write('packages/spine/README.md');
   run('add', '-A');
   run('commit', '-q', '-m', 'spine outer folder only');
-  const out = cli('type-check', '--base', 'main');
+  const out = cli('type-check', '--base', 'refs/heads/main');
   assert.equal(out.status, 1, out.stdout + out.stderr);
   assert.match(out.stdout, /spine: FAIL — packages\/spine\/packages\/spine is missing/);
 });
@@ -267,7 +277,95 @@ test('a selected package whose folder is missing fails, it is not skipped', (t) 
 test('a git read that fails throws, it never reads as an empty change', (t) => {
   const { dir } = fixtureRepo(t);
   writeFileSync(join(dir, '.git/index'), 'not an index');
-  assert.throws(() => changedFiles('main', dir));
+  assert.throws(() => changedFiles('refs/heads/main', dir));
+});
+
+test('a tag or broken ref cannot stand in for a missing origin/main: every package is checked', (t) => {
+  const { dir, run } = fixtureRepo(t);
+  run('commit', '-q', '--allow-empty', '-m', 'topic');
+  run('tag', 'refs/remotes/origin/main', 'HEAD');
+  assert.equal(changedFiles(null, dir).base, null, 'tag named like the remote ref');
+  mkdirSync(join(dir, '.git/refs/remotes/origin'), { recursive: true });
+  writeFileSync(join(dir, '.git/refs/remotes/origin/main'), `${'0'.repeat(39)}1\n`);
+  assert.equal(changedFiles(null, dir).base, null, 'remote ref pointing at a missing object');
+});
+
+test('an origin/main with no shared history checks every package', (t) => {
+  const { dir, run, write } = fixtureRepo(t);
+  run('checkout', '-q', '--orphan', 'unrelated');
+  run('rm', '-q', '-r', '--cached', '.');
+  write('other.txt');
+  run('add', 'other.txt');
+  run('commit', '-q', '-m', 'unrelated root');
+  run('update-ref', 'refs/remotes/origin/main', 'unrelated');
+  run('checkout', '-q', '-f', 'topic');
+  assert.equal(changedFiles(null, dir).base, null);
+});
+
+test('paths are repository-relative whatever directory the reader starts in', (t) => {
+  const { dir, write } = fixtureRepo(t);
+  write('apps/web/src/new.ts');
+  assert.deepEqual(changedFiles('refs/heads/main', join(dir, 'apps/web')).files, ['apps/web/src/new.ts']);
+});
+
+test('an unstaged edit and an uncommitted move each select their package', (t) => {
+  const { dir, run, write } = fixtureRepo(t);
+  write('apps/web/src/a.ts', 'changed\n');
+  assert.deepEqual(changedFiles('refs/heads/main', dir).files, ['apps/web/src/a.ts'], 'unstaged edit');
+  run('checkout', '-q', '--', 'apps/web/src/a.ts');
+  run('mv', 'apps/web/src/a.ts', 'moved.ts');
+  const { files } = changedFiles('refs/heads/main', dir);
+  assert.ok(files.includes('apps/web/src/a.ts'), `staged move reports the old path: ${files}`);
+});
+
+test('every declared full-suite check is a ci.yml job name, spelled exactly', () => {
+  const ci = readFileSync(resolve(repoRoot, '.github/workflows/ci.yml'), 'utf8');
+  const jobNames = new Set([...ci.matchAll(/^ {4}name: (.+)$/gm)].map((m) => m[1].trim()));
+  const declared = readFileSync(resolve(repoRoot, '.github/pr-release-gate-full-suite'), 'utf8')
+    .split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  assert.ok(declared.length >= 13, `declared ${declared.length}`);
+  assert.equal(new Set(declared).size, declared.length, 'a check is declared twice');
+  for (const name of declared) assert.ok(jobNames.has(name), `${name} is not a ci.yml job name`);
+});
+
+test("a tracked source file of every package selects that package", () => {
+  for (const [id, entry] of Object.entries(STATIC_CHECKS)) {
+    const tracked = execFileSync('git', ['ls-files', '-z', '--', entry.cwd], { cwd: repoRoot, encoding: 'utf8' }).split('\0');
+    const source = tracked.find((f) => /\.(ts|tsx|js|mjs)$/.test(f) && !/(__tests__|\.test\.|\.spec\.|node_modules)/.test(f));
+    assert.ok(source, `${id}: no tracked source file under ${entry.cwd}`);
+    assert.ok(ids(planStaticChecks('type-check', [source])).includes(id), `${source} does not select ${id}`);
+  }
+});
+
+// A package with no dependencies installs offline, so the CLI's real run loop is exercised.
+function mcpFixture(t, build) {
+  const fx = cliFixture(t);
+  const pkg = { name: 'fixture', version: '0.0.0', scripts: { build } };
+  fx.write('packages/pi-ceo-operator-mcp/package.json', `${JSON.stringify(pkg)}\n`);
+  fx.write('packages/pi-ceo-operator-mcp/package-lock.json', `${JSON.stringify({
+    name: 'fixture', version: '0.0.0', lockfileVersion: 3, requires: true,
+    packages: { '': { name: 'fixture', version: '0.0.0' } },
+  })}\n`);
+  fx.run('add', '-A');
+  fx.run('commit', '-q', '-m', 'mcp');
+  return fx;
+}
+
+test('a selected check that passes runs and exits 0', (t) => {
+  const { dir, cli } = mcpFixture(t, 'node -e "require(\'fs\').writeFileSync(\'ran\', \'\')"');
+  const out = cli('type-check', '--base', 'refs/heads/main');
+  assert.equal(out.status, 0, out.stdout + out.stderr);
+  assert.match(out.stdout, /type-check: PASS \(mcp\)/);
+  assert.ok(existsSync(join(dir, 'packages/pi-ceo-operator-mcp/ran')), 'the check did not run');
+});
+
+test('a check that fails, or is killed by a signal, exits 1', (t) => {
+  for (const build of ['exit 7', 'node -e "process.kill(process.pid, \'SIGKILL\')"']) {
+    const { cli } = mcpFixture(t, build);
+    const out = cli('type-check', '--base', 'refs/heads/main');
+    assert.equal(out.status, 1, `${build}: ${out.stdout}${out.stderr}`);
+    assert.match(out.stdout, /type-check: FAILED in mcp/, build);
+  }
 });
 
 test('root package.json routes type-check and lint to this script', () => {

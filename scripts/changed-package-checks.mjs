@@ -19,13 +19,15 @@
  *   node scripts/changed-package-checks.mjs lint         # install only if node_modules is absent
  *   ... [--base <ref> | --all] [--list]   (anything else is a usage error, exit 2)
  *
- * Changes are the committed diff from merge-base(<base>, HEAD) to HEAD (default base
- * origin/main) plus uncommitted and untracked files. When no default base can be resolved,
- * every package is checked: an unknown diff never selects nothing. An explicit --base that
- * does not resolve is an error.
+ * Changes are the committed diff from merge-base(<base>, HEAD) to HEAD plus uncommitted and
+ * untracked files. The default base is exactly refs/remotes/origin/main, looked up without
+ * Git's short-name guessing. When it is missing, unreadable or shares no history with HEAD,
+ * every package is checked: an unknown diff never selects nothing. An explicit --base must be
+ * a full commit id or a full ref name (refs/...), so a tag or branch with a colliding short
+ * name cannot stand in for it; one that does not resolve is an error.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JOBS, STATIC_CHECKS, buildJobInvocation, jobMatches } from './lib/preflight-jobs.mjs';
@@ -56,6 +58,18 @@ function git(args, cwd) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+const FULL_SHA = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
+export const DEFAULT_BASE = 'refs/remotes/origin/main';
+
+/** The commit id `ref` names exactly (a full ref name or full commit id), or null. */
+function exactCommit(ref, cwd) {
+  if (FULL_SHA.test(ref)) return tryGit(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], cwd);
+  // show-ref --verify takes the name as written: no tag, branch or remote is tried in its place.
+  const line = tryGit(['show-ref', '--verify', ref], cwd);
+  if (!line) return null;
+  return tryGit(['rev-parse', '--verify', '--quiet', `${line.split(' ')[0]}^{commit}`], cwd);
+}
+
 function tryGit(args, cwd) {
   try {
     return git(args, cwd).trim();
@@ -71,14 +85,15 @@ function tryGit(args, cwd) {
  * reports the package it left as well as the one it joined.
  */
 export function changedFiles(baseRef, cwd = repoRoot) {
-  // Full ref names, so a tag or branch called `origin/main` cannot stand in for the remote.
-  const candidates = baseRef ? [baseRef] : ['refs/remotes/origin/main', 'refs/heads/main'];
-  const ref = candidates.find((r) => tryGit(['rev-parse', '--verify', '--quiet', `${r}^{commit}`], cwd));
-  if (!ref) {
+  // Every read runs at the worktree top, so all four sources report root-relative paths.
+  const top = git(['rev-parse', '--show-toplevel'], cwd).trim();
+  const ref = baseRef ?? DEFAULT_BASE;
+  const commit = exactCommit(ref, top);
+  if (!commit) {
     if (baseRef) throw new Error(`--base ${baseRef} is not a commit in this repository`);
     return { files: [], base: null };
   }
-  const mergeBase = tryGit(['merge-base', ref, 'HEAD'], cwd);
+  const mergeBase = tryGit(['merge-base', commit, 'HEAD'], top);
   if (!mergeBase) {
     if (baseRef) throw new Error(`--base ${baseRef} shares no history with HEAD`);
     return { files: [], base: null };
@@ -91,7 +106,7 @@ export function changedFiles(baseRef, cwd = repoRoot) {
     ['diff', '--name-only', '--no-renames', '-z', '--cached'],
     ['ls-files', '-z', '--others', '--exclude-standard'],
   ]) {
-    git(args, cwd).split('\0').filter(Boolean).forEach((f) => set.add(f));
+    git(args, top).split('\0').filter(Boolean).forEach((f) => set.add(f));
   }
   return { files: [...set], base: `${ref} (merge-base ${mergeBase.slice(0, 12)})` };
 }
@@ -109,6 +124,9 @@ export function parseArgs(argv) {
       const value = rest[i + 1];
       if (out.base !== null) throw new UsageError('--base given twice');
       if (!value || value.startsWith('-')) throw new UsageError('--base needs a ref');
+      if (!FULL_SHA.test(value) && !value.startsWith('refs/')) {
+        throw new UsageError(`--base must be a full commit id or a full ref name such as ${DEFAULT_BASE}, not ${JSON.stringify(value)}`);
+      }
       out.base = value;
       i += 1;
     } else {
@@ -172,17 +190,9 @@ function main(argv) {
   return 0;
 }
 
-function realPathOrNull(path) {
-  try {
-    return realpathSync(path);
-  } catch {
-    return null;
-  }
-}
-
-// Compared by real path: import.meta.url is the real file, so a symlinked invocation still runs.
-const invoked = process.argv[1] ? realPathOrNull(process.argv[1]) : null;
-if (invoked && invoked === realPathOrNull(fileURLToPath(import.meta.url))) {
+// import.meta.main (Node >= 24.2; package.json pins >= 24.14.1) is true only for the entry module,
+// however it was invoked (a symlink included), and never for an import.
+if (import.meta.main) {
   try {
     process.exit(main(process.argv.slice(2)));
   } catch (err) {
