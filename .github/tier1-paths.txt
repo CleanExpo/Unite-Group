@@ -2,94 +2,55 @@
 # the BASE branch, never the PR head, so a PR cannot reclassify itself. One match makes the
 # whole PR Tier 1 (full review until PASS, and it always waits for Phill).
 #
-# These ADD to the gate's built-in substrings, which already catch any path containing:
-# migration, prisma, schema.sql, auth, session, login, permission, rbac, role, tenan, rls,
-# polic, stripe, billing, payment, invoice, checkout, webhook, secret, credential, .env,
-# middleware, supabase, claim, insur, personal, pii.
-# Listed here: Unite-Group areas those words miss. Filename patterns as well as folders,
-# because the logic for an area is rarely in one folder. Over-matching only costs a wait.
-# Globs: `**` crosses folders, `*` does not, a trailing `/` means everything under it, so each
-# `**/*word*` pattern has a `**/*word*/` twin for folders named that way.
+# DESIGN: whole runtime trees, not a list of sensitive file names. Customer data, money,
+# identity and secrets are handled all over these apps (search, campaigns, lead bodies,
+# order pricing, portal access), and two review rounds kept finding files a name list
+# missed. So every file that ships in an app's server or browser code is Tier 1. Tier 2 is
+# what is left: dependency manifests and lockfiles (package.json, package-lock.json,
+# pnpm-lock.yaml), docs, tests outside src, repository scripts and tooling, and static
+# assets. Over-matching only costs a wait for Phill; under-matching lowers the review bar.
+#
+# The gate's built-in substrings also apply everywhere (migration, prisma, schema.sql, auth,
+# session, login, permission, rbac, role, tenan, rls, polic, stripe, billing, payment,
+# invoice, checkout, webhook, secret, credential, .env, middleware, supabase, claim, insur,
+# personal, pii), so supabase/ folders and migrations are Tier 1 without a line here.
+# Globs: `**` crosses folders, `*` does not, a trailing `/` means everything under it.
 
 # Review and release machinery: this list, the full-suite proof, workflows, code owners
 # (as in skills-library's own list)
 .github/
 
-# Database schema and data access
+# Runtime source of every app and package
+apps/*/src/
+apps/*/app/
+apps/*/lib/
+apps/*/server/
+apps/*/shared/
+apps/*/hooks/
+apps/*/electron/
+apps/*/*.ts
+apps/*/*.js
+apps/*/*.mjs
+apps/*/*.cjs
+apps/empire/board-cron/
+packages/*/src/
+# Trees whose code is not under src/: their code files, so their manifests and lockfiles
+# stay Tier 2 like every other dependency bump.
+apps/web/packages/**/*.ts
+apps/web/packages/**/*.tsx
+apps/web/packages/**/*.js
+apps/web/packages/**/*.mjs
+packages/spine/**/*.ts
+packages/spine/**/*.js
+packages/spine/**/*.py
+sites/**/*.js
+sites/**/*.ts
+sites/**/*.html
+sites/**/*.py
+
+# Data stores and request handling outside those trees
 **/*.sql
 apps/empire/database/
-packages/spine/
-
-# Next.js 16 request proxy (the renamed middleware: auth, redirects, headers)
 **/proxy.ts
 **/proxy.js
-
-# Identity, client portal, invitations and second factors
-**/*portal*
-**/*portal*/
-**/portal/
-**/*invite*
-**/*invite*/
-**/*totp*
-**/*totp*/
-**/*factor*
-**/*factor*/
-**/*password*
-**/*password*/
-**/register/
-
-# Secrets, keys, vaults and connected accounts (not design tokens: look and layout, Tier 2)
-**/[token]/
-**/*vault*
-**/*vault*/
-**/*onepassword*
-**/*onepassword*/
-**/*1password*
-**/*1password*/
-**/*crypt*
-**/*crypt*/
-**/*keys*
-**/*keys*/
-**/integrations/
-**/*disconnect*
-**/*disconnect*/
-**/social/**/connect/
-**/*callback*
-**/*callback*/
-
-# Approvals and signed decisions
-**/*approv*
-**/*approv*/
-
-# Money and bookkeeping
-**/*xero*
-**/*xero*/
-**/*bookkeep*
-**/*bookkeep*/
-**/*bank*
-**/*bank*/
-**/*gst*
-**/*gst*/
-**/api/cards/
-**/lib/card/
-
-# Customer and personal data
-**/*contact*
-**/*contact*/
-**/leads/
-**/crm/
-**/*enquir*
-**/*enquir*/
-**/*erase*
-**/*erase*/
-**/*delete-account*
-**/*delete-account*/
-**/*vcard*
-**/*vcard*/
-**/*review-request*
-**/*review-request*/
-**/email/threads/
-**/*privacy*
-**/*privacy*/
-**/*consent*
-**/*consent*/
+**/vercel.json
