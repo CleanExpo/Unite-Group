@@ -161,7 +161,7 @@ export default function PrivacyPolicyPage() {
               <tr><td>Google (OAuth + APIs)</td><td>Authentication, Gmail, Calendar, Drive</td><td>Global</td></tr>
               <tr><td>Xero</td><td>Accounting data</td><td>AU / NZ</td></tr>
               <tr><td>Twilio SendGrid</td><td>Enquiry alert emails (first name, business name and package requested)</td><td>Overseas / US</td></tr>
-              <tr><td>Mailtrap</td><td>Living card order emails: the order alert to us (your name, what you bought and the amount paid) and your welcome email (your name, email address, the card ordered and its price); and, once card enquiry forms are switched on, the email passing a card enquiry to the card owner (what the visitor typed, including any name and reply email) and our short alert (the card, first name and reference)</td><td>Overseas / US</td></tr>
+              <tr><td>Mailtrap</td><td>Living card order emails, such as the order alert to us, your welcome email, and the email that brings us the card details you send after buying. These carry what you gave us when you ordered or sent your card details, and details of your order and payments. Once card enquiry forms are switched on, Mailtrap also carries the emails about a card enquiry, which can go to the card owner and to us and can include what the visitor typed (including any name and reply email) and the card it came from.</td><td>Overseas / US</td></tr>
             </tbody>
           </table>
           <p>
@@ -281,7 +281,7 @@ export default function PrivacyPolicyPage() {
             <li>
               <strong>Card visitors:</strong> enquiry forms on cards are not switched on yet. When a card has an enquiry or
               feedback form, we will collect what a visitor types into it, including any name or contact details they
-              give, store it, and pass it to the card owner.
+              give, store it, and, where we can, pass it to the card owner by email.
             </li>
             <li>
               <strong>Everyone:</strong> standard server logs (IP address, browser type, pages visited and times) to keep
@@ -292,7 +292,10 @@ export default function PrivacyPolicyPage() {
 
           <SubHeading>13.2 Who receives it</SubHeading>
           <ul>
-            <li>Enquiry forms on cards are not switched on yet. When they are, messages will be stored and passed to the card owner.</li>
+            <li>
+              Enquiry forms on cards are not switched on yet. When they are, messages will be stored and, where we can,
+              passed to the card owner by email.
+            </li>
             <li>
               Stripe, and {COMPANY}, which takes the card payment. Stripe collects your payment
               details at checkout; we do not see your full card number.
@@ -301,9 +304,9 @@ export default function PrivacyPolicyPage() {
             <li>Vercel, which hosts the website and keeps request logs.</li>
             <li>SendGrid, which delivers the emails our system sends.</li>
             <li>
-              Mailtrap, which delivers the emails sent when you buy a card: our order alert and your welcome email. When a
-              card&#8217;s enquiry form is switched on, Mailtrap also delivers the email that passes an enquiry to the card
-              owner, and a short alert to us with the card, the first name given and the reference.
+              Mailtrap, which delivers the emails sent when you buy a card, including our order alert, your welcome email,
+              and the email that brings us the card details you send after buying. When a card&#8217;s enquiry form is
+              switched on, Mailtrap also delivers the emails about an enquiry, which can go to the card owner and to us.
             </li>
             <li>ElevenLabs, which provides the voice agent that answers calls to the Margot phone line, and Twilio, the phone carrier for that line.</li>
           </ul>

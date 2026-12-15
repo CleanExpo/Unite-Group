@@ -137,3 +137,13 @@ describe('EnquiryForm', () => {
     expect(text).not.toMatch(/emailed a copy/i)
   })
 })
+
+describe('EnquiryForm collection notice (APP 5, UNI-3179)', () => {
+  it('names Mailtrap, which sends the card page enquiry email, and never SendGrid', () => {
+    const { container } = render(<EnquiryForm slug="sam" />)
+    const notice = container.querySelector('[data-collection-notice="card-profile-enquiry"]')
+    expect(notice).not.toBeNull()
+    expect(notice?.textContent).toContain('delivered by Mailtrap')
+    expect(notice?.textContent).not.toContain('SendGrid')
+  })
+})
