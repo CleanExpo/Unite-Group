@@ -1,3 +1,4 @@
+import { recommend } from '../recommend'
 import { describe, it, expect, vi } from 'vitest'
 import {
   carry,
@@ -394,4 +395,95 @@ it('retries failed drafts only within the window and retains the alert receipt',
   approve(c)
   tick(c, now + 1)
   expect(c.runs[0]).toMatchObject({ status: 'ready', notified: 'receipt' })
+})
+
+describe('private planning advice', () => {
+  it('prioritises the first unverified step and keeps selection separate from approval', () => {
+    const c = sample()
+    const plan = () => recommend(c, project(c))
+    expect(plan().items[0].step).toBe('scope')
+    for (const [stage, step] of [
+      ['built', 'test'],
+      ['tested', 'staff'],
+      ['staffApproved', 'release'],
+      ['released', 'live'],
+      ['checkedLive', 'accept'],
+    ] as const) {
+      c.events.push({
+        method: 'transitionGoal',
+        args: [goal.id, stage, 'Recorded check', goal.staffTester],
+      })
+      expect(plan().items[0].step).toBe(step)
+    }
+    approve(c)
+    const option = carry(c, project(c).goals[0])!
+    decide(c, 'owner', option.target, option.hash, 'include')
+    expect(plan().items[0].selected).toBe(true)
+    expect(project(c).goals[0].met).toBe(false)
+    c.events.push(
+      { method: 'requestClientReview', args: [goal.id] },
+      {
+        method: 'acceptGoal',
+        args: [
+          goal.id,
+          {
+            approver: 'Avery',
+            decision: 'accept',
+            agreementVersion: 'v1',
+            evidence: 'Written approval',
+          },
+        ],
+      },
+    )
+    expect(plan().items[0]).toMatchObject({ step: 'measure', selected: false })
+  })
+  it('keeps a dispute ahead of a new request without changing the journal or approved pack', () => {
+    const c = sample()
+    c.events.push({
+      method: 'addGoal',
+      args: [
+        {
+          ...goal,
+          id: 'dispute',
+          list: 'disputedWork',
+          engineer: 'Pat',
+          spentCents: 0,
+          committedCents: 0,
+          expectedToFinishCents: 1,
+        },
+        'Phill McGurk',
+      ],
+    })
+    const before = JSON.stringify(c)
+    const advice = recommend(c, project(c))
+    expect(advice.items.map((i) => i.step)).toEqual(['dispute', 'scope'])
+    expect(JSON.stringify(c)).toBe(before)
+    expect(advice.items[0].selected).toBe(false)
+  })
+  it('shows budget pressure at the exact boundaries and never creates work or makes a private note client facing', () => {
+    const c = sample()
+    approve(c)
+    const before = draft(c, 'mid')
+    expect(recommend(c, project(c)).budget).toBe('approval')
+    c.events.push({
+      method: 'updateCosts',
+      args: [
+        goal.id,
+        'Phill McGurk',
+        { spentCents: 700, committedCents: 300, expectedToFinishCents: 1500 },
+      ],
+    })
+    expect(recommend(c, project(c)).budget).toBe('stop')
+    expect(draft(c, 'mid')).toEqual(before)
+    expect(c.decisions).toHaveLength(1)
+  })
+  it('starts with discovery when no work is agreed and rolls the planning label into January', () => {
+    const c = sample()
+    c.month = '2026-12'
+    expect(recommend(c, project(c))).toMatchObject({
+      month: 'January 2027',
+      items: [],
+      budget: 'within',
+    })
+  })
 })

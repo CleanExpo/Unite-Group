@@ -1,4 +1,5 @@
 import { MonthlyOutline } from '@/app/(founder)/founder/client-cycle/MonthlyOutline'
+import { recommend } from '@/lib/portal/cycle/recommend'
 import {
   carry,
   project,
@@ -38,7 +39,8 @@ export function CycleScreen({
 }) {
   const snapshot = project(cycle)
   const { client, goals, queues, privateBudgetCents: b } = snapshot
-  const total = b.spent + b.committed + b.expected
+  const { total, items, month, budget } = recommend(cycle, snapshot)
+  const first = items[0]
   const pct = b.ceiling ? Math.floor((100 * total) / b.ceiling) : 100
   function controls(target: string, hash: string) {
     const last = latest(cycle, target)
@@ -134,7 +136,7 @@ export function CycleScreen({
           timeZone: 'Australia/Brisbane',
         })}{' '}
         · Agreement {client.agreementVersion} · Approvers {client.authorisedApprovers.join(', ')} ·
-        Engineering capacity {client.engineeringCapacity}
+        Active engineering limit {client.engineeringCapacity}
       </p>
       <section className={styles.budget}>
         <div>
@@ -142,23 +144,26 @@ export function CycleScreen({
           <h2>{money(b.monthlyFee)}</h2>
         </div>
         <div>
-          <small>Forecast total</small>
+          <small>Expected delivery cost</small>
           <h2>{money(total)}</h2>
         </div>
         <div>
-          <small>Cost ceiling</small>
+          <small>Delivery budget</small>
           <h2>{money(b.ceiling)}</h2>
         </div>
         <div>
-          <small>Ceiling used</small>
-          <h2>{pct}%</h2>
+          <small>{total > b.ceiling ? 'Over budget' : 'Delivery budget left'}</small>
+          <h2>{money(Math.abs(b.ceiling - total))}</h2>
         </div>
       </section>
-      {pct >= 80 && (
+      {budget !== 'within' && (
         <aside role="alert">
-          {pct >= 100 ? 'New commitments blocked' : 'Cost warning'} · {money(b.spent)} spent +{' '}
-          {money(b.committed)} committed + {money(b.expected)} to finish.{' '}
-          {money(Math.max(0, b.ceiling - total))} remaining.
+          {budget === 'stop' ? 'New commitments blocked' : 'Cost warning'} · {pct}% of this month’s
+          budget · {money(b.spent)} spent + {money(b.committed)} committed + {money(b.expected)} to
+          finish.{' '}
+          {budget === 'stop'
+            ? 'Review scope, timing or fees before taking on more work.'
+            : 'Your prior approval is required for any extra commitment.'}
         </aside>
       )}
       <MonthlyOutline
@@ -168,6 +173,43 @@ export function CycleScreen({
         submit={submit}
         approvers={client.authorisedApprovers}
       />
+      <section className={styles.plan} aria-label="Private planning recommendation">
+        <small>Founder recommendation · No automatic carry-forward</small>
+        <h2>Plan for {month}</h2>
+        {first ? (
+          <>
+            <h3>{first.title}</h3>
+            <p>{first.result}</p>
+            <p>{first.reason}</p>
+            <p>
+              <strong>Next action with {first.owner}</strong>
+            </p>
+            <p>Agreed check · {goals[first.index].acceptanceChecks.join(' / ')}</p>
+            <p>
+              {first.selected
+                ? 'You selected this goal for the proposal. Client agreement is still required.'
+                : 'No new work is authorised by this recommendation.'}
+            </p>
+            <a href={'#cycle-goal-' + first.index}>Review this goal</a>
+            {items.length > 1 && (
+              <details>
+                <summary>Other priorities ({items.length - 1})</summary>
+                {items.slice(1).map((item) => (
+                  <p key={item.index}>
+                    <a href={'#cycle-goal-' + item.index}>{item.result}</a> · {item.title} ·{' '}
+                    {item.owner}
+                  </p>
+                ))}
+              </details>
+            )}
+          </>
+        ) : (
+          <p>
+            Agree on the business problem, a starting measure and who will verify the result before
+            proposing work.
+          </p>
+        )}
+      </section>
       <h2>Monthly goals</h2>
       {goals.map((g, i) => {
         const pending = cycle.pendingCost?.goal === g.id ? cycle.pendingCost : null
@@ -186,7 +228,7 @@ export function CycleScreen({
           proposed = null
         }
         return (
-          <article key={g.id}>
+          <article id={'cycle-goal-' + i} key={g.id}>
             <small>
               Result sentence {i + 1} · {g.decisionMaker} decides · {g.staffTester} tests
             </small>
