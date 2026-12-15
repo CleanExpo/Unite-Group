@@ -17,15 +17,23 @@
 import { WEB_BUILD_INPUTS } from './web-build-inputs.mjs';
 import { win32 } from 'node:path';
 
+// The JS entrypoints, under Node's own node_modules, of the tools Windows installs as .cmd shims.
+// npx and corepack are used by STATIC_CHECKS (UNI-4036).
+const WINDOWS_NODE_SHIMS = {
+  npm: ['npm', 'bin', 'npm-cli.js'],
+  npx: ['npm', 'bin', 'npx-cli.js'],
+  corepack: ['corepack', 'dist', 'corepack.js'],
+};
+
 export function buildJobInvocation(executable, args, {
   platform = process.platform,
   nodeExecutable = process.execPath,
 } = {}) {
-  // Windows npm is a .cmd shim; launch its JS entrypoint without a shell.
-  if (platform === 'win32' && executable === 'npm') {
+  // Windows npm, npx and corepack are .cmd shims; launch their JS entrypoints without a shell.
+  if (platform === 'win32' && Object.hasOwn(WINDOWS_NODE_SHIMS, executable)) {
     return {
       executable: nodeExecutable,
-      args: [win32.join(win32.dirname(nodeExecutable), 'node_modules', 'npm', 'bin', 'npm-cli.js'), ...args],
+      args: [win32.join(win32.dirname(nodeExecutable), 'node_modules', ...WINDOWS_NODE_SHIMS[executable]), ...args],
     };
   }
   return { executable, args };
@@ -135,6 +143,13 @@ export const JOBS = [
       'scripts/__tests__/idea-evidence-journey-witness.test.mjs',
       'scripts/__tests__/idea-evidence-admin.test.mjs',
       'scripts/__tests__/idea-value-event.test.mjs',
+      // Read by the web build from outside apps/web (UNI-4036): the `file:` dependency
+      // @cleanexpo/premium-visuals, the media manifest apps/web/src imports, and the queue
+      // apps/web/scripts/sync-founder-queue.mjs copies in at prebuild. Not yet in
+      // WEB_BUILD_INPUTS, so they select the local check but not a Vercel build.
+      'packages/premium-visuals/',
+      'media.manifest.json',
+      'docs/governance/FOUNDER-QUEUE.md',
     ],
     cmd: ['npm', ['run', 'verify:web']],
   },
@@ -142,7 +157,8 @@ export const JOBS = [
     id: 'workspace',
     ciJob: 'workspace',
     label: 'apps/workspace — type-check, test, build',
-    paths: ['apps/workspace/'],
+    // apps/workspace/src/server/lanes imports the root control-plane contract (UNI-4036).
+    paths: ['apps/workspace/', 'contracts/control-plane/'],
     cmd: ['npm', ['run', 'verify:workspace']],
   },
   {

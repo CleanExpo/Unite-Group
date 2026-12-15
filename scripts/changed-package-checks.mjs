@@ -17,20 +17,23 @@
  * Usage:
  *   node scripts/changed-package-checks.mjs type-check   # frozen install, then type-check
  *   node scripts/changed-package-checks.mjs lint         # install only if node_modules is absent
- *   ... [--base <ref>] [--all] [--list]
+ *   ... [--base <ref> | --all] [--list]   (anything else is a usage error, exit 2)
  *
  * Changes are the committed diff from merge-base(<base>, HEAD) to HEAD (default base
- * origin/main) plus uncommitted and untracked files. When no base can be resolved, every
- * package is checked: an unknown diff never selects nothing.
+ * origin/main) plus uncommitted and untracked files. When no default base can be resolved,
+ * every package is checked: an unknown diff never selects nothing. An explicit --base that
+ * does not resolve is an error.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { JOBS, STATIC_CHECKS, buildJobInvocation, jobMatches } from './lib/preflight-jobs.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const MODES = ['type-check', 'lint'];
+
+export class UsageError extends Error {}
 
 /**
  * The steps to run, in JOBS order: [{ id, cwd, install: [bin, args] | null, check: [bin, args] }].
@@ -49,36 +52,70 @@ export function planStaticChecks(mode, files, { all = false, hasModules = () => 
   return steps;
 }
 
-function git(args) {
-  return execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+function git(args, cwd) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-function tryGit(args) {
+function tryGit(args, cwd) {
   try {
-    return git(args);
+    return git(args, cwd).trim();
   } catch {
     return null;
   }
 }
 
-/** { files, base } — base null means it could not be resolved, so every package is checked. */
-export function changedFiles(baseRef) {
+/**
+ * { files, base } for the repository at `cwd`. base null means no default base resolved, so
+ * every package is checked. Paths are read NUL-separated (-z), so a name Git would quote
+ * (non-ASCII, quotes, newlines) arrives as itself, and with --no-renames, so a moved file
+ * reports the package it left as well as the one it joined.
+ */
+export function changedFiles(baseRef, cwd = repoRoot) {
   const candidates = baseRef ? [baseRef] : ['origin/main', 'main'];
-  const ref = candidates.find((r) => tryGit(['rev-parse', '--verify', '--quiet', `${r}^{commit}`]));
-  if (!ref) return { files: [], base: null };
-  const mergeBase = tryGit(['merge-base', ref, 'HEAD']);
-  if (!mergeBase) return { files: [], base: null };
+  const ref = candidates.find((r) => tryGit(['rev-parse', '--verify', '--quiet', `${r}^{commit}`], cwd));
+  if (!ref) {
+    if (baseRef) throw new Error(`--base ${baseRef} is not a commit in this repository`);
+    return { files: [], base: null };
+  }
+  const mergeBase = tryGit(['merge-base', ref, 'HEAD'], cwd);
+  if (!mergeBase) {
+    if (baseRef) throw new Error(`--base ${baseRef} shares no history with HEAD`);
+    return { files: [], base: null };
+  }
   const set = new Set();
   // A failing diff throws: a read that failed must never look like an empty change.
   for (const args of [
-    ['diff', '--name-only', `${mergeBase}...HEAD`],
-    ['diff', '--name-only'],
-    ['diff', '--name-only', '--cached'],
-    ['ls-files', '--others', '--exclude-standard'],
+    ['diff', '--name-only', '--no-renames', '-z', `${mergeBase}...HEAD`],
+    ['diff', '--name-only', '--no-renames', '-z'],
+    ['diff', '--name-only', '--no-renames', '-z', '--cached'],
+    ['ls-files', '-z', '--others', '--exclude-standard'],
   ]) {
-    git(args).split('\n').filter(Boolean).forEach((f) => set.add(f));
+    git(args, cwd).split('\0').filter(Boolean).forEach((f) => set.add(f));
   }
   return { files: [...set], base: `${ref} (merge-base ${mergeBase.slice(0, 12)})` };
+}
+
+/** { mode, base, all, list }, or a UsageError. Every argument is accounted for. */
+export function parseArgs(argv) {
+  const [mode, ...rest] = argv;
+  if (!MODES.includes(mode)) throw new UsageError(`the first argument must be ${MODES.join(' or ')}`);
+  const out = { mode, base: null, all: false, list: false };
+  for (let i = 0; i < rest.length; i += 1) {
+    const arg = rest[i];
+    if (arg === '--all' || arg === '--list') {
+      out[arg.slice(2)] = true;
+    } else if (arg === '--base') {
+      const value = rest[i + 1];
+      if (out.base !== null) throw new UsageError('--base given twice');
+      if (!value || value.startsWith('-')) throw new UsageError('--base needs a ref');
+      out.base = value;
+      i += 1;
+    } else {
+      throw new UsageError(`unknown argument ${JSON.stringify(arg)}`);
+    }
+  }
+  if (out.all && out.base !== null) throw new UsageError('--all and --base cannot be combined');
+  return out;
 }
 
 function run([bin, args], cwd) {
@@ -92,19 +129,11 @@ function run([bin, args], cwd) {
 }
 
 function main(argv) {
-  const mode = argv[0];
-  const valueOf = (flag) => {
-    const i = argv.indexOf(flag);
-    return i !== -1 ? argv[i + 1] : null;
-  };
-  if (!MODES.includes(mode)) {
-    console.error(`usage: changed-package-checks.mjs <${MODES.join('|')}> [--base <ref>] [--all] [--list]`);
-    return 2;
-  }
-  let all = argv.includes('--all');
+  const { mode, base, list, all: allFlag } = parseArgs(argv);
+  let all = allFlag;
   let files = [];
   if (!all) {
-    const found = changedFiles(valueOf('--base'));
+    const found = changedFiles(base);
     if (found.base === null) {
       console.log(`${mode}: no base ref could be resolved, so every package is checked`);
       all = true;
@@ -121,7 +150,7 @@ function main(argv) {
     return 0;
   }
   console.log(`${mode}: ${steps.map((s) => s.id).join(', ')}`);
-  if (argv.includes('--list')) return 0;
+  if (list) return 0;
   const failed = [];
   for (const step of steps) {
     if (!existsSync(resolve(repoRoot, step.cwd))) {
@@ -142,11 +171,23 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+function realPathOrNull(path) {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
+}
+
+// Compared by real path: import.meta.url is the real file, so a symlinked invocation still runs.
+const invoked = process.argv[1] ? realPathOrNull(process.argv[1]) : null;
+if (invoked && invoked === realPathOrNull(fileURLToPath(import.meta.url))) {
   try {
     process.exit(main(process.argv.slice(2)));
   } catch (err) {
+    const usage = err instanceof UsageError;
     console.error(`changed-package-checks: ${err instanceof Error ? err.message : err}`);
-    process.exit(1);
+    if (usage) console.error(`usage: changed-package-checks.mjs <${MODES.join('|')}> [--base <ref> | --all] [--list]`);
+    process.exit(usage ? 2 : 1);
   }
 }

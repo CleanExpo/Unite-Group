@@ -1,10 +1,13 @@
-# The GitHub checks that run each package's whole test suite on the exact pushed head
-# (.github/workflows/ci.yml, which runs every job on every push with no path filter).
+# The GitHub checks that run each package's whole test suite on the exact pushed head.
+# Trigger: .github/workflows/ci.yml runs on every push, with no path filter. Jobs: each one
+# named below has no `if:` condition; "packages/pi-ceo-operator-mcp — build" also needs its
+# Windows and musl runtime jobs to succeed first, so it is absent or skipped when they fail,
+# and the gate counts that as no proof.
 # Read by the PR release gate from the commit, never the working tree (UNI-3681, UNI-4036):
 # with this file on main, a release receipt runs no full suite on the Mac, and `publish`
 # waits for every check named here to succeed on GitHub. Name the job's check, one per line.
 # A job that also holds non-test steps is still run whole by the local CI mirror.
-# Not listed: "apps/web — Playwright E2E" (opt-in, skipped for Dependabot, so it cannot
+# Not listed: "apps/web — Playwright E2E" (`if:` opt-in, skipped for Dependabot, so it cannot
 # prove every head) and the docs-watch matrix (its check names carry the Node version).
 apps/web — lint, type-check, test, build
 apps/workspace — build

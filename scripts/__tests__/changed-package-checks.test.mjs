@@ -8,13 +8,15 @@
  * package gate added to JOBS without a STATIC_CHECKS entry fails here, not on a PR.
  */
 import { strict as assert } from 'node:assert';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { JOBS, STATIC_CHECKS } from '../lib/preflight-jobs.mjs';
-import { planStaticChecks } from '../changed-package-checks.mjs';
+import { JOBS, STATIC_CHECKS, buildJobInvocation } from '../lib/preflight-jobs.mjs';
+import { UsageError, changedFiles, parseArgs, planStaticChecks } from '../changed-package-checks.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const ids = (steps) => steps.map((s) => s.id);
@@ -31,17 +33,20 @@ test('every path-scoped package gate in JOBS (npm run verify:*) has a static-che
   }
 });
 
-test('each static-check command is one the package CI chain already runs', () => {
+test('each static-check cwd, install and command is a whole step of the package verify chain', () => {
   const scripts = JSON.parse(readFileSync(resolve(repoRoot, 'package.json'), 'utf8')).scripts;
   for (const job of JOBS) {
     const entry = STATIC_CHECKS[job.id];
     if (!entry) continue;
-    const chain = scripts[job.cmd[1][1]];
-    for (const mode of ['type-check', 'lint']) {
-      if (!entry[mode]) continue;
-      const [bin, args] = entry[mode];
-      const words = args.filter((a) => !a.startsWith('pnpm@')).join(' ');
-      assert.ok(chain.includes(words), `${job.id} ${mode} '${bin} ${args.join(' ')}' is not in ${job.cmd[1][1]}: ${chain}`);
+    const name = job.cmd[1][1];
+    // Whole `&&` segments, compared exactly: a binary, version, argument or folder that
+    // differs from the chain CI runs is a different command, not a near match.
+    const segments = scripts[name].split('&&').map((s) => s.trim());
+    assert.equal(segments[0], `cd ${entry.cwd}`, `${job.id}: ${name} does not start in ${entry.cwd}`);
+    for (const [what, step] of [['install', entry.install], ['type-check', entry['type-check']], ['lint', entry.lint]]) {
+      if (!step) continue;
+      const command = [step[0], ...step[1]].join(' ');
+      assert.ok(segments.includes(command), `${job.id} ${what} '${command}' is not a step of ${name}: ${scripts[name]}`);
     }
   }
 });
@@ -82,8 +87,102 @@ test('lint installs only when node_modules is absent; type-check always installs
   assert.ok(planStaticChecks('type-check', files, { hasModules: () => true })[0].install);
 });
 
+test('every static-check binary launches on Windows without a shell', () => {
+  const nodeExecutable = 'C:\\Program Files\\nodejs\\node.exe';
+  const expected = {
+    npm: 'C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js',
+    npx: 'C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npx-cli.js',
+    corepack: 'C:\\Program Files\\nodejs\\node_modules\\corepack\\dist\\corepack.js',
+  };
+  for (const entry of Object.values(STATIC_CHECKS)) {
+    for (const [bin, args] of [entry.install, entry['type-check'], entry.lint].filter(Boolean)) {
+      assert.ok(expected[bin], `no Windows entrypoint is known for '${bin}'`);
+      assert.deepEqual(buildJobInvocation(bin, args, { platform: 'win32', nodeExecutable }), {
+        executable: nodeExecutable, args: [expected[bin], ...args],
+      });
+    }
+  }
+});
+
 test('an unknown mode is refused', () => {
   assert.throws(() => planStaticChecks('test', []), /mode must be one of/);
+});
+
+test('build inputs outside a package folder select it (premium-visuals, manifest, founder queue, contract)', () => {
+  for (const path of ['packages/premium-visuals/src/index.ts', 'media.manifest.json', 'docs/governance/FOUNDER-QUEUE.md']) {
+    assert.deepEqual(ids(planStaticChecks('type-check', [path])), ['web'], path);
+  }
+  assert.deepEqual(ids(planStaticChecks('type-check', ['contracts/control-plane/v1.ts'])), ['workspace']);
+});
+
+// A throwaway repository: main holds the base, HEAD the change. Never the real checkout.
+function fixtureRepo(t) {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'changed-package-checks-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const run = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  run('init', '-q', '-b', 'main');
+  run('config', 'user.email', 'fixture@example.invalid');
+  run('config', 'user.name', 'fixture');
+  run('config', 'core.quotepath', 'true');
+  const write = (path, text = 'x\n') => {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), text);
+  };
+  write('apps/web/src/a.ts');
+  write('README.md');
+  run('add', '-A');
+  run('commit', '-q', '-m', 'base');
+  run('checkout', '-q', '-b', 'topic');
+  return { dir, run, write };
+}
+
+test('a non-ASCII filename selects its package when committed, staged or untracked', (t) => {
+  const { dir, run, write } = fixtureRepo(t);
+  write('apps/web/src/café.ts');
+  assert.deepEqual(changedFiles('main', dir).files, ['apps/web/src/café.ts'], 'untracked');
+  run('add', '-A');
+  assert.deepEqual(changedFiles('main', dir).files, ['apps/web/src/café.ts'], 'staged');
+  run('commit', '-q', '-m', 'add');
+  const { files } = changedFiles('main', dir);
+  assert.deepEqual(files, ['apps/web/src/café.ts'], 'committed');
+  assert.deepEqual(ids(planStaticChecks('type-check', files)), ['web']);
+});
+
+test('a file moved out of a package still selects the package it left', (t) => {
+  const { dir, run } = fixtureRepo(t);
+  run('mv', 'apps/web/src/a.ts', 'docs-a.ts');
+  run('commit', '-q', '-m', 'move');
+  const { files } = changedFiles('main', dir);
+  assert.ok(files.includes('apps/web/src/a.ts'), `the old path is reported: ${files}`);
+  assert.deepEqual(ids(planStaticChecks('type-check', files)), ['web']);
+});
+
+test('an explicit --base that is not a commit is an error, never "nothing to run"', (t) => {
+  const { dir } = fixtureRepo(t);
+  assert.throws(() => changedFiles('no-such-ref', dir), /is not a commit/);
+});
+
+test('arguments are parsed strictly', () => {
+  assert.deepEqual(parseArgs(['lint', '--base', 'main', '--list']), { mode: 'lint', base: 'main', all: false, list: true });
+  for (const bad of [
+    ['test'], [], ['type-check', '--base'], ['type-check', '--base', ''], ['type-check', '--base', '--list'],
+    ['type-check', '--base', 'a', '--base', 'b'], ['type-check', '--unknown'], ['type-check', '--al'],
+    ['type-check', '--all', '--base', 'main'],
+  ]) {
+    assert.throws(() => parseArgs(bad), UsageError, JSON.stringify(bad));
+  }
+});
+
+test('the CLI runs when invoked through a symlink, and a bad argument exits 2', (t) => {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'changed-package-checks-link-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const link = join(dir, 'link.mjs');
+  symlinkSync(resolve(repoRoot, 'scripts/changed-package-checks.mjs'), link);
+  const listed = spawnSync(process.execPath, [link, 'type-check', '--all', '--list'], { encoding: 'utf8' });
+  assert.equal(listed.status, 0, listed.stderr);
+  assert.match(listed.stdout, /type-check: web, workspace/);
+  const bad = spawnSync(process.execPath, [link, 'type-check', '--bogus'], { encoding: 'utf8' });
+  assert.equal(bad.status, 2, bad.stdout + bad.stderr);
 });
 
 test('root package.json routes type-check and lint to this script', () => {

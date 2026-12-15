@@ -6,8 +6,14 @@
 # migration, prisma, schema.sql, auth, session, login, permission, rbac, role, tenan, rls,
 # polic, stripe, billing, payment, invoice, checkout, webhook, secret, credential, .env,
 # middleware, supabase, claim, insur, personal, pii.
-# Listed here: Unite-Group areas those words miss. Over-matching only costs a wait.
-# Globs: `**` crosses folders, `*` does not, a trailing `/` means everything under it.
+# Listed here: Unite-Group areas those words miss. Filename patterns as well as folders,
+# because the logic for an area is rarely in one folder. Over-matching only costs a wait.
+# Globs: `**` crosses folders, `*` does not, a trailing `/` means everything under it, so each
+# `**/*word*` pattern has a `**/*word*/` twin for folders named that way.
+
+# Review and release machinery: this list, the full-suite proof, workflows, code owners
+# (as in skills-library's own list)
+.github/
 
 # Database schema and data access
 **/*.sql
@@ -18,20 +24,72 @@ packages/spine/
 **/proxy.ts
 **/proxy.js
 
-# Secrets, keys and capability tokens (not design tokens: those are look and layout, Tier 2)
+# Identity, client portal, invitations and second factors
+**/*portal*
+**/*portal*/
+**/portal/
+**/*invite*
+**/*invite*/
+**/*totp*
+**/*totp*/
+**/*factor*
+**/*factor*/
+**/*password*
+**/*password*/
+**/register/
+
+# Secrets, keys, vaults and connected accounts (not design tokens: look and layout, Tier 2)
 **/[token]/
-**/approvals/
+**/*vault*
+**/*vault*/
+**/*onepassword*
+**/*onepassword*/
+**/*1password*
+**/*1password*/
 **/*crypt*
-**/vault/
+**/*crypt*/
 **/*keys*
+**/*keys*/
+**/integrations/
+**/*disconnect*
+**/*disconnect*/
+**/social/**/connect/
+**/*callback*
+**/*callback*/
+
+# Approvals and signed decisions
+**/*approv*
+**/*approv*/
 
 # Money and bookkeeping
-**/xero/
-**/bookkeeper/
+**/*xero*
+**/*xero*/
+**/*bookkeep*
+**/*bookkeep*/
 **/*bank*
+**/*bank*/
 **/*gst*
+**/*gst*/
+**/api/cards/
+**/lib/card/
 
 # Customer and personal data
-**/contacts/
+**/*contact*
+**/*contact*/
+**/leads/
+**/crm/
+**/*enquir*
+**/*enquir*/
+**/*erase*
+**/*erase*/
+**/*delete-account*
+**/*delete-account*/
+**/*vcard*
+**/*vcard*/
+**/*review-request*
+**/*review-request*/
+**/email/threads/
 **/*privacy*
+**/*privacy*/
 **/*consent*
+**/*consent*/
