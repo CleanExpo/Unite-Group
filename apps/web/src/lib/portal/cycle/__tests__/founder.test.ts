@@ -7,7 +7,7 @@ vi.mock('next/navigation', () => ({
     throw Error('Not found')
   },
 }))
-import { calendar, draft, decide, project, proposal, type Cycle } from '../cycle'
+import { calendar, draft, decide, project, proposal, requestId, type Cycle } from '../cycle'
 import { founder, pilotOwner, record } from '../pilot'
 
 it('rejects production, another branch, a different database, unsigned and non-founder decisions', async () => {
@@ -180,11 +180,11 @@ it('uses the authenticated owner and saves a one-use approval with the cost in o
     query.single.mockResolvedValueOnce({ data: { revision: 8, payload: restored } })
   form.set('revision', '8')
   form.set('action', 'cost-confirm')
-  form.set('extra', '6001')
+  form.set('request', 'another-request')
   fresh()
   await expect(record(form)).rejects.toThrow('Stale')
   expect(query.update).toHaveBeenCalledTimes(1)
-  form.set('extra', '6000')
+  form.set('request', requestId(restored.pendingCost!))
   fresh().mockResolvedValueOnce({ data: { revision: 9 } })
   await record(form)
   const saved: Cycle = JSON.parse(JSON.stringify(query.update.mock.calls[1][0].payload))
@@ -242,7 +242,7 @@ it('refuses a change to the agreed result even if the same amount and revision a
   event.args[0].businessResult = 'A different agreed result'
   form.set('revision', '8')
   form.set('action', 'cost-confirm')
-  form.set('extra', '6000')
+  form.set('request', requestId(payload.pendingCost!))
   query.single.mockResolvedValueOnce({ data: { revision: 8, payload } })
   await expect(record(form)).rejects.toThrow('Stale commitment')
   expect(query.update).toHaveBeenCalledTimes(1)

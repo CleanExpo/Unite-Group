@@ -101,6 +101,19 @@ export function sentence(result: string, titles: string[]) {
 export function digest(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex')
 }
+/** Names one cost request exactly as the founder saw it, so a confirmation cannot fit another. */
+export function requestId(r: NonNullable<Cycle['pendingCost']>): string {
+  return digest([
+    r.key,
+    r.goal,
+    r.extra,
+    r.total,
+    r.requestedBy,
+    r.requestedRevision,
+    r.requestedAt,
+    r.eventCount,
+  ])
+}
 export function proposal(c: Cycle, g: Snapshot['goals'][number], snapshot = project(c)) {
   const target = 'goal/' + g.id
   const text = sentence(g.result, c.internalTitles)

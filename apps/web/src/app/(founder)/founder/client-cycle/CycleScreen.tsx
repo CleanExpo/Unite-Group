@@ -4,6 +4,7 @@ import {
   project,
   latest,
   proposal,
+  requestId,
   review,
   type Cycle,
   type Kind,
@@ -205,7 +206,10 @@ export function CycleScreen({
               {pending && (
                 <form action={submit}>
                   {fields}
-                  <input type="hidden" name="extra" value={pending.extra} />
+                  <input type="hidden" name="request" value={requestId(pending)} />
+                  <p>
+                    <strong>{g.result}</strong> · Goal {g.id}
+                  </p>
                   <p>
                     Extra commitment {money(pending.extra)}. Monthly forecast after approval{' '}
                     {money(pending.total)}. The remaining estimate stays unchanged.
@@ -249,7 +253,14 @@ export function CycleScreen({
                 {fields}
                 <label>
                   Revised cost to finish this goal in AUD, excluding existing commitments{' '}
-                  <input type="number" min="0" step="0.01" name="amount" required />
+                  <input
+                    type="number"
+                    min="0"
+                    max="9999999999.99"
+                    step="0.01"
+                    name="amount"
+                    required
+                  />
                 </label>
                 {cycle.pendingCost && (
                   <p>Saving a forecast cancels the pending request for this month.</p>

@@ -81,6 +81,7 @@ describe('private commitment decisions', () => {
   })
   it('blocks an increase of one cent, stale approval and replay', () => {
     const l = new ClientCycleLedger([client])
+    l.approveCost(l.quoteGoal(below), actor)
     l.addGoal(below, actor)
     expect(() => l.updateCosts(goal.id, actor, costs(301))).toThrow(/approval/)
     const request = l.quoteCosts(goal.id, costs(301))
@@ -92,6 +93,7 @@ describe('private commitment decisions', () => {
   })
   it('records the overrun and prevents hiding it by simultaneously cutting the forecast', () => {
     const l = new ClientCycleLedger([client])
+    l.approveCost(l.quoteGoal(below), actor)
     l.addGoal(below, actor)
     expect(l.updateCosts(goal.id, actor, costs(300, 1600)).warning).toMatch(/defer/)
     expect(l.snapshot('one', goal.month).privateBudgetCents.expected).toBe(1600)
@@ -112,6 +114,7 @@ describe('private commitment decisions', () => {
   })
   it('counts all goals, and treats a switch from expected to committed as new work', () => {
     const l = new ClientCycleLedger([client])
+    l.approveCost(l.quoteGoal(below), actor)
     l.addGoal(below, actor)
     const extra = {
       ...goal,

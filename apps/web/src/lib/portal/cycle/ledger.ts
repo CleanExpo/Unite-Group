@@ -52,6 +52,19 @@ const positive = (v: unknown): v is number =>
 const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 const engineerKey = (id: string) => id.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
 const copy = <T>(v: T): T => structuredClone(v)
+/** Read each amount once. Every check, quote and saved value must use this plain record. */
+function amounts({ spentCents, committedCents, expectedToFinishCents }: Costs): Costs {
+  if (![spentCents, committedCents, expectedToFinishCents].every(positive))
+    throw Error('Invalid cost values')
+  return { spentCents, committedCents, expectedToFinishCents }
+}
+/** One plain copy of a goal. An estimate with no allocation yet is entirely outstanding. */
+function plainGoal(value: GoalInput): GoalInput {
+  const g = copy(value)
+  const costs = amounts(g)
+  if (sumCosts(costs) === 0) costs.expectedToFinishCents = g.privateCostEstimateCents
+  return { ...g, ...costs }
+}
 
 interface GoalRecord extends GoalInput {
   evidence: Partial<Record<Stage, string>>
@@ -74,9 +87,15 @@ export class ClientCycleLedger {
   // Historical display names stay readable. The founder action instead uses the signed-in ID.
   readonly #authority = getFounderUserId()
   #mayRecord(actor: string) {
-    return (
-      text(actor) && (actor === this.#authority || (this.#historical && actor === 'Phill McGurk'))
-    )
+    if (!text(actor)) return false
+    if (this.#historical) return actor === this.#authority || actor === 'Phill McGurk'
+    if (this.#authority !== getFounderUserId()) {
+      // The founder changed while this ledger was open. No earlier permission survives that.
+      this.#permission = undefined
+      this.#issued.clear()
+      return false
+    }
+    return actor === this.#authority
   }
   #historical = false
   #revision = 0
@@ -138,7 +157,7 @@ export class ClientCycleLedger {
     }
     if (mode === 'forecast') costs.expectedToFinishCents = amount
     else {
-      if (!amount || g.list === 'disputedWork') throw Error('Commitment refused')
+      if (!amount) throw Error('Commitment refused')
       costs.committedCents += amount
       const quote = ledger.quoteCosts(id, costs)
       if (approvedKey === undefined) return { costs, total: quote.total, key: quote.key }
@@ -154,6 +173,8 @@ export class ClientCycleLedger {
   #quote(g: GoalInput, costs: Costs, creating: boolean) {
     const client = this.#clients.get(g.clientId)
     if (!client) throw Error('Unknown client')
+    if (g.list === 'disputedWork' && costs.committedCents > (creating ? 0 : g.committedCents))
+      throw Error('Commitment refused while this work is disputed')
     const current = [...this.#goals.values()]
       .filter((x) => x.clientId === g.clientId && x.month === g.month)
       .reduce((sum, x) => sum + sumCosts(x), 0)
@@ -180,31 +201,35 @@ export class ClientCycleLedger {
     return quote
   }
   quoteGoal(g: GoalInput) {
-    const input =
-      sumCosts(g) === 0 ? { ...g, expectedToFinishCents: g.privateCostEstimateCents } : g
-    return this.#quote(input, input, true)
+    const input = plainGoal(g)
+    return this.#quote(input, amounts(input), true)
   }
   quoteCosts(id: string, costs: Costs) {
     const g = this.#goals.get(id)
     if (!g) throw Error('Unknown goal')
-    return this.#quote(g, costs, false)
+    return this.#quote(g, amounts(costs), false)
   }
   approveCost(q: Quote, actor: string) {
     if (!this.#mayRecord(actor)) throw Error('Only Phill may approve commitments')
-    if (q.revision !== this.#revision || q.total >= q.ceiling)
-      throw Error('Stale or blocked commitment')
-    const issued = this.#issued.get(q.key)
-    if (!issued || issued.total !== q.total || issued.ceiling !== q.ceiling)
+    const { key, revision, total, ceiling } = q
+    const issued = this.#issued.get(key)
+    if (
+      !issued ||
+      issued.revision !== this.#revision ||
+      issued.revision !== revision ||
+      issued.total !== total ||
+      issued.ceiling !== ceiling
+    )
       throw Error('Stale commitment')
     this.#permission = copy(issued)
     this.#issued.clear()
-    this.#history.push({ ...copy(q), actor, at: new Date().toISOString() })
+    this.#history.push({ ...copy(issued), actor, at: new Date().toISOString() })
   }
   costHistory() {
     return copy(this.#history)
   }
-  #require(q: Quote, current: number) {
-    if (!warning(Math.max(current, q.total), q.ceiling)) return
+  /** Every new commitment needs its own exact approval. 80% of the ceiling is only a warning. */
+  #require(q: Quote) {
     const allowed = this.#permission
     if (
       !allowed ||
@@ -224,7 +249,8 @@ export class ClientCycleLedger {
     for (const client of clients) this.addClient(client)
   }
 
-  addClient(input: ClientRecord): void {
+  addClient(value: ClientRecord): void {
+    const input = copy(value)
     if (
       !text(input.id) ||
       !text(input.legalEntity) ||
@@ -246,8 +272,9 @@ export class ClientCycleLedger {
     )
   }
 
-  addGoal(input: GoalInput, actor: string): { warning: string | null } {
+  addGoal(value: GoalInput, actor: string): { warning: string | null } {
     if (!this.#mayRecord(actor)) throw Error('Only Phill may record a goal')
+    const input = plainGoal(value)
     const client = this.#clients.get(input.clientId)
     if (!client) throw Error('Unknown client')
     if (this.#goals.has(input.id)) throw Error('Goal already exists')
@@ -268,9 +295,6 @@ export class ClientCycleLedger {
       !Array.isArray(input.outOfScope) ||
       input.outOfScope.some((x) => !text(x)) ||
       !positive(input.privateCostEstimateCents) ||
-      !positive(input.spentCents) ||
-      !positive(input.committedCents) ||
-      !positive(input.expectedToFinishCents) ||
       (input.list !== undefined && !LISTS.includes(input.list))
     )
       throw Error('Invalid monthly goal')
@@ -279,9 +303,6 @@ export class ClientCycleLedger {
     const monthGoals = [...this.#goals.values()].filter(
       (g) => g.clientId === input.clientId && g.month === input.month,
     )
-    // A new estimate with no allocation yet is entirely outstanding. Never add it twice.
-    if (input.spentCents + input.committedCents + input.expectedToFinishCents === 0)
-      input = { ...input, expectedToFinishCents: input.privateCostEstimateCents }
     const total =
       monthGoals.reduce(
         (sum, g) => sum + g.spentCents + g.committedCents + g.expectedToFinishCents,
@@ -294,7 +315,8 @@ export class ClientCycleLedger {
     if (total >= ceiling) throw Error('Cost ceiling reached; new commitment refused')
     if (monthGoals.filter((g) => !g.evidence.checkedLive).length >= client.engineeringCapacity)
       throw Error('Client engineering capacity exceeded')
-    if (!this.#historical) this.#require(this.quoteGoal(input), total - sumCosts(input))
+    if (!this.#historical && (input.committedCents > 0 || warning(total, ceiling)))
+      this.#require(this.quoteGoal(input))
     const goal: GoalRecord = {
       ...copy(input),
       evidence: {},
@@ -327,12 +349,11 @@ export class ClientCycleLedger {
   updateCosts(
     id: string,
     actor: string,
-    costs: { spentCents: number; committedCents: number; expectedToFinishCents: number },
+    value: { spentCents: number; committedCents: number; expectedToFinishCents: number },
   ): { warning: string | null } {
     const goal = this.#goals.get(id)
     if (!goal || !this.#mayRecord(actor)) throw Error('Only Phill may update a known goal budget')
-    if (![costs.spentCents, costs.committedCents, costs.expectedToFinishCents].every(positive))
-      throw Error('Invalid cost values')
+    const costs = amounts(value)
     const client = this.#clients.get(goal.clientId)!
     const others = [...this.#goals.values()].filter(
       (g) => g.clientId === goal.clientId && g.month === goal.month && g.id !== id,
@@ -351,7 +372,7 @@ export class ClientCycleLedger {
       throw Error('Cost ceiling reached; new commitment refused')
     if (costs.spentCents < goal.spentCents) throw Error('Recorded spend cannot decrease')
     if (!this.#historical && newCommitments > oldCommitments)
-      this.#require(this.quoteCosts(id, costs), total - sumCosts(costs) + sumCosts(goal))
+      this.#require(this.quoteCosts(id, costs))
     goal.spentCents = costs.spentCents
     goal.committedCents = costs.committedCents
     goal.expectedToFinishCents = costs.expectedToFinishCents
