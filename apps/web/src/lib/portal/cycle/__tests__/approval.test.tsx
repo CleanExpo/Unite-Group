@@ -77,65 +77,135 @@ describe('ledger approval', () => {
     l.addGoal(next, 'owner')
     expect(committed(l)).toBe(1)
   })
-  it('binds approval to amounts supplied by prototype getters', () => {
-    class Costs {
-      #n: number
-      constructor(n: number) {
-        this.#n = n
-      }
-      get spentCents() {
-        return 0
-      }
+  const accessor = <T extends object>(base: T, key: string, get: () => unknown): T =>
+    Object.defineProperty({ ...base }, key, { enumerable: true, get })
+  const hidden = <T extends object>(base: T, key: string, value: unknown): T =>
+    Object.defineProperty({ ...base }, key, { enumerable: false, value })
+
+  it('refuses any input that is not plain data, so nothing can change between reads', () => {
+    class Prototype {
+      spentCents = 0
+      expectedToFinishCents = 2000
       get committedCents() {
-        return this.#n
-      }
-      get expectedToFinishCents() {
-        return 8000 - this.#n
+        return 1
       }
     }
     const l = start()
-    l.approveCost(l.quoteCosts('g', new Costs(6000)), 'owner')
-    expect(() => l.updateCosts('g', 'owner', new Costs(7000))).toThrow(/approval/)
+    const next = { ...goal, id: 'n', engineer: 'Dev' }
+    const bad = [
+      new Prototype(),
+      accessor(costs(1), 'committedCents', () => 1),
+      hidden(costs(1), 'committedCents', 1),
+    ]
+    for (const value of bad) {
+      expect(() => l.quoteCosts('g', value)).toThrow(/Invalid/)
+      expect(() => l.updateCosts('g', 'owner', value)).toThrow(/Invalid/)
+    }
+    for (const value of [
+      accessor(next, 'committedCents', () => 1),
+      hidden(next, 'list', 'disputedWork'),
+      { ...next, acceptanceChecks: new Array<string>(1) },
+      { ...next, outOfScope: new Array<string>(1) },
+      { ...next, month: ['2026-12'] as unknown as string },
+    ]) {
+      expect(() => l.quoteGoal(value)).toThrow(/Invalid/)
+      expect(() => l.addGoal(value, 'owner')).toThrow(/Invalid/)
+    }
+    expect(() => l.addClient(hidden({ ...client, id: 'b' }, 'costCeilingCents', 1000))).toThrow(
+      /Invalid/,
+    )
+    expect(() => l.addClient({ ...client, id: 'b', authorisedApprovers: new Array(1) })).toThrow(
+      /Invalid/,
+    )
+    expect(() => l.approveCost(hidden(l.quoteCosts('g', costs(1)), 'total', 1), 'owner')).toThrow(
+      /Invalid/,
+    )
+  })
+  it.each(['updateCosts', 'quoteCosts'])(
+    'retires an open ledger for good once %s sees that the founder changed',
+    (method) => {
+      const l = start()
+      l.approveCost(l.quoteCosts('g', costs(6000)), 'owner')
+      vi.stubEnv('FOUNDER_USER_ID', 'new')
+      if (method === 'quoteCosts') expect(() => l.quoteCosts('g', costs(6000))).toThrow()
+      else {
+        expect(() => l.updateCosts('g', 'owner', costs(6000))).toThrow()
+        expect(() => l.updateCosts('g', 'new', costs(6000))).toThrow()
+      }
+      vi.stubEnv('FOUNDER_USER_ID', 'owner')
+      expect(() => l.updateCosts('g', 'owner', costs(6000))).toThrow()
+      expect(() => l.quoteCosts('g', costs(6000))).toThrow()
+      expect(committed(l)).toBe(0)
+    },
+  )
+  it('clears an approval after any other change to the ledger', () => {
+    const accepted = {
+      approver: 'Avery',
+      decision: 'accept' as const,
+      agreementVersion: '1',
+      evidence: 'Yes',
+    }
+    const l = start()
+    l.addGoal({ ...goal, id: 'h', engineer: 'Dev', expectedToFinishCents: 1000 }, 'owner')
+    const changes: (() => void)[] = [
+      () => l.addClient({ ...client, id: 'b' }),
+      () => l.transitionGoal('h', 'built', 'x'),
+      () => l.transitionGoal('h', 'tested', 'x'),
+      () => l.transitionGoal('h', 'staffApproved', 'x', 'Taylor'),
+      () => l.transitionGoal('h', 'released', 'x'),
+      () => l.transitionGoal('h', 'checkedLive', 'x'),
+      () => l.requestClientReview('h'),
+      () => l.acceptGoal('h', accepted),
+      () => l.updateCosts('h', 'owner', costs(0, 500)),
+    ]
+    for (const change of changes) {
+      l.approveCost(l.quoteCosts('g', costs(1)), 'owner')
+      const unused = l.quoteCosts('g', costs(2))
+      change()
+      expect(() => l.updateCosts('g', 'owner', costs(1))).toThrow(/approval/)
+      expect(() => l.approveCost(unused, 'owner')).toThrow(/Stale/)
+    }
     expect(committed(l)).toBe(0)
   })
-  it('reads each amount once, so a later read cannot change what is stored', () => {
-    const l = start()
-    let reads = 0
-    const moving = {
-      spentCents: 0,
-      expectedToFinishCents: 2000,
-      get committedCents() {
-        return ++reads === 1 ? 1 : 8000
-      },
-    }
-    l.approveCost(l.quoteCosts('g', costs(1)), 'owner')
-    l.updateCosts('g', 'owner', moving)
-    expect(reads).toBe(1)
-    expect(committed(l)).toBe(1)
-    let goalReads = 0
-    const movingGoal = {
-      ...goal,
-      id: 'n',
-      engineer: 'Dev',
-      expectedToFinishCents: 1,
-    }
-    Object.defineProperty(movingGoal, 'committedCents', {
-      enumerable: true,
-      get: () => (++goalReads === 1 ? 0 : 7000),
+  it('keeps work disputed until the client accepts it', () => {
+    const l = start({ list: 'disputedWork' })
+    const refused = () => expect(() => l.quoteCosts('g', costs(1))).toThrow(/refused/)
+    l.transitionGoal('g', 'built', 'x')
+    l.transitionGoal('g', 'tested', 'x')
+    l.transitionGoal('g', 'staffApproved', 'x', 'Taylor')
+    refused()
+    expect(l.snapshot('a', goal.month).queues.disputedWork).toHaveLength(1)
+    l.transitionGoal('g', 'released', 'x')
+    l.transitionGoal('g', 'checkedLive', 'x')
+    const answer = (decision: 'accept' | 'request_changes') => ({
+      approver: 'Avery',
+      decision,
+      agreementVersion: '1',
+      evidence: 'Noted',
     })
-    l.addGoal(movingGoal, 'owner')
-    expect(goalReads).toBe(1)
-    expect(committed(l)).toBe(1)
+    l.requestClientReview('g')
+    l.acceptGoal('g', answer('request_changes'))
+    refused()
+    l.requestClientReview('g')
+    let reads = 0
+    const moving = accessor(answer('accept'), 'decision', () =>
+      ++reads < 3 ? 'accept' : 'request_changes',
+    )
+    expect(() => l.acceptGoal('g', moving)).toThrow(/Invalid/)
+    const failing = accessor(answer('accept'), 'evidence', () => {
+      if (++reads > 4) throw Error('lost')
+      return 'yes'
+    })
+    expect(() => l.acceptGoal('g', failing)).toThrow()
+    refused()
+    l.acceptGoal('g', answer('accept'))
+    expect(l.quoteCosts('g', costs(1)).total).toBe(2001)
   })
-  it('refuses the previous founder after the configured founder changes', () => {
+  it('refuses month totals that are too large to add exactly', () => {
     const l = start()
-    l.approveCost(l.quoteCosts('g', costs(6000)), 'owner')
-    vi.stubEnv('FOUNDER_USER_ID', 'new')
-    expect(() => l.updateCosts('g', 'owner', costs(6000))).toThrow()
-    expect(() => l.updateCosts('g', 'new', costs(6000))).toThrow()
-    vi.stubEnv('FOUNDER_USER_ID', 'owner')
-    expect(() => l.updateCosts('g', 'owner', costs(6000))).toThrow(/approval/)
-    expect(committed(l)).toBe(0)
+    l.addGoal({ ...goal, id: 'h', engineer: 'Dev' }, 'owner')
+    expect(() => l.updateCosts('g', 'owner', costs(0, Number.MAX_SAFE_INTEGER))).toThrow(/Invalid/)
+    expect(l.snapshot('a', goal.month).privateBudgetCents.expected).toBe(4000)
   })
   it('refuses negative amounts when the quote is made', () => {
     const l = start()

@@ -52,15 +52,44 @@ const positive = (v: unknown): v is number =>
 const text = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0
 const engineerKey = (id: string) => id.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase()
 const copy = <T>(v: T): T => structuredClone(v)
-/** Read each amount once. Every check, quote and saved value must use this plain record. */
-function amounts({ spentCents, committedCents, expectedToFinishCents }: Costs): Costs {
+/**
+ * The only way data enters the ledger. It accepts plain data as JSON would hold it and copies each
+ * value once. Getters, hidden fields, class instances and gaps in lists are refused, not guessed.
+ */
+function plain<T>(value: T): T {
+  if (value === null || ['string', 'number', 'boolean', 'undefined'].includes(typeof value))
+    return value
+  const list = Array.isArray(value)
+  const prototype = typeof value === 'object' ? Object.getPrototypeOf(value) : undefined
+  if (!list && prototype !== null && (!prototype || Object.getPrototypeOf(prototype) !== null))
+    throw Error('Invalid input: plain data only')
+  const entries = Reflect.ownKeys(value as object)
+    .filter((key) => !(list && key === 'length'))
+    .map((key, index): [string, unknown] => {
+      const field = Object.getOwnPropertyDescriptor(value, key)
+      if (
+        typeof key !== 'string' ||
+        !field?.enumerable ||
+        !('value' in field) ||
+        (list && key !== String(index))
+      )
+        throw Error('Invalid input: plain data only')
+      return [key, plain(field.value)]
+    })
+  if (list && entries.length !== value.length) throw Error('Invalid input: plain data only')
+  return (list ? entries.map(([, item]) => item) : Object.fromEntries(entries)) as T
+}
+function amounts(value: Costs): Costs {
+  const { spentCents, committedCents, expectedToFinishCents } = plain(value)
   if (![spentCents, committedCents, expectedToFinishCents].every(positive))
     throw Error('Invalid cost values')
   return { spentCents, committedCents, expectedToFinishCents }
 }
 /** One plain copy of a goal. An estimate with no allocation yet is entirely outstanding. */
 function plainGoal(value: GoalInput): GoalInput {
-  const g = copy(value)
+  const g = plain(value)
+  if (!text(g.month) || !/^\d{4}-(0[1-9]|1[0-2])$/.test(g.month))
+    throw Error('Invalid monthly goal')
   const costs = amounts(g)
   if (sumCosts(costs) === 0) costs.expectedToFinishCents = g.privateCostEstimateCents
   return { ...g, ...costs }
@@ -89,14 +118,19 @@ export class ClientCycleLedger {
   #mayRecord(actor: string) {
     if (!text(actor)) return false
     if (this.#historical) return actor === this.#authority || actor === 'Phill McGurk'
-    if (this.#authority !== getFounderUserId()) {
-      // The founder changed while this ledger was open. No earlier permission survives that.
-      this.#permission = undefined
-      this.#issued.clear()
-      return false
-    }
-    return actor === this.#authority
+    return this.#current() && actor === this.#authority
   }
+  /** Once the founder changes, this ledger is finished, even if the old founder returns. */
+  #current() {
+    if (this.#authority !== getFounderUserId()) this.#retired = true
+    return !this.#retired
+  }
+  #monthTotal(clientId: string, month: string, except?: string) {
+    return [...this.#goals.values()]
+      .filter((g) => g.clientId === clientId && g.month === month && g.id !== except)
+      .reduce((sum, g) => sum + sumCosts(g), 0)
+  }
+  #retired = false
   #historical = false
   #revision = 0
   #issued = new Map<string, Quote>()
@@ -171,13 +205,12 @@ export class ClientCycleLedger {
     return { costs, total, key: approvedKey }
   }
   #quote(g: GoalInput, costs: Costs, creating: boolean) {
+    if (!this.#current()) throw Error('The founder changed. Reload before requesting approval')
     const client = this.#clients.get(g.clientId)
     if (!client) throw Error('Unknown client')
     if (g.list === 'disputedWork' && costs.committedCents > (creating ? 0 : g.committedCents))
       throw Error('Commitment refused while this work is disputed')
-    const current = [...this.#goals.values()]
-      .filter((x) => x.clientId === g.clientId && x.month === g.month)
-      .reduce((sum, x) => sum + sumCosts(x), 0)
+    const current = this.#monthTotal(g.clientId, g.month)
     const total = current - (creating ? 0 : sumCosts(g)) + sumCosts(costs)
     const ceiling = client.costCeilingCents!
     if (!Number.isSafeInteger(total) || Math.max(total, current) >= ceiling)
@@ -210,8 +243,8 @@ export class ClientCycleLedger {
     return this.#quote(g, amounts(costs), false)
   }
   approveCost(q: Quote, actor: string) {
+    const { key, revision, total, ceiling } = plain(q)
     if (!this.#mayRecord(actor)) throw Error('Only Phill may approve commitments')
-    const { key, revision, total, ceiling } = q
     const issued = this.#issued.get(key)
     if (
       !issued ||
@@ -239,6 +272,7 @@ export class ClientCycleLedger {
     )
       throw Error('Fresh founder approval required for this commitment')
   }
+  /** Every successful change ends here, so no approval or quote can outlive it. */
   #changed() {
     this.#permission = undefined
     this.#issued.clear()
@@ -250,7 +284,7 @@ export class ClientCycleLedger {
   }
 
   addClient(value: ClientRecord): void {
-    const input = copy(value)
+    const input = plain(value)
     if (
       !text(input.id) ||
       !text(input.legalEntity) ||
@@ -270,16 +304,16 @@ export class ClientCycleLedger {
       input.id,
       copy({ ...input, costCeilingCents, authorisedApprovers: [...input.authorisedApprovers] }),
     )
+    this.#changed()
   }
 
   addGoal(value: GoalInput, actor: string): { warning: string | null } {
-    if (!this.#mayRecord(actor)) throw Error('Only Phill may record a goal')
     const input = plainGoal(value)
+    if (!this.#mayRecord(actor)) throw Error('Only Phill may record a goal')
     const client = this.#clients.get(input.clientId)
     if (!client) throw Error('Unknown client')
     if (this.#goals.has(input.id)) throw Error('Goal already exists')
     if (
-      !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.month) ||
       ![
         'id',
         'businessResult',
@@ -303,14 +337,7 @@ export class ClientCycleLedger {
     const monthGoals = [...this.#goals.values()].filter(
       (g) => g.clientId === input.clientId && g.month === input.month,
     )
-    const total =
-      monthGoals.reduce(
-        (sum, g) => sum + g.spentCents + g.committedCents + g.expectedToFinishCents,
-        0,
-      ) +
-      input.spentCents +
-      input.committedCents +
-      input.expectedToFinishCents
+    const total = this.#monthTotal(input.clientId, input.month) + sumCosts(input)
     const ceiling = client.costCeilingCents!
     if (total >= ceiling) throw Error('Cost ceiling reached; new commitment refused')
     if (monthGoals.filter((g) => !g.evidence.checkedLive).length >= client.engineeringCapacity)
@@ -342,8 +369,10 @@ export class ClientCycleLedger {
       throw Error('Earlier stage has not been evidenced')
     goal.evidence[stage] =
       stage === 'staffApproved' ? goal.staffTester + ' | ' + evidence.trim() : evidence.trim()
-    if (stage === 'staffApproved') goal.list = 'awaitingRelease'
+    // Only the client's acceptance resolves a dispute. Delivery progress does not.
+    if (stage === 'staffApproved' && goal.list !== 'disputedWork') goal.list = 'awaitingRelease'
     if (stage === 'checkedLive') this.#engineers.delete(engineerKey(goal.engineer))
+    this.#changed()
   }
 
   updateCosts(
@@ -351,21 +380,12 @@ export class ClientCycleLedger {
     actor: string,
     value: { spentCents: number; committedCents: number; expectedToFinishCents: number },
   ): { warning: string | null } {
+    const costs = amounts(value)
     const goal = this.#goals.get(id)
     if (!goal || !this.#mayRecord(actor)) throw Error('Only Phill may update a known goal budget')
-    const costs = amounts(value)
     const client = this.#clients.get(goal.clientId)!
-    const others = [...this.#goals.values()].filter(
-      (g) => g.clientId === goal.clientId && g.month === goal.month && g.id !== id,
-    )
-    const total =
-      others.reduce(
-        (sum, g) => sum + g.spentCents + g.committedCents + g.expectedToFinishCents,
-        0,
-      ) +
-      costs.spentCents +
-      costs.committedCents +
-      costs.expectedToFinishCents
+    const total = this.#monthTotal(goal.clientId, goal.month, id) + sumCosts(costs)
+    if (!positive(total)) throw Error('Invalid cost values: the month total is too large')
     const oldCommitments = goal.committedCents
     const newCommitments = costs.committedCents
     if (newCommitments > oldCommitments && total >= client.costCeilingCents!)
@@ -385,17 +405,19 @@ export class ClientCycleLedger {
     if (!goal || goal.clientDecision?.decision === 'accept' || !goal.evidence.checkedLive)
       throw Error('Goal must be checked live before review')
     goal.awaitingClientReview = true
+    this.#changed()
   }
 
   acceptGoal(
     id: string,
-    input: {
+    value: {
       approver: string
       decision: ClientVerdict
       agreementVersion: string
       evidence: string
     },
   ): void {
+    const input = plain(value)
     const goal = this.#goals.get(id)
     const client = goal && this.#clients.get(goal.clientId)
     if (!goal || !client || !goal.awaitingClientReview)
@@ -411,6 +433,7 @@ export class ClientCycleLedger {
     goal.clientDecision = { ...copy(input), evidence: input.evidence.trim() }
     goal.decisions.push(copy(goal.clientDecision))
     goal.awaitingClientReview = false
+    this.#changed()
   }
 
   snapshot(clientId: string, month: string) {
