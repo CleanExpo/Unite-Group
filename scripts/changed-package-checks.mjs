@@ -71,7 +71,8 @@ function tryGit(args, cwd) {
  * reports the package it left as well as the one it joined.
  */
 export function changedFiles(baseRef, cwd = repoRoot) {
-  const candidates = baseRef ? [baseRef] : ['origin/main', 'main'];
+  // Full ref names, so a tag or branch called `origin/main` cannot stand in for the remote.
+  const candidates = baseRef ? [baseRef] : ['refs/remotes/origin/main', 'refs/heads/main'];
   const ref = candidates.find((r) => tryGit(['rev-parse', '--verify', '--quiet', `${r}^{commit}`], cwd));
   if (!ref) {
     if (baseRef) throw new Error(`--base ${baseRef} is not a commit in this repository`);

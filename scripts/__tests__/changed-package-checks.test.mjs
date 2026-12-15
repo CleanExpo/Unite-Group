@@ -9,7 +9,7 @@
  */
 import { strict as assert } from 'node:assert';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -43,6 +43,16 @@ test('each static-check cwd, install and command is a whole step of the package 
     // differs from the chain CI runs is a different command, not a near match.
     const segments = scripts[name].split('&&').map((s) => s.trim());
     assert.equal(segments[0], `cd ${entry.cwd}`, `${job.id}: ${name} does not start in ${entry.cwd}`);
+    // The frozen install is required and is the chain's own first step after `cd`.
+    assert.ok(entry.install, `${job.id}: no install step`);
+    assert.equal([entry.install[0], ...entry.install[1]].join(' '), segments[1], `${job.id}: install is not ${name}'s install`);
+    // Each mode runs a command of its own kind, never the install or the other mode's command.
+    const typeCheck = [entry['type-check'][0], ...entry['type-check'][1]].join(' ');
+    assert.match(typeCheck, /\b(type-?check|tsc --noEmit|run build)\b/, `${job.id}: type-check runs '${typeCheck}'`);
+    if (entry.lint) {
+      const lint = [entry.lint[0], ...entry.lint[1]].join(' ');
+      assert.match(lint, /\brun lint\b/, `${job.id}: lint runs '${lint}'`);
+    }
     for (const [what, step] of [['install', entry.install], ['type-check', entry['type-check']], ['lint', entry.lint]]) {
       if (!step) continue;
       const command = [step[0], ...step[1]].join(' ');
@@ -55,6 +65,18 @@ test('a dependency bump in one package selects that package only', () => {
   const steps = planStaticChecks('type-check', ['packages/pi-ceo-operator-mcp/package-lock.json']);
   assert.deepEqual(ids(steps), ['mcp']);
   assert.deepEqual(steps[0].install, ['npm', ['ci']], 'type-check must install from the lockfile the PR changed');
+});
+
+test("every package's committed manifest and lockfile select that package", () => {
+  for (const [id, entry] of Object.entries(STATIC_CHECKS)) {
+    const files = ['package.json', 'package-lock.json', 'pnpm-lock.yaml']
+      .map((name) => `${entry.cwd}/${name}`)
+      .filter((path) => existsSync(resolve(repoRoot, path)));
+    assert.ok(files.length >= 2, `${id}: expected a manifest and a lockfile in ${entry.cwd}, found ${files}`);
+    for (const path of files) {
+      assert.ok(ids(planStaticChecks('type-check', [path])).includes(id), `${path} does not select ${id}`);
+    }
+  }
 });
 
 test('apps/web changes select web for both type-check and lint', () => {
@@ -154,6 +176,18 @@ test('a file moved out of a package still selects the package it left', (t) => {
   run('commit', '-q', '-m', 'move');
   const { files } = changedFiles('main', dir);
   assert.ok(files.includes('apps/web/src/a.ts'), `the old path is reported: ${files}`);
+  assert.deepEqual(ids(planStaticChecks('type-check', files)), ['web']);
+});
+
+test('a tag named origin/main cannot stand in for the remote-tracking ref', (t) => {
+  const { dir, run } = fixtureRepo(t);
+  run('update-ref', 'refs/remotes/origin/main', 'main');
+  run('commit', '-q', '--allow-empty', '-m', 'empty');
+  run('mv', 'apps/web/src/a.ts', 'apps/web/src/b.ts');
+  run('commit', '-q', '-m', 'move');
+  run('tag', 'origin/main', 'HEAD');
+  const { files, base } = changedFiles(null, dir);
+  assert.match(base, /^refs\/remotes\/origin\/main /);
   assert.deepEqual(ids(planStaticChecks('type-check', files)), ['web']);
 });
 
