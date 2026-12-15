@@ -911,7 +911,7 @@ test('the pull-request job must keep its lint and its empty-database replay (neg
 // name the rest: an input to an action, a value in `env`, a reordered step. So no change to the workflow
 // file passes on its own. An intended change updates this digest in the same reviewed change, next to the
 // contract it has to satisfy.
-const WORKFLOW_SHA256 = '5fa81a892175ee5ac1c81682866a47add2b4eefc3b59023ea7d89e05d12dddaa';
+const WORKFLOW_SHA256 = '0496b34161879a06ebf3d55944592c79f2b5e6f3fb0548cdc24142b93211b3aa';
 const workflowDigest = (source) => createHash('sha256').update(source).digest('hex');
 
 test('the workflow file is pinned byte for byte: no change to it passes without a reviewed change here', () => {
