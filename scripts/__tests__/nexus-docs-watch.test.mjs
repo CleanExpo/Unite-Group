@@ -777,7 +777,7 @@ test('root scripts and the weekly workflow stay read-only and artifact-only', as
   )
   assert.match(
     workflow,
-    /actions\/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1\s+# v7\.1\.0/,
+    /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce\s+# v7\.2\.0/,
   )
   assert.match(
     workflow,
@@ -821,7 +821,7 @@ test('pull-request CI enforces watcher tests on the supported Node 24 runtime', 
     'node --test scripts/__tests__/nexus-docs-review.test.mjs scripts/__tests__/nexus-docs-automation.test.mjs',
   )
   assert.match(job, /actions\/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1/)
-  assert.match(job, /actions\/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1/)
+  assert.match(job, /actions\/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce/)
 })
 
 test('a source maxBytes override lifts the byte cap for that source only', async () => {
@@ -930,7 +930,7 @@ const APPROVED_WEEKLY_WORKFLOW = [
   '        with:',
   '          persist-credentials: false',
   '',
-  '      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0',
+  '      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0',
   '        with:',
   '          node-version: \'24\'',
   '',

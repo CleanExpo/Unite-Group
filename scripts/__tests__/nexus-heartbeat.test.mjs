@@ -48,7 +48,7 @@ const WORKFLOW_PATH = join(repositoryRoot, '.github', 'workflows', 'nexus-heartb
 // The hash was recomputed independently with `shasum -a 256`, not copied from
 // this test's own failure message — the pin must not be re-derived from the
 // thing it exists to pin.
-const PINNED_WORKFLOW_SHA256 = 'ab34bbf03c36d517b93c7e9b7e73eed82356df9572e0d8681c01470cf040d27f';
+const PINNED_WORKFLOW_SHA256 = 'cf9e0feb8c7f155d8d02f656ad1427d3cfb9d60e216acfdd4ba143e766c0c850';
 
 // Rendered gate lists (what reconcileGates PRODUCES).
 const GREEN = [
