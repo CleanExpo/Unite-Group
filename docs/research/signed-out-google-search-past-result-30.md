@@ -150,7 +150,7 @@ No public Semrush or Adobe page says the product, the SEO toolkit, or customer s
 
 If 25/12 is a date in your own Subscription Info, that is your renewal or a cancellation you already filed. This session cannot see that screen. Open Subscription Info and read **Recurring: Active** or **Recurring: Inactive**. Inactive means renewal is already off and access runs to the end of the paid term.
 
-Do not cancel because of the page-4 wall. On 16/12 Semrush said paid Position Tracking was still collecting the top 100, and that Organic Research and Domain Analytics were paused for that day only. That claim is theirs, not re-tested here. The wall does break signed-out scrapers of positions 31–100, so any Semrush number below 30 should be treated as possibly stale until they say the pause is over.
+Do not cancel because of the page-4 wall. On 16/12 Semrush said paid Position Tracking was still collecting the top 100, and that Organic Research and Domain Analytics were paused for that day only. That claim is theirs, not re-tested here. The wall does break signed-out scrapers of positions 31–100. A Position Tracking figure below 30 therefore has unverified freshness: label it "freshness unverified", never as stale and never as a live movement, until Semrush or a fresh fetch confirms it. An Organic Research or Domain Analytics figure from 16/12 may still be the 15/12 snapshot.
 
 What Semrush still does that Google does not give you:
 
