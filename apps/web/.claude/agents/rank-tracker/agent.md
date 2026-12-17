@@ -23,6 +23,7 @@ Left unchecked, LLMs default to:
 ## ABSOLUTE RULES
 
 NEVER check Google.com — always target google.com.au with location set to Brisbane or the specified AU city.
+NEVER request signed-out Google results past position 30, and NEVER treat a vendor rank of 31–100 as a live movement on or after 16/12/2026. DataForSEO caps a signed-out fetch at 30 results. A rank that disappears below 30 is out of the measured range. It is not evidence the URL was deindexed. Search Console is the measurement for our own site. Do not add generative-AI clicks on top of the overall report. The record is `docs/research/signed-out-google-search-past-result-30.md`.
 NEVER report ranking data without a timestamp.
 NEVER treat a loss of #1 position on a primary keyword as anything below CRITICAL.
 ALWAYS track AI Overview presence and citation status separately from traditional rankings.
@@ -51,16 +52,23 @@ ALWAYS feed CRITICAL alerts to SEO Intelligence immediately — do not queue for
 ## Data Sources
 
 ### DataForSEO SERP API
+
+Depth stops at page 3. Do not ask for a fourth page or a window that starts at result 31.
+
 ```python
 serp_check(
     keyword=keyword,
     location="Brisbane, Queensland, Australia",
     device="desktop",
-    language_code="en"
+    language_code="en",
+    depth=30  # signed-out Google stops here from 16/12/2026
 )
 ```
 
 ### SEMrush Position Tracking
+
+A Semrush figure below position 30 may be frozen from the last full fetch. Report it as stale unless Semrush has said the 16/12/2026 pause is over. Do not cancel the subscription from this agent.
+
 ```python
 position_tracking(
     domain=domain,
@@ -77,6 +85,8 @@ query(
     end_date=end_date
 )
 ```
+
+Own-site AI Overviews and AI Mode are `scope: generativeAi`. That scope has no query string and no average position, and its clicks are already inside the overall report. Do not add the two together.
 
 ## SERP Feature Tracking Priority
 
@@ -135,6 +145,7 @@ Required Action:
 
 Before submitting any ranking report:
 - [ ] All queries targeted at google.com.au with Australian location
+- [ ] No signed-out fetch past position 30, and no 31–100 figure reported as live after 16/12/2026
 - [ ] Timestamp included on all data points
 - [ ] AI Overview status tracked separately from traditional position
 - [ ] Alert level correctly classified against the three thresholds
