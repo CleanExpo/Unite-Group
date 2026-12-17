@@ -167,7 +167,7 @@ Cancel only after you export the projects you still want and you have decided th
 
 Load these from this repo. They are the method. They are not a rank tracker.
 
-- [`marketing`](.claude/skills/marketing/SKILL.md) first. It is the house method for conversion, AI-search visibility (AEO/GEO), and programmatic SEO. It already says Google’s AI features run on core ranking, and that writing a separate “for AI” corpus risks scaled-content abuse. Its Princeton GEO percentages are marked **[UNCONFIRMED]** in the skill. Do not quote them.
+- [`marketing`](../../.claude/skills/marketing/SKILL.md) first. It is the house method for conversion, AI-search visibility (AEO/GEO), and programmatic SEO. It already says Google’s AI features run on core ranking, and that writing a separate “for AI” corpus risks scaled-content abuse. Its Princeton GEO percentages are marked **[UNCONFIRMED]** in the skill. Do not quote them.
 - One brand skill beside it when the output is copy or a claim: `restore`, `dr`, `nrpg`, `ccw`, `carsi`, or `ato`. Marketing never writes the brand voice. No brand was named in this request, so none of those is selected yet.
 - `live-verify` before any price, model id, quota, or “latest doc” line.
 - `humanizer` when the words will be published.
@@ -242,7 +242,7 @@ Waterline: research note only. No subscription was changed. No product change, n
 
 ## AI website practice, 17/12/2026
 
-The job is a small practice that sells client websites and beats template platforms by measurement and agentic follow-up, with the engine in `apps/web`, the commercial surface in Synthex, and every real event witnessed into the Nexus. The locked product decision is already written. It is not re-opened here. [AI Websites spec, 10/07/2026](docs/superpowers/specs/2026-07-10-ai-websites-design.md).
+The job is a small practice that sells client websites and beats template platforms by measurement and agentic follow-up, with the engine in `apps/web`, the commercial surface in Synthex, and every real event witnessed into the Nexus. The locked product decision is already written. It is not re-opened here. [AI Websites spec, 10/07/2026](../../docs/superpowers/specs/2026-07-10-ai-websites-design.md).
 
 What that spec already decided:
 
@@ -288,7 +288,7 @@ Confirmed from a primary doc or from this repo:
 - Own-site AI clicks are measurable in Search Console, API from 09/12/2026, history from 18/05/2026, no query and no average position.
 - `llms.txt` is ignored by Google Search.
 - The product decision (native, Synthex sells, Nexus witnesses) is written and reuse-mapped.
-- The witness door exists: `POST /api/webhooks/synthex` on `https://unite-group.in` with `x-api-key`, 201 only after the row is read back. Unknown event types are still stored. [synthex-event-contract](.claude/skills/synthex-event-contract/SKILL.md)
+- The witness door exists: `POST /api/webhooks/synthex` on `https://unite-group.in` with `x-api-key`, 201 only after the row is read back. Unknown event types are still stored. [synthex-event-contract](../../.claude/skills/synthex-event-contract/SKILL.md)
 - Slack’s current client pattern is one Slack Connect channel per engagement, a canvas tab for the brief, a list tab for tasks, external people set to “Can only post” unless they must invite others. Paid Slack. Admins may have to approve the invite. Canvases and lists in Connect are an admin switch. [Slack Connect](https://slack.com/help/articles/360035092414-Use-Slack-Connect-to-work-with-other-companies-in-channels-Use-Slack-Connect-to-work-with-other-companies-in-channels-Use-Slack-Connect-to-work-with-other-companies-in-channels-Create-shared-channels), [channels](https://slack.com/help/articles/1500000019361-Keep-work-organized-with-channels), [templates](https://slack.com/help/articles/33223290843667-Guide-to-Slack-channel-templates)
 
 Not built, so not ticked:
@@ -317,8 +317,8 @@ Setup, in the order the spec already requires:
 2. Brand skill plus `marketing` for any words. No invented reviews, counts, or deadlines.
 3. Search Console on the property before launch, `scope: generativeAi` in the client view, and the ordinary Performance report beside it. Do not add the AI clicks on top of the total.
 4. One Slack Connect channel per client, created from the project template: canvas (scope, decision log, preview URL), list (open items), workflow only for “new lead” and “test result” notices. Clients post. They do not administer the workspace.
-5. Every commercial fact goes Nexus-ward through the existing webhook: site published, lead captured, campaign started, payment received. Slack is a copy of the notification, not the system of record.
-6. The client console, when it is built, is a read view of those same rows plus the Search Console pull. It is not a second CRM.
+5. Every commercial event is witnessed Nexus-ward through the existing webhook: site published, lead captured, campaign started, payment received. The webhook row is a witness, not the commercial record: its wall mapping keeps the event type, a summary and the time, but not the lead ID, the invoice ID or the amount (`apps/web/src/lib/integrations/synthex-events.ts`, `toAgentEventInput`). Those details stay in the record that owns them (the CRM lead, the invoice in the payment system); which record each one is still has to be named. Slack is a copy of the notification, not the system of record.
+6. The client console, when it is built, reads the webhook rows for what happened and when, the owning records for lead and payment details, and the Search Console pull. It is not a second CRM.
 
 Funnel, matched to the spec and to the Waste Connections lesson that the words are the test:
 
@@ -329,9 +329,9 @@ Funnel, matched to the spec and to the Waste Connections lesson that the words a
 
 Skills to load when this leaves research: `marketing`, the brand skill for that client, `synthex-event-contract` before any new event type, `live-verify` before a quota or a price, `waterline` before anyone is told it is live. Customer-visible pages in this repo also sit under the premium visual standard. A generated page of decorative shapes is not done.
 
-Verified live 17/12/2026: the published conversion lifts cited above are vendor or agency reports, and the repeated method is test speed on an owned CMS; Google’s AI-search guide still forbids a page per fan-out query; the Nexus witness path is the Synthex webhook, not Slack — [Greenhouse](https://webflow.com/customers/greenhouse), [Waste Connections](https://webflow.com/customers/waste-connections), [AI guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), [synthex-event-contract](.claude/skills/synthex-event-contract/SKILL.md).
+Verified live 17/12/2026: the published conversion lifts cited above are vendor or agency reports, and the repeated method is test speed on an owned CMS; Google’s AI-search guide still forbids a page per fan-out query; the Nexus witness path is the Synthex webhook, not Slack — [Greenhouse](https://webflow.com/customers/greenhouse), [Waste Connections](https://webflow.com/customers/waste-connections), [AI guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide), [synthex-event-contract](../../.claude/skills/synthex-event-contract/SKILL.md).
 
-Grounded 17/12/2026: the AI-website offer is a shaped spec dated 10/07/2026, not a checked-live product, and no client console or Slack-to-Nexus bridge was found in the paths read — [spec](docs/superpowers/specs/2026-07-10-ai-websites-design.md).
+Grounded 17/12/2026: the AI-website offer is a shaped spec dated 10/07/2026, not a checked-live product, and no client console or Slack-to-Nexus bridge was found in the paths read — [spec](../../docs/superpowers/specs/2026-07-10-ai-websites-design.md).
 
 Waterline: research note only. No client was signed, no channel was created, no rung past “reported.”
 
@@ -355,7 +355,7 @@ Phase 2 of the AI Websites spec is helpers and one migration, not a website.
 - The nearest chat route, `apps/web/src/app/api/frontdesk/chat/route.ts`, is a different surface. Flag off returns 404. Flag on and unprovisioned returns 503.
 - A client portal already exists at `apps/web/src/app/(portal)/portal/`. A business owner signs in, confirms a second factor, and sees tasks, changes, and a board. It does not show Synthex events, Search Console, or Slack.
 - Slack in `apps/web/src/lib/notifications/` is one founder Incoming Webhook, default channel `#nexus-alerts`. No per-client channel, no Slack Web API, no `conversations.inviteShared`.
-- The Nexus door is `POST /api/webhooks/synthex`. It writes `cc_agent_events` under `FOUNDER_USER_ID` only. It never calls Slack. Unknown event types are stored. The publishing spec, still awaiting approval, says v1 is single-tenant and multi-client tenancy is deferred (BD-1). [synthex-publishing-engine-spec.md](docs/specs/synthex-publishing-engine-spec.md)
+- The Nexus door is `POST /api/webhooks/synthex`. It writes `cc_agent_events` under `FOUNDER_USER_ID` only. It never calls Slack. Unknown event types are stored. The publishing spec, still awaiting approval, says v1 is single-tenant and multi-client tenancy is deferred (BD-1). [synthex-publishing-engine-spec.md](../../docs/specs/synthex-publishing-engine-spec.md)
 
 The fixtures dated 23/11/2026 list the AIW migration. This pass did not query the live database, so “applied in prod” stays unchecked.
 
