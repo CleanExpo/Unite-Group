@@ -21,6 +21,7 @@ This note is for anyone changing the signed-out marketing experience in `apps/we
 2. If the home hero CTAs change, update analytics labels in `home-page.tsx` and tests under `src/components/public/__tests__/` and `src/app/__tests__/landing.test.tsx`.
 3. If pillar **Live** moves to another solution, change `SHIPPED_PILLAR` and adjust `pillar-pages.test.tsx` expectations.
 4. Run from `apps/web`: `pnpm run type-check`, `pnpm test`, `pnpm run build`.
+5. The first viewport is the glass. Real media and the house type, claims the business can evidence, and a fast load. The method is `docs/research/the-glass-and-official-search-method.md`. Do not add a page per query, an `llms.txt` for Google, or a signed-out rank check past position 30.
 
 ## Grounded 01/11/2026
 
