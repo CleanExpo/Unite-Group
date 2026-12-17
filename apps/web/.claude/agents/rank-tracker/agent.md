@@ -67,7 +67,7 @@ serp_check(
 
 ### SEMrush Position Tracking
 
-A Semrush figure below position 30 may be frozen from the last full fetch. Report it as stale unless Semrush has said the 16/12/2026 pause is over. Do not cancel the subscription from this agent.
+Semrush says paid Position Tracking still collects the top 100; its 16/12/2026 pause was in Organic Research and Domain Analytics, not Position Tracking. A Semrush figure below position 30 therefore has unverified freshness: label it "freshness unverified", never as stale and never as a live movement, until Semrush or a fresh fetch confirms it. Do not cancel the subscription from this agent.
 
 ```python
 position_tracking(
