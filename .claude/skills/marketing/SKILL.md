@@ -55,6 +55,13 @@ review count, or a premium photograph of work we did not do is the false label.
 A slow page is a cheap glass, not a luxurious pause. The brand skill still
 writes the words.
 
+**7. A frontier model drafts. It does not ship.** A December 2026 model may
+propose a first viewport and watch a recording of our own page. The map of
+which job it may take, what it costs, and what it must not see is in
+`docs/research/the-glass-and-official-search-method.md`. The production model
+roster stays as it is until a separate probe says a new id is entitled. A
+password, a hand on a keyboard, and a private shredded file are not inputs.
+
 ---
 
 ## 1. Conversion rate optimisation (CRO)
