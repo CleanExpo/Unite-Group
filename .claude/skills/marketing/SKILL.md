@@ -284,6 +284,20 @@ data. See section 2.
 
 ---
 
+## December 2026 video intake
+
+Seven public videos from 14–17/12/2026 are sorted in
+`docs/research/website-seo-video-intake-2026-12-17.md`. Take a design system
+before the second page, a verbatim migration with secrets kept out of the
+repository, Search Console as the measurement, official facts on our own URL,
+and real mentions. Skip `llms.txt` for Google, page farms, chunk sizes, word
+counts, and schema added only for an AI citation. Refuse seeded mentions,
+bought list positions, reused domains, and any system whose aim is to look
+human while it mass-produces pages. Ahrefs’ percentages in that note are
+Ahrefs’ measurements.
+
+---
+
 ## Attribution
 
 Distilled by Unite-Group from
