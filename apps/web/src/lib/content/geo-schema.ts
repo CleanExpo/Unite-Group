@@ -32,12 +32,12 @@ export function generateArticleSchema(content: string, meta: GeoMetadata): strin
     headline: meta.title,
     description: meta.description,
     author: {
-      '@type': meta.organisation ? 'Person' : 'Person',
+      '@type': 'Person',
       name: meta.author,
-      ...(meta.organisation ? { worksFor: { '@type': 'Organisation', name: meta.organisation } } : {}),
+      ...(meta.organisation ? { worksFor: { '@type': 'Organization', name: meta.organisation } } : {}),
     },
     ...(meta.organisation
-      ? { publisher: { '@type': 'Organisation', name: meta.organisation } }
+      ? { publisher: { '@type': 'Organization', name: meta.organisation } }
       : {}),
     datePublished: meta.datePublished,
     dateModified: meta.datePublished,
@@ -45,67 +45,6 @@ export function generateArticleSchema(content: string, meta: GeoMetadata): strin
     wordCount,
     ...(meta.topics.length > 0 ? { keywords: meta.topics.join(', ') } : {}),
     inLanguage: 'en-AU',
-  }
-
-  return JSON.stringify(schema, null, 2)
-}
-
-// ── FAQ Schema ───────────────────────────────────────────────────────────────
-
-/**
- * Generates FAQPage schema from content.
- * Extracts Q&A pairs by finding sentences ending in "?" and taking the
- * following paragraph as the answer.
- *
- * Returns null (as empty string) when fewer than 2 Q&A pairs are found —
- * Google requires at least 2 FAQ items for rich result eligibility.
- */
-export function generateFAQSchema(content: string, meta: GeoMetadata): string {
-  const paragraphs = content
-    .split(/\n{2,}/)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 0)
-
-  const pairs: Array<{ question: string; answer: string }> = []
-
-  for (let i = 0; i < paragraphs.length - 1; i++) {
-    const paragraph = paragraphs[i]
-
-    // A paragraph is a "question paragraph" if it contains a sentence ending in "?"
-    // and is short enough to plausibly be a question heading (< 200 chars)
-    const questionMatch = paragraph.match(/([^.!?]*\?)/u)
-    if (questionMatch && paragraph.length < 200) {
-      const question = questionMatch[1].trim()
-      const answer = paragraphs[i + 1]
-
-      // Skip trivial or empty answers
-      if (answer && answer.length > 20) {
-        pairs.push({ question, answer })
-      }
-    }
-  }
-
-  if (pairs.length < 2) {
-    return ''
-  }
-
-  const schema: Record<string, unknown> = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    name: meta.title,
-    author: {
-      '@type': 'Person',
-      name: meta.author,
-      ...(meta.organisation ? { worksFor: { '@type': 'Organisation', name: meta.organisation } } : {}),
-    },
-    mainEntity: pairs.map(({ question, answer }) => ({
-      '@type': 'Question',
-      name: question,
-      acceptedAnswer: {
-        '@type': 'Answer',
-        text: answer,
-      },
-    })),
   }
 
   return JSON.stringify(schema, null, 2)
@@ -160,20 +99,110 @@ export function generateAISnippet(content: string, topic: string): string {
 
 /**
  * Wraps content in GEO-optimal format for blog/web publishing.
- * Returns the JSON-LD article schema, an AI snippet, and (optionally)
- * a FAQPage schema when sufficient Q&A structure is detected.
+ * Returns the JSON-LD article schema and an AI snippet.
  */
 export function packageForGEO(
   content: string,
   meta: GeoMetadata
-): { jsonLd: string; aiSnippet: string; faqSchema?: string } {
+): { jsonLd: string; aiSnippet: string } {
   const jsonLd = generateArticleSchema(content, meta)
 
   const primaryTopic = meta.topics[0] ?? meta.author
   const aiSnippet = generateAISnippet(content, primaryTopic)
 
-  const faqRaw = generateFAQSchema(content, meta)
-  const faqSchema = faqRaw.length > 0 ? faqRaw : undefined
+  return { jsonLd, aiSnippet }
+}
 
-  return { jsonLd, aiSnippet, ...(faqSchema ? { faqSchema } : {}) }
+// ── Typed builders ───────────────────────────────────────────────────────────
+// Each returns a JSON-LD string. Optional fields that are absent are omitted,
+// never invented.
+
+function compact(obj: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(obj).filter(([, v]) => v !== undefined && v !== ''))
+}
+
+function toJsonLd(type: string, fields: Record<string, unknown>): string {
+  return JSON.stringify({ '@context': 'https://schema.org', '@type': type, ...compact(fields) }, null, 2)
+}
+
+export interface PostalAddressInput {
+  streetAddress?: string
+  addressLocality?: string
+  addressRegion?: string
+  postalCode?: string
+  addressCountry?: string
+}
+
+export interface LocalBusinessInput {
+  name: string
+  url?: string
+  telephone?: string
+  description?: string
+  image?: string
+  priceRange?: string
+  address?: PostalAddressInput
+}
+
+export function buildLocalBusinessSchema(input: LocalBusinessInput): string {
+  const address = input.address ? compact({ ...input.address }) : undefined
+  return toJsonLd('LocalBusiness', {
+    name: input.name,
+    url: input.url,
+    telephone: input.telephone,
+    description: input.description,
+    image: input.image,
+    priceRange: input.priceRange,
+    address: address && Object.keys(address).length > 0 ? { '@type': 'PostalAddress', ...address } : undefined,
+  })
+}
+
+export interface ServiceInput {
+  name: string
+  description?: string
+  serviceType?: string
+  areaServed?: string
+  providerName?: string
+  url?: string
+}
+
+export function buildServiceSchema(input: ServiceInput): string {
+  return toJsonLd('Service', {
+    name: input.name,
+    description: input.description,
+    serviceType: input.serviceType,
+    areaServed: input.areaServed,
+    url: input.url,
+    provider: input.providerName ? { '@type': 'Organization', name: input.providerName } : undefined,
+  })
+}
+
+export interface BreadcrumbItemInput {
+  name: string
+  url?: string
+}
+
+export function buildBreadcrumbListSchema(items: readonly BreadcrumbItemInput[]): string {
+  return toJsonLd('BreadcrumbList', {
+    itemListElement: items.map((it, i) =>
+      compact({ '@type': 'ListItem', position: i + 1, name: it.name, item: it.url }),
+    ),
+  })
+}
+
+export interface ImageObjectInput {
+  contentUrl: string
+  caption?: string
+  width?: number
+  height?: number
+  creditText?: string
+}
+
+export function buildImageObjectSchema(input: ImageObjectInput): string {
+  return toJsonLd('ImageObject', {
+    contentUrl: input.contentUrl,
+    caption: input.caption,
+    width: input.width,
+    height: input.height,
+    creditText: input.creditText,
+  })
 }

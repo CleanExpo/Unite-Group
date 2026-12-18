@@ -22,7 +22,7 @@ export interface ContentQualityInput {
   targetAudience?: string
 }
 
-// Google-indexing survival factors (derived from April 2026 helpful-content purge analysis).
+// Heuristic content-survival factors.
 export interface SurvivalCheck {
   hasUniqueInsight: boolean
   hasAuthorshipSignal: boolean
@@ -282,7 +282,7 @@ export async function scorePOET(input: ContentQualityInput): Promise<POETScore> 
 
 /**
  * Check whether content would survive a Google helpful-content review.
- * Based on the April 2026 purge analysis: three signals that distinguish
+ * Heuristic check of three signals that distinguish
  * content that ranked from content that was deindexed.
  *
  * @param content - Raw content string to evaluate
