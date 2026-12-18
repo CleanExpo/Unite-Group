@@ -31,7 +31,7 @@ The table that `client-intake` writes. `client-intake/references/layout.md` owns
 
 ## keyword-map.md
 
-A Markdown table or list of planned and live URLs. Every token that starts with `/` (or a full URL on the client's domain) counts as a known path, so an internal link to a planned page resolves.
+A Markdown table or list of planned and live URLs. Only the first cell of a table row, or the start of a list item, counts as a known page (a path or a full URL on the client's domain). An address mentioned in a sentence does not count.
 
 ```
 | URL | Primary keyword | Status |

@@ -30,7 +30,7 @@ Short real extracts (one or two sentences) with the URL each came from, plus obs
 
 ## _gaps.md
 
-One numbered item per missing fact: what is missing, and which work it blocks. A section "Draft follow-up question (DRAFT NOT SENT)" holds one question.
+One list item per missing fact: what is missing, and which work it blocks. A section "Draft follow-up question (DRAFT NOT SENT)" holds one question.
 
 ## Starting a new client
 

@@ -250,6 +250,12 @@ class Check2(Work):
         self.assertFalse(self.go()[2]["pass"])
 
 
+class OpeningProof(Work):
+    def test_good_tag_does_not_hide_a_made_up_one(self):
+        self.edit("[exp:job-0001]. The owners", "[exp:job-0001] [exp:job-9999]. The owners")
+        self.assertIn(2, failed(self.go()))
+
+
 class Check3(Work):
     def test_title_length_limits(self):
         for title, ok in (("x" * 14, False), ("x" * 15, True), ("x" * 60, True), ("x" * 61, False)):
@@ -366,6 +372,12 @@ class Check5(Work):
         self.edit('href="/services/hydro-jetting"', 'href="/services/hydro-jetting/?a=1#top"')
         self.assertTrue(self.go()[5]["pass"])
 
+    def test_address_mentioned_only_in_prose_does_not_resolve(self):
+        km = self.client / "keyword-map.md"
+        km.write_text(km.read_text() + "\nDo not link to /retired-page until it is rebuilt.\n")
+        self.edit("</main>", '<p><a href="/retired-page">Old page</a></p></main>')
+        self.assertIn(5, failed(self.go()))
+
     def test_directory_index_resolves(self):
         (self.site / "services").mkdir()
         (self.site / "services" / "index.html").write_text("<p>x</p>")
@@ -440,6 +452,13 @@ class Check6(Work):
     def test_tag_hidden_in_comment_does_not_cover_claim(self):
         self.edit("[web:https://standards.example.org/drainage verified 18/12/2026]", "<!-- [exp:job-0001] -->")
         self.assertIn(6, failed(self.go()))
+
+    def test_unresolved_tag_outside_a_claim_fails(self):
+        for s in ("We work with care [site:made-up-key].", "We cleared the drain [exp:job-9999].",
+                  "Roots block pipes [web:https://example.com/a]."):
+            with self.subTest(s=s):
+                self.assertIn(6, failed(self.with_claim(s)))
+                self.setUp()
 
     def test_number_in_words_is_a_known_limit(self):
         # KNOWN LIMIT: numbers written as words are not detected.

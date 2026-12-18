@@ -240,11 +240,13 @@ def norm_path(p):
 
 
 def parse_keyword_map(text):
+    """Paths listed as entries: the first cell of a table row, or the start of a list item."""
     paths = set()
-    for url in re.findall(r"https?://[^\s|`)>\]]+", text):
-        paths.add(norm_path(urlparse(url).path or "/"))
-    for m in re.finditer(r"(?<![\w/:.])(/[A-Za-z0-9_\-./]*)", text):
-        paths.add(norm_path(m.group(1)))
+    for line in text.splitlines():
+        m = re.match(r"\s*(?:\||[-*]\s|\d+\.\s)\s*[`<]?(https?://[^\s|`)>\]]+|/[A-Za-z0-9_\-./]*)", line)
+        if m:
+            entry = m.group(1)
+            paths.add(norm_path((urlparse(entry).path or "/") if "://" in entry else entry))
     return paths
 
 
@@ -325,7 +327,7 @@ def valid_date(s):
 
 
 def tag_problem(kind, body, ctx):
-    """None when the tag resolves, else the reason. Claim sentences use this."""
+    """None when the tag resolves, else the reason."""
     body = body.strip()
     if kind == "exp":
         if not EXP_ID_RE.match(body):
@@ -409,23 +411,27 @@ def type_names(node):
     return [re.split(r"[/#:]", x)[-1] if isinstance(x, str) else None for x in ts]
 
 
+def opening_proof_tags(page):
+    """The [exp:] ids in the first EXP_WINDOW words. Check 2 judges every one of them."""
+    head = " ".join(page.body_text.split()[:EXP_WINDOW])
+    return [m.group(2).strip() for m in TAG_RE.finditer(head) if m.group(1) == "exp"]
+
+
 def check2(ctx):
     """First-hand proof near the top, plus a visible named author."""
     if ctx.page is None:
         return no_page(ctx)
     if ctx.exp_err:
         return False, ctx.exp_err
-    words = ctx.page.body_text.split()[:EXP_WINDOW]
-    head = " ".join(words)
-    tags = [m.group(2).strip() for m in TAG_RE.finditer(head) if m.group(1) == "exp"]
+    tags = opening_proof_tags(ctx.page)
     good = [t for t in tags if EXP_ID_RE.match(t) and ctx.exp.get(t, {}).get("status", "").lower() == "verified"]
     reasons = []
-    if not good:
-        if not tags:
-            reasons.append(f"no [exp:<id>] tag in the first {EXP_WINDOW} words")
-        else:
-            reasons.append("exp tags in the first %d words do not resolve to a verified record: %s"
-                           % (EXP_WINDOW, ", ".join(tags)))
+    bad = [t for t in tags if t not in good]
+    if not tags:
+        reasons.append(f"no [exp:<id>] tag in the first {EXP_WINDOW} words")
+    if bad:
+        reasons.append("exp tags in the first %d words do not resolve to a verified record: %s"
+                       % (EXP_WINDOW, ", ".join(bad)))
     nodes, _ = json_nodes(ctx.page)
     vis = squash(ctx.page.visible_text)
     names = [n.get("name") for n in nodes if "Person" in type_names(n)]
@@ -580,7 +586,7 @@ def sentences(lines):
 
 
 def check6(ctx):
-    """Every claim sentence carries a resolving source tag."""
+    """Every claim sentence carries a source tag, and every tag resolves."""
     if ctx.page is None:
         return no_page(ctx)
     for err in (ctx.exp_err, ctx.facts_err):
@@ -589,22 +595,25 @@ def check6(ctx):
     sents = list(sentences(ctx.page.body_lines))
     if not sents:
         return False, "page has no body sentences to examine"
-    claims, bad = 0, []
+    claims, seen, bad = 0, 0, []
+    opening = set(opening_proof_tags(ctx.page))        # outside a claim, check 2 reports these
     for s in sents:
-        if not CLAIM_RE.search(strip_tags(s)):
-            continue
-        claims += 1
         tags = TAG_RE.findall(s)
-        if not tags:
-            bad.append(f"untagged claim: {strip_tags(s).strip()[:70]!r}")
-            continue
+        is_claim = bool(CLAIM_RE.search(strip_tags(s)))
+        if is_claim:
+            claims += 1
+            if not tags:
+                bad.append(f"untagged claim: {strip_tags(s).strip()[:70]!r}")
         for kind, body in tags:
+            seen += 1
+            if kind == "exp" and body.strip() in opening and not is_claim:
+                continue
             p = tag_problem(kind, body, ctx)
             if p:
                 bad.append(p)
     if bad:
         return False, f"{len(bad)} problem(s): " + "; ".join(dict.fromkeys(bad))[:600]
-    return True, f"{claims} claim sentence(s), all carry a resolving tag"
+    return True, f"{claims} claim sentence(s), all tagged; {seen} tag(s), all resolve"
 
 
 CHECKS = [(1, "differentiation", check1), (2, "first-hand proof", check2),

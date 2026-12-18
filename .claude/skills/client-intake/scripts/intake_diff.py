@@ -54,7 +54,9 @@ def human_edited(d, rel, st):
         return False
     if rel in st:
         return sha(p) != st[rel]
-    return p.stat().st_size > 0  # content this skill never wrote counts as human
+    # Content this skill never wrote counts as human, except the empty starter file in layout.md.
+    lines = [x.strip() for x in p.read_text(encoding="utf-8").splitlines()]
+    return any(x and not x.startswith("#") and x != "No records yet." for x in lines)
 
 
 def log(d, text):
