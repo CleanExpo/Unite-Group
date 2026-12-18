@@ -499,6 +499,19 @@ class Strip(Work):
         self.assertEqual(r.returncode, 2)
         self.assertIn("[exp:", self.page.read_text())
 
+    def test_outputs_never_replace_an_input(self):
+        link = self.root / "link.html"
+        link.symlink_to(self.page)
+        inputs = [self.page, *sorted(self.client.glob("*.md"))]
+        before = [f.read_bytes() for f in inputs]
+        for flag in ("--json", "--strip"):
+            for target in [*inputs, link]:
+                with self.subTest(flag=flag, target=target.name):
+                    self.assertEqual(self.cli(flag, str(target)).returncode, 2)
+                    self.assertEqual([f.read_bytes() for f in inputs], before)
+        same = str(self.root / "both.html")
+        self.assertEqual(self.cli("--json", same, "--strip", same).returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

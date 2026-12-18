@@ -646,6 +646,19 @@ def write_atomic(path, text):
         raise
 
 
+def output_problem(args):
+    """The gate reads the draft and the client folder; it must never write over either."""
+    outs = {flag: os.path.realpath(p) for flag, p in (("--json", args.json), ("--strip", args.strip)) if p}
+    if len(set(outs.values())) < len(outs):
+        return "--json and --strip must be different files"
+    inputs = [args.page, *(str(p) for p in Path(args.client).glob("*.md"))]
+    for flag, out in outs.items():
+        for i in inputs:
+            if out == os.path.realpath(i) or (os.path.exists(out) and os.path.exists(i) and os.path.samefile(out, i)):
+                return f"{flag} must not be the draft itself or a client file"
+    return None
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="seo-gate: the six-point page gate")
     ap.add_argument("--page", required=True)
@@ -654,8 +667,9 @@ def main(argv=None):
     ap.add_argument("--json", help="write the JSON report here")
     ap.add_argument("--strip", help="after a full pass, write the page here without source tags")
     args = ap.parse_args(argv)
-    if args.strip and os.path.abspath(args.strip) == os.path.abspath(args.page):
-        print("usage: --strip must not be the draft itself", file=sys.stderr)
+    problem = output_problem(args)
+    if problem:
+        print(f"usage: {problem}", file=sys.stderr)
         return 2
     checks = run_checks(args.page, args.site, args.client)
     ok = all(c["pass"] for c in checks)

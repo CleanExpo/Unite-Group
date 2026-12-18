@@ -19,6 +19,9 @@ def main():
     ap.add_argument("experience")
     ap.add_argument("--limit", type=int, default=3)
     a = ap.parse_args()
+    if a.limit < 1:
+        print("--limit must be at least 1", file=sys.stderr)
+        return 2
     p = Path(a.experience)
     if not p.is_file():
         print("experience file not found", file=sys.stderr)

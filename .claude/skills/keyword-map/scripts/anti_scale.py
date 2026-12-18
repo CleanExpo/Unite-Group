@@ -36,6 +36,9 @@ def main():
     ap.add_argument("--site")
     ap.add_argument("--min-unique", type=float, default=0.40)
     a = ap.parse_args()
+    if not 0 < a.min_unique <= 1:
+        print("NOT ALLOWED: --min-unique must be above 0 and no more than 1")
+        return 2
     exp = Path(a.experience)
     if not exp.is_file() or not a.area.strip():
         print("NOT ALLOWED: experience file or area missing")

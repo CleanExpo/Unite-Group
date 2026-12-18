@@ -47,6 +47,6 @@ House rules leaked into work written for the owner, and the judge scored them as
 
 ## After round 3
 
-The brief says a skill that does not beat the plain model gets trimmed. `gbp-posts` lost its publishing section, which the judge quoted as invented facts, and `keyword-map` lost a duplicated rule. **These two trims have not been benchmarked.** The other four skills are the versions that were scored.
+The brief says a skill that does not beat the plain model gets trimmed. `gbp-posts` lost its publishing section, which the judge quoted as invented facts, and `keyword-map` lost a duplicated rule. **These two trims have not been benchmarked.** `seo-audit`, `page-builder` and the text of `seo-gate` are the versions that were scored. After an independent review, the scripts in `client-intake`, `seo-gate`, `keyword-map` and `gbp-posts` got stricter safety checks, and `client-intake` gained a clause and a sentence describing them.
 
 No fourth round was run. Repeating rounds until the number looks right would not be evidence.

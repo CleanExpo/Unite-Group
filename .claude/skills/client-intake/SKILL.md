@@ -37,7 +37,7 @@ Layout (details in `references/layout.md`):
 
 ## Detecting a human edit
 
-After every write the script stores the sha256 of the file in `.intake-state.json`. A file counts as human-edited when its current hash differs from the stored hash, or when it already has content this skill never wrote. A human-edited file is never changed: the proposal is saved beside it as `<file>.proposed` and the diff log says so. A human merges it. `scripts/intake_diff.py check <slug>` lists the human-edited files.
+After every write the script stores the sha256 of the file in `.intake-state.json`. A file counts as human-edited when its current hash differs from the stored hash, or when it already has content this skill never wrote. A human-edited file is never changed: the proposal is saved beside it as `<file>.proposed` (then `-2`, `-3`; an earlier proposal is never replaced) and the diff log says so. Links and nested repositories inside the client folder are refused. A human merges it. `scripts/intake_diff.py check <slug>` lists the human-edited files.
 
 ## Experience records
 
