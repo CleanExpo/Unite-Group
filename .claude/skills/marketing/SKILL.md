@@ -47,6 +47,21 @@ where consumers are the audience.
 establish first. Recommending tactics before knowing the conversion goal, the
 traffic source, or the constraint is how marketing advice becomes noise.
 
+**6. The glass is part of the product, and it has to be true.** People meet the
+setting before they meet the offer: the first viewport, the place, how the page
+shows up, the handover, and the name. The studies and the five mappings are in
+`docs/research/the-glass-and-official-search-method.md`. A false price, a fake
+review count, or a premium photograph of work we did not do is the false label.
+A slow page is a cheap glass, not a luxurious pause. The brand skill still
+writes the words.
+
+**7. A frontier model drafts. It does not ship.** A December 2026 model may
+propose a first viewport and watch a recording of our own page. The map of
+which job it may take, what it costs, and what it must not see is in
+`docs/research/the-glass-and-official-search-method.md`. The production model
+roster stays as it is until a separate probe says a new id is entitled. A
+password, a hand on a keyboard, and a private shredded file are not inputs.
+
 ---
 
 ## 1. Conversion rate optimisation (CRO)
@@ -141,10 +156,15 @@ business decision, not an oversight to leave undiscovered. [UNCONFIRMED from
 this container — developers.google.com and the other vendor docs are blocked by
 the agent proxy (CONNECT 403), so verify each token against its primary source
 before acting; the earlier version of this paragraph listed Google-Extended as a
-crawler to allow, which is wrong.] Consider a plain-text or
-markdown pricing file and an `llms.txt`, and keep prices in text rather than
+crawler to allow, which is wrong.] Keep prices in text rather than
 images or behind "contact sales" — agents increasingly shortlist tools before a
-human ever visits, and they cannot quote what they cannot parse.
+human ever visits, and they cannot quote what they cannot parse. Google Search
+ignores `llms.txt`: the file neither helps nor hurts Google rankings, including
+AI Overviews and AI Mode. Another engine may still fetch one. That is a
+different decision, and it is not a Google lever. Do not create a page per
+query variant. Google calls that scaled content abuse. The official inventory,
+the cost limits, and the signed-out wall past position 30 are in
+`docs/research/the-glass-and-official-search-method.md`.
 
 **Citation is not recommendation.** Being cited means your page was useful to
 consult; being *recommended* onto a shortlist is driven by web-wide consensus

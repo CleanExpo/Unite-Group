@@ -21,13 +21,15 @@ Runs before SEO-related tasks to load Australian market context.
 
 ## Actions
 
-### 1. Load Australian Market Context
+### 1. Load the method
 ```
-Load skills:
-- australian-context.skill.md (en-AU, regulations)
-- geo-australian.skill.md (Australian GEO)
-- search-dominance.skill.md (strategy)
+Load:
+- .claude/skills/marketing/SKILL.md (method only; a brand skill writes the words)
+- docs/research/the-glass-and-official-search-method.md (the glass, Google, Bing, cost)
 ```
+Those two files are the SEO training. Do not load `australian-context.skill.md`,
+`geo-australian.skill.md`, or `search-dominance.skill.md`. They are not in this
+repo. Locale stays en-AU, DD/MM/YYYY, AUD, AEST/AEDT.
 
 ### 2. Load Market Data
 ```
@@ -44,6 +46,7 @@ location = "Brisbane, Queensland, Australia"
 language = "en"
 country = "au"
 device = "desktop"  # Also check mobile
+depth = 30  # signed-out Google stops here from 16/12/2026; do not buy a deeper window
 ```
 
 ### 4. Load Ranking History
