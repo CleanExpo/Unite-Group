@@ -1,4 +1,5 @@
 """Tests for intake_diff.py. Run: python3 test_intake_diff.py"""
+import datetime
 import os
 import subprocess
 import sys
@@ -132,21 +133,126 @@ class Intake(unittest.TestCase):
         self.assertEqual(outside.read_bytes(), before)
         self.assertNotEqual(log.read_bytes(), before)
 
+    def commands(self, slug):
+        return (("start", slug), ("check", slug), ("gap", slug, "x"), ("write", slug, "site.md", str(self.new)))
+
+    def refused(self, args, code=1):
+        r = self.run_script(*args)
+        self.assertEqual(r.returncode, code, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertTrue(r.stderr.strip())
+
+    def test_a_linked_client_folder_is_refused_and_untouched(self):
+        outside = self.root / "someone"
+        outside.mkdir()
+        os.chmod(outside, 0o755)
+        (outside / "_gaps.md").write_text("person note\n")
+        (self.root / "linked").symlink_to(outside)
+        for args in self.commands("linked"):
+            with self.subTest(args[0]):
+                self.refused(args)
+                self.assertEqual([p.name for p in outside.iterdir()], ["_gaps.md"])
+                self.assertEqual((outside / "_gaps.md").read_text(), "person note\n")
+                self.assertEqual(outside.stat().st_mode & 0o777, 0o755)
+
+    def test_linked_or_wrong_kind_subfolders_are_refused(self):
+        outside = self.root / "someone"
+        outside.mkdir()
+        for name in ("assets", "_intake-log"):
+            for make in (lambda p: p.symlink_to(outside), lambda p: p.write_text("a file")):
+                make(self.d / name)
+                for args in self.commands("newco"):
+                    with self.subTest(name=name, cmd=args[0]):
+                        self.refused(args)
+                (self.d / name).unlink()
+        self.assertEqual(list(outside.iterdir()), [])
+        self.assertEqual(list(self.d.iterdir()), [])
+
     def test_repositories_are_refused(self):
-        r = self.repo(self.root / "repo")
-        (self.root / "linked").symlink_to(r)
-        self.assertNotEqual(self.run_script("gap", "linked", "x").returncode, 0)
-        (r / "deep").mkdir()
-        (self.root / "deeper").symlink_to(r / "deep")
-        self.assertNotEqual(self.run_script("start", "deeper").returncode, 0)
-        (self.d / "_intake-log").symlink_to(r)
-        self.assertNotEqual(self.write(), 0)
-        (self.d / "_intake-log").unlink()
-        self.repo(self.d / "_intake-log")
-        self.assertNotEqual(self.write(), 0)
-        self.assertEqual(sorted(p.name for p in r.iterdir()), [".git", "deep"])
-        self.assertEqual(list((r / "deep").iterdir()), [])
+        for mark in (".git", ".hg", ".svn"):
+            for where in (self.root, self.d, self.d / "_intake-log", self.d / "assets"):
+                (where / mark).mkdir(parents=True)
+                for args in (*self.commands("newco"), *([("start", "fresh")] if where == self.root else [])):
+                    with self.subTest(mark=mark, where=where.name, cmd=args[:2]):
+                        self.refused(args)
+                (where / mark).rmdir()
+                if where not in (self.root, self.d):
+                    where.rmdir()
+        self.assertEqual(list(self.d.iterdir()), [])
+        self.assertFalse((self.root / "fresh").exists())
+
+    def test_without_git_nothing_is_written(self):
+        r = subprocess.run([sys.executable, str(SCRIPT), "start", "fresh"], capture_output=True, text=True,
+                           env={"CLIENT_ROOT": str(self.root), "PATH": str(self.root / "empty")})
+        self.assertEqual(r.returncode, 1)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertFalse((self.root / "fresh").exists())
+
+    def test_only_start_creates_a_client(self):
+        for args in self.commands("typo")[1:]:
+            with self.subTest(args[0]):
+                self.refused(args, 2)
+                self.assertFalse((self.root / "typo").exists())
+
+    def test_bad_input_is_named_and_writes_nothing(self):
+        bad = self.root / "bad.md"
+        bad.write_bytes(b"\xff")
+        for args in (("gap", "newco", ""), ("gap", "newco", " \n"), ("start", "../newco"), ("start", "New Co"), ("start", ""),
+                     ("write", "newco", "site.md", str(self.root / "absent.md")), ("write", "newco", "site.md", str(bad))):
+            with self.subTest(args):
+                self.refused(args, 2)
+        self.assertEqual(list(self.d.iterdir()), [])
+
+    def test_damaged_state_stops_the_run(self):
+        for text in ("{", "[]", "3"):
+            (self.d / ".intake-state.json").write_text(text)
+            for args in self.commands("newco"):
+                with self.subTest(text=text, cmd=args[0]):
+                    self.refused(args)
+        self.assertEqual([p.name for p in self.d.iterdir()], [".intake-state.json"])
+
+    def test_a_file_in_another_encoding_is_kept(self):
+        (self.d / "site.md").write_bytes(b"caf\xe9\n")
+        (self.d / "_gaps.md").write_bytes(b"caf\xe9\n")
+        self.assertEqual(self.write(), 1)
+        self.assertEqual((self.d / "site.md").read_bytes(), b"caf\xe9\n")
+        self.assertEqual(self.run_script("gap", "newco", "x").returncode, 0)
+        self.assertTrue((self.d / "_gaps.md").read_bytes().startswith(b"caf\xe9\n- x"))
+
+    def test_one_bad_path_stops_the_run_before_any_change(self):
+        self.assertEqual(self.run_script("start", "newco").returncode, 0)
+        log = self.d / "_intake-log"
+        log.mkdir(exist_ok=True)
+        today = log / f"{datetime.date.today():%Y-%m-%d}.md"
+        elsewhere = self.root / "elsewhere.md"
+        elsewhere.write_text("person\n")
+        for p in (today, self.d / "_gaps.md", self.d / "voice.md"):
+            for make in (lambda: p.mkdir(), lambda: p.symlink_to(elsewhere)):
+                kept = p.read_bytes() if p.exists() else None
+                p.unlink(missing_ok=True)
+                make()
+                before = {f: (self.d / f).read_bytes() for f in ("site.md", ".intake-state.json")}
+                for args in self.commands("newco"):
+                    with self.subTest(p=p.name, cmd=args[0]):
+                        self.refused(args)
+                        self.assertEqual(before, {f: (self.d / f).read_bytes() for f in before})
+                p.unlink() if p.is_symlink() else p.rmdir()
+                if kept is not None:
+                    p.write_bytes(kept)
+        self.assertEqual(elsewhere.read_text(), "person\n")
+
+    def test_a_file_a_person_removed_stays_removed(self):
+        self.assertEqual(self.write(), 0)
+        (self.d / "site.md").unlink()
+        self.assertEqual(self.write(), 1)
         self.assertFalse((self.d / "site.md").exists())
+        self.assertIn("site.md", self.run_script("check", "newco").stdout)
+
+    def test_a_new_client_root_is_private(self):
+        r = subprocess.run([sys.executable, str(SCRIPT), "start", "newco"], capture_output=True, text=True,
+                           env={**os.environ, "CLIENT_ROOT": str(self.root / "fresh-root")})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((self.root / "fresh-root").stat().st_mode & 0o777, 0o700)
 
 
 if __name__ == "__main__":

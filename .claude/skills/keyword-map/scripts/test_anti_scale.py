@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent / "anti_scale.py"
-JOB = "# jobs\n\n## job-1\nstatus: {}\ndate: 01/02/2026\narea: Exampleville\n"
+JOB = "# jobs\n\n## job-1\nstatus: {}\ndate: 01/02/2026\nsource: job sheet\narea: Exampleville\n"
 TEXT = "one two three four five six seven eight nine ten"
 
 
@@ -48,6 +48,42 @@ class AntiScale(unittest.TestCase):
         for v in ("-1", "0", "1.5", "nan"):
             with self.subTest(v):
                 self.assertEqual(self.draft("--min-unique", v), 2)
+
+    def test_incomplete_or_repeated_jobs_do_not_count(self):
+        f = self.d / "experience.md"
+        good = f.read_text()
+        for old, new in (("source: job sheet\n", ""), ("date: 01/02/2026\n", ""), ("01/02/2026", "31/12/9999"), ("01/02/2026", "1/2/2026")):
+            with self.subTest(old=old, new=new):
+                f.write_text(good.replace(old, new))
+                self.assertEqual(self.go(), 1)
+        f.write_text(good + good)
+        self.assertEqual(self.go(), 2)
+        f.write_bytes(b"\xff")
+        self.assertEqual(self.go(), 2)
+
+    def test_bad_draft_is_bad_input(self):
+        for draft in ("absent.html", "site", ""):
+            with self.subTest(draft):
+                self.assertEqual(self.go("--draft", str(self.d / draft) if draft else "", "--site", str(self.d / "site")), 2)
+
+    def test_draft_inside_the_site_is_not_compared_with_itself(self):
+        new = self.d / "site/new.html"
+        new.write_text("entirely different words written about another job here today")
+        self.assertEqual(self.go("--draft", str(new), "--site", str(self.d / "site")), 0)
+        (self.d / "site/old.html").unlink()
+        self.assertEqual(self.go("--draft", str(new), "--site", str(self.d / "site")), 2)
+
+    def test_hidden_or_menu_words_do_not_make_a_copy_unique(self):
+        pad = " ".join(f"unique{i}" for i in range(100))
+        for tag in ("script", "style", "template", "nav", "footer"):
+            with self.subTest(tag):
+                (self.d / "draft.html").write_text(f"<p>{TEXT}</p><{tag}>{pad}</{tag}>")
+                self.assertEqual(self.draft(), 1)
+
+    def test_page_with_no_text_is_not_a_comparison(self):
+        (self.d / "draft.html").write_text("entirely different words written about another job here today")
+        (self.d / "site/old.html").write_text("hi")
+        self.assertEqual(self.draft(), 2)
 
 
 if __name__ == "__main__":

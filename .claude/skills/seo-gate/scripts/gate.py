@@ -20,7 +20,7 @@ import json
 import os
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlparse
@@ -43,10 +43,12 @@ BLOCK = {"p", "div", "section", "article", "main", "li", "ul", "ol", "h1", "h2",
 TAG_RE = re.compile(r"\[(exp|site|web):([^\]]*)\]")
 EXP_ID_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
 WEB_RE = re.compile(r"^(https?://\S+)\s+verified\s+(\d{2}/\d{2}/\d{4})$")
+LOOSE_TAG_RE = re.compile(r"\[\s*(?:exp|site|web)\s*:", re.I)      # the start of a source tag, even a broken one
 STRIP_RE = re.compile(r"[ \t]?\[(?:exp|site|web):[^\]]*\]")
 CLAIM_RE = re.compile(
     r"\d|%|[$£€]|\b(?:best|cheapest|fastest|largest|biggest|greatest|finest|leading|"
-    r"premier|top-rated|number one|no\.? ?1)\b|#1|"
+    r"premier|top-rated|safest|cleanest|strongest|quickest|smartest|friendliest|highest|"
+    r"lowest|longest|oldest|number one|no\.? ?1)\b|#1|"
     r"\bmost\s+(?:trusted|experienced|reliable|popular|affordable|advanced|respected|"
     r"awarded|recommended)\b", re.I)
 
@@ -61,6 +63,7 @@ ALLOWED_TYPES = {
     "ServiceChannel", "PriceSpecification", "QuantitativeValue", "VideoObject",
     "CollectionPage", "AboutPage", "ContactPage", "ProfilePage",
 }
+SCHEMA_ORG_RE = re.compile(r"^https?://(www\.)?schema\.org/?$")
 ARTICLE_TYPES = {"Article", "BlogPosting", "NewsArticle"}
 BANNED_TYPES = {
     "FAQPage": "FAQPage: Google stopped FAQ rich results on 7 May 2026",
@@ -80,7 +83,8 @@ class Page(HTMLParser):
         self.title = None
         self.desc = None
         self.h1 = []
-        self.links = []                      # (href, visible)
+        self.links = []                      # [href, visible, has text or an image]
+        self.problems = []                   # markup a browser may read differently from this parser
         self.jsonld = []
         self._body, self._visible = [], []
         self._title_buf = self._ld_buf = self._h1_buf = None
@@ -88,12 +92,22 @@ class Page(HTMLParser):
     def _state(self):
         return (any(s[1] for s in self.stack), any(s[2] for s in self.stack))
 
+    def _never_closed(self, left_open):
+        self.problems += [f"<{s[0]}> is never closed" for s in left_open
+                          if s[0] in ("script", "style", "template", "title", "a")]
+
     def _break(self):
         self._body.append("\n")
         self._visible.append("\n")
 
     def handle_starttag(self, tag, attrs):
         a = {k.lower(): (v or "") for k, v in attrs}
+        if len(a) < len(attrs):
+            self.problems.append(f"<{tag}> repeats an attribute")
+        if tag == "base":
+            self.problems.append("<base> changes where links point")
+        if tag == "img" and self.stack and any(s[0] == "a" for s in self.stack):
+            self.links[-1][2] = True
         if tag == "meta":
             if a.get("name", "").lower() == "description" and self.desc is None:
                 self.desc = a.get("content", "")
@@ -107,7 +121,7 @@ class Page(HTMLParser):
         inv_now = self._state()[0]
         invisible = hidden or tag in INVISIBLE
         if tag == "a" and "href" in a:
-            self.links.append((a["href"], not inv_now and not invisible))
+            self.links.append([a["href"], not inv_now and not invisible, False])
         self.stack.append((tag, invisible, tag in CHROME))
         if tag in BLOCK:
             self._break()
@@ -119,9 +133,10 @@ class Page(HTMLParser):
             self._h1_buf = []
 
     def handle_startendtag(self, tag, attrs):
-        if tag not in VOID:
-            return
-        self.handle_starttag(tag, attrs)
+        if tag in VOID:
+            self.handle_starttag(tag, attrs)
+        elif not any(s[0] in ("svg", "math") for s in self.stack):
+            self.problems.append(f"<{tag} /> is not closed by the slash in a browser")
 
     def handle_endtag(self, tag):
         if tag in VOID:
@@ -133,6 +148,7 @@ class Page(HTMLParser):
                 break
         if idx is None:
             return
+        self._never_closed(self.stack[idx + 1:])
         del self.stack[idx:]
         if tag == "title" and self._title_buf is not None:
             self.title = " ".join("".join(self._title_buf).split())
@@ -156,6 +172,8 @@ class Page(HTMLParser):
         if inv:
             return
         self._visible.append(d)
+        if d.strip() and any(s[0] == "a" for s in self.stack) and self.links:
+            self.links[-1][2] = True
         if not chrome:
             self._body.append(d)
         if self._h1_buf is not None:
@@ -185,11 +203,16 @@ class Page(HTMLParser):
         return " ".join(self._lines(self._visible))
 
 
-def parse_html(path):
+def parse_text(html):
     p = Page()
-    p.feed(Path(path).read_text(encoding="utf-8"))
+    p.feed(html)
     p.close()
+    p._never_closed(p.stack)
     return p
+
+
+def parse_html(path):
+    return parse_text(read_text(path))
 
 
 # ---------------------------------------------------------------- client files
@@ -199,18 +222,41 @@ def read_text(path):
 
 
 def parse_experience(text):
+    """The one reader of experience.md; the other skills' scripts import it. A repeated id is an error."""
     recs, cur = {}, None
     for line in text.splitlines():
-        m = re.match(r"^#{2,3}\s+(\S+)\s*$", line)
-        if m:
-            cur = m.group(1)
-            recs[cur] = {}
+        if re.match(r"^#{1,3}\s", line):
+            m = re.match(r"^#{2,3}\s+(\S+)\s*$", line)
+            cur = m.group(1) if m else None
+            if cur is not None and not EXP_ID_RE.match(cur):
+                raise ValueError(f"{cur!r} is not a job id: use letters, digits, '.', '_' and '-'")
+            if cur in recs:
+                raise ValueError(f"job id {cur} appears twice")
+            if cur is not None:
+                recs[cur] = {}
             continue
         if cur is not None:
             m = re.match(r"^\s*(?:[-*]\s*)?([A-Za-z_]+)\s*:\s*(.*?)\s*$", line)
             if m:
-                recs[cur].setdefault(m.group(1).lower(), m.group(2))
+                key = m.group(1).lower()
+                if key in recs[cur] and key in ("status", "source", "date", "area"):
+                    raise ValueError(f"job {cur} gives {key} twice")
+                recs[cur].setdefault(key, m.group(2))
     return recs
+
+
+def job_problem(rec):
+    """None when a record is a complete verified job, else the reason."""
+    if rec is None:
+        return "has no record in experience.md"
+    if rec.get("status", "").lower() != "verified":
+        return "record is not status: verified"
+    missing = [k for k in ("source", "area") if not rec.get(k)]
+    if missing:
+        return f"record is marked verified but has no {' or '.join(missing)}"
+    if not valid_date(rec.get("date", "")):
+        return "record is marked verified but has no real date, today or earlier"
+    return None
 
 
 def parse_site_facts(text):
@@ -226,7 +272,9 @@ def parse_site_facts(text):
             continue
         seen = re.search(r"\d{2}/\d{2}/\d{4}", cells[3])
         if cells[1] and cells[2] and seen and valid_date(seen.group(0)):
-            facts.setdefault(cells[0].lower(), cells[1])
+            if cells[0].lower() in facts:
+                raise ValueError(f"key {cells[0]} appears twice")
+            facts[cells[0].lower()] = cells[1]
     return facts
 
 
@@ -240,19 +288,22 @@ def norm_path(p):
 
 
 def parse_keyword_map(text):
-    """Paths listed as entries: the first cell of a table row, or the start of a list item."""
+    """(host, path) entries: the first cell of a table row, or the start of a list item. None at all is an error."""
     paths = set()
     for line in text.splitlines():
         m = re.match(r"\s*(?:\||[-*]\s|\d+\.\s)\s*[`<]?(https?://[^\s|`)>\]]+|/[A-Za-z0-9_\-./]*)", line)
         if m:
             entry = m.group(1)
-            paths.add(norm_path((urlparse(entry).path or "/") if "://" in entry else entry))
+            u = urlparse(entry)
+            paths.add((host_of(u.netloc), norm_path(u.path or "/")) if u.netloc else ("", norm_path(entry)))
+    if not paths:
+        raise ValueError("no URL is listed in a table or list")
     return paths
 
 
 def host_of(domain):
-    d = domain.strip().lower()
-    d = re.sub(r"^https?://", "", d).split("/")[0]
+    d = domain.strip()
+    d = (urlparse(d if "//" in d else "//" + d).hostname or "").rstrip(".")      # lower case, no port or user name
     return d[4:] if d.startswith("www.") else d
 
 
@@ -271,7 +322,11 @@ class Ctx:
 
     def _load(self):
         try:
-            self.page = parse_html(self.page_path)
+            page = parse_html(self.page_path)
+            if page.problems:
+                self.page_err = "page markup is ambiguous: " + "; ".join(dict.fromkeys(page.problems))
+            else:
+                self.page = page
         except (OSError, UnicodeError) as e:
             self.page_err = f"page unreadable: {e}"
         if not self.site_dir.is_dir():
@@ -289,7 +344,7 @@ class Ctx:
                                ("kw", "keyword-map.md", parse_keyword_map)):
             try:
                 setattr(self, attr, fn(read_text(self.client_dir / name)))
-            except (OSError, UnicodeError) as e:
+            except (OSError, ValueError) as e:             # ValueError covers bad encoding too
                 setattr(self, attr + "_err", f"client/{name} missing or unreadable: {e}")
 
     @staticmethod
@@ -319,11 +374,16 @@ def squash(s):
 
 
 def valid_date(s):
+    """A real DD/MM/YYYY date that has arrived somewhere in Australia (UTC+11 is the latest clock)."""
     try:
-        datetime.strptime(s, "%d/%m/%Y")
-        return True
+        return bool(re.fullmatch(r"\d{2}/\d{2}/\d{4}", s)) and datetime.strptime(s, "%d/%m/%Y").date() <= datetime.now(timezone(timedelta(hours=11))).date()
     except ValueError:
         return False
+
+
+def shows(name, text):
+    """The name appears as whole words, not inside a longer word. Both are squashed first."""
+    return bool(name.strip()) and bool(re.search(r"(?<!\w)" + re.escape(squash(name)) + r"(?!\w)", text))
 
 
 def tag_problem(kind, body, ctx):
@@ -332,12 +392,8 @@ def tag_problem(kind, body, ctx):
     if kind == "exp":
         if not EXP_ID_RE.match(body):
             return f"[exp:{body}] is not a job id"
-        rec = ctx.exp.get(body)
-        if rec is None:
-            return f"[exp:{body}] has no record in experience.md"
-        if rec.get("status", "").lower() != "verified":
-            return f"[exp:{body}] record is not status: verified"
-        return None
+        why = job_problem(ctx.exp.get(body))
+        return f"[exp:{body}] {why}" if why else None
     if kind == "site":
         if body.lower() not in ctx.facts:
             return f"[site:{body}] has no sourced, dated row in site.md"
@@ -346,7 +402,7 @@ def tag_problem(kind, body, ctx):
     if not m:
         return f"[web:{body}] needs a URL and 'verified DD/MM/YYYY'"
     if not valid_date(m.group(2)):
-        return f"[web:...] date {m.group(2)} is not a real date"
+        return f"[web:...] date {m.group(2)} is not a real date, today or earlier"
     return None
 
 
@@ -387,19 +443,28 @@ def json_nodes(page):
     """Typed JSON-LD nodes from every parsable block, plus parse problems."""
     nodes, problems = [], []
 
-    def walk(x):
+    def walk(x, context=None):
         if isinstance(x, list):
             for i in x:
-                walk(i)
+                walk(i, context)
         elif isinstance(x, dict):
+            context = x.get("@context", context)
             if "@type" in x:
                 nodes.append(x)
-            for v in x.values():
-                walk(v)
+                if not type_names(x):
+                    problems.append("a schema node has an empty @type")
+                if not (isinstance(context, str) and SCHEMA_ORG_RE.match(context)):
+                    problems.append(f"@context {context!r} is not https://schema.org")
+            for k, v in x.items():
+                if k != "@context":
+                    walk(v, context)
+
+    def refuse(constant):
+        raise ValueError(f"{constant} is not valid JSON")
 
     for i, raw in enumerate(page.jsonld, 1):
         try:
-            walk(json.loads(raw))
+            walk(json.loads(raw, parse_constant=refuse))
         except ValueError as e:
             problems.append(f"block {i} does not parse ({e})")
     return nodes, problems
@@ -424,7 +489,7 @@ def check2(ctx):
     if ctx.exp_err:
         return False, ctx.exp_err
     tags = opening_proof_tags(ctx.page)
-    good = [t for t in tags if EXP_ID_RE.match(t) and ctx.exp.get(t, {}).get("status", "").lower() == "verified"]
+    good = [t for t in tags if EXP_ID_RE.match(t) and job_problem(ctx.exp.get(t)) is None]
     reasons = []
     bad = [t for t in tags if t not in good]
     if not tags:
@@ -438,7 +503,7 @@ def check2(ctx):
     names = [x for x in names if isinstance(x, str) and x.strip()]
     if not names:
         reasons.append("no JSON-LD Person with a name")
-    elif not any(squash(x) in vis for x in names):
+    elif not any(shows(x, vis) for x in names):
         reasons.append("no Person name from the JSON-LD is visible on the page")
     if reasons:
         return False, "; ".join(reasons)
@@ -474,7 +539,7 @@ def check3(ctx):
 
 
 def check4(ctx):
-    """JSON-LD parses, real types, entity matches the page."""
+    """JSON-LD parses, schema.org context and types, Article headline and Person match the page."""
     if ctx.page is None:
         return no_page(ctx)
     pg = ctx.page
@@ -508,7 +573,7 @@ def check4(ctx):
             nm = n.get("name")
             if not isinstance(nm, str) or not nm.strip():
                 problems.append("Person has no name")
-            elif squash(nm) not in vis:
+            elif not shows(nm, vis):
                 problems.append(f"Person {nm!r} is not visible on the page")
     if problems:
         return False, "; ".join(dict.fromkeys(problems))
@@ -517,7 +582,9 @@ def check4(ctx):
 
 def resolves(url_path, ctx):
     path = norm_path(url_path)
-    if path in ctx.kw or (path.endswith(".html") and path[:-5] in ctx.kw) or (path + ".html") in ctx.kw:
+    host = host_of(ctx.facts["domain"])
+    known = {p for h, p in ctx.kw if h in ("", host)}       # a page on another domain is not one of ours
+    if path in known or (path.endswith(".html") and path[:-5] in known) or (path + ".html") in known:
         return True
     rel = posix_clean(path)
     if rel is None:
@@ -554,11 +621,14 @@ def check5(ctx):
     try:
         rel = ctx.page_path.resolve().relative_to(ctx.site_dir.resolve()).as_posix()
     except (ValueError, OSError):
-        rel = ""
-    base = "https://site.invalid/" + rel
+        rel = None                                     # a draft kept outside the site copy
+    base = "https://site.invalid/" + (rel or "")
     internal, visible_internal, broken = 0, 0, []
-    for href, vis in ctx.page.links:
+    for href, vis, content in ctx.page.links:
         href = href.strip()
+        if re.search(r"[\\\t\r\n]", href):
+            broken.append(repr(href))
+            continue
         if not href or href.startswith("#"):
             continue
         u = urlparse(href)
@@ -567,7 +637,10 @@ def check5(ctx):
         if u.netloc and (not host or host_of(u.netloc) != host):
             continue                                   # another site
         internal += 1
-        visible_internal += 1 if vis else 0
+        visible_internal += 1 if vis and content else 0
+        if rel is None and not u.netloc and not href.startswith("/"):
+            broken.append(f"{href} (the draft is outside the site copy, so start this link with /)")
+            continue
         target = urlparse(urljoin(base, href)).path if not u.netloc else (u.path or "/")
         if not resolves(target, ctx):
             broken.append(href)
@@ -580,7 +653,7 @@ def check5(ctx):
 
 def sentences(lines):
     for line in lines:
-        for s in re.split(r"(?<=[.!?])\s+(?=[A-Z\"'(0-9#$])", line):
+        for s in re.split(r"(?<=[.!?])\s+", line):
             if s.strip():
                 yield s.strip()
 
@@ -611,6 +684,17 @@ def check6(ctx):
             p = tag_problem(kind, body, ctx)
             if p:
                 bad.append(p)
+    pg = ctx.page
+    if LOOSE_TAG_RE.search(f"{pg.title or ''} {pg.desc or ''}"):
+        bad.append("a source tag in the title or description: tags belong in the body text")
+    in_body = set(TAG_RE.findall(pg.body_text))
+    for kind, body in TAG_RE.findall(pg.visible_text):          # menus, header and footer too
+        if (kind, body) not in in_body:
+            seen += 1
+            p = tag_problem(kind, body, ctx)
+            bad += [p] if p else []
+    if LOOSE_TAG_RE.search(strip_tags(pg.visible_text)):
+        bad.append("a source tag is malformed or never closed")
     if bad:
         return False, f"{len(bad)} problem(s): " + "; ".join(dict.fromkeys(bad))[:600]
     return True, f"{claims} claim sentence(s), all tagged; {seen} tag(s), all resolve"
@@ -647,7 +731,10 @@ def main(argv=None):
     ap.add_argument("--json", help="write the JSON report here")
     ap.add_argument("--strip", help="after a full pass, write the page here without source tags")
     args = ap.parse_args(argv)
-    outs = [p for p in (args.json, args.strip) if p]
+    outs = [p for p in (args.json, args.strip) if p is not None]
+    if not all(p.strip() for p in outs):
+        print("usage: --json and --strip need a file name", file=sys.stderr)
+        return 2
     taken = [p for p in outs if os.path.lexists(p)]
     if taken or len({os.path.realpath(p) for p in outs}) < len(outs):
         print(f"usage: --json and --strip each need a new file name; already exists: {', '.join(taken) or 'same name twice'}",
@@ -656,6 +743,16 @@ def main(argv=None):
     checks = run_checks(args.page, args.site, args.client)
     ok = all(c["pass"] for c in checks)
     report = {"pass": ok, "checks": checks}
+    clean = None
+    if ok and args.strip:
+        raw = read_text(args.page)
+        clean = STRIP_RE.sub("", raw)
+        left = parse_text(clean)
+        if any("<" in m for m in STRIP_RE.findall(raw)) or LOOSE_TAG_RE.search(
+                " ".join([clean, left.title or "", left.desc or "", left.visible_text])):
+            print("not stripped, and no report written: a source tag is broken up by markup; write each tag as plain text",
+                  file=sys.stderr)
+            return 2
     try:
         if args.json:
             write_new(args.json, json.dumps(report, indent=2) + "\n")
@@ -664,9 +761,9 @@ def main(argv=None):
         return 2
     for c in checks:
         print(f"{'PASS' if c['pass'] else 'FAIL'} {c['id']} {c['name']}: {c['detail']}")
-    if ok and args.strip:
+    if clean is not None:
         try:
-            write_new(args.strip, STRIP_RE.sub("", read_text(args.page)))
+            write_new(args.strip, clean)
         except (OSError, UnicodeError) as e:
             print(f"usage: cannot write --strip: {e}", file=sys.stderr)
             return 2

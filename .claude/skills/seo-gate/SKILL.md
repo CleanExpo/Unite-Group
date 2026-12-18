@@ -40,9 +40,9 @@ Give one verdict, then the exact changes, quoting the words on the page. Say "re
 | # | Check | Passes when |
 |---|---|---|
 | 1 | Differentiation | No other page shares more than 60% of this page's 5-word shingles |
-| 2 | First-hand proof | Within the first 150 body words, there is an `[exp:<id>]` tag, every one there resolves to a `status: verified` record, and a JSON-LD `Person` name is visible on the page |
+| 2 | First-hand proof | Within the first 150 body words, there is an `[exp:<id>]` tag, every one there resolves to a complete `status: verified` record (source, area, and a date that has arrived), and a JSON-LD `Person` name is visible on the page |
 | 3 | Metadata | Title 15-60 characters, description 70-160, both unique across the site |
-| 4 | Schema | Every JSON-LD block parses; real schema.org types only; Article headline equals the H1; Person is visible; no FAQPage, HowTo or `Organisation` |
+| 4 | Schema | Every JSON-LD block parses; schema.org context and real types only; Article headline equals the H1; Person is visible; no FAQPage, HowTo or `Organisation` |
 | 5 | Internal links | At least one visible internal link; each resolves to a site file or a URL in `keyword-map.md` |
 | 6 | Sourced claims | Each sentence with a number, percentage, price, year or superlative carries a tag, and every tag on the page resolves |
 
@@ -63,7 +63,11 @@ all six pass, and the published file carries no marks. `--json` and `--strip` ea
 - Truth. It proves a tag resolves, not that the job happened. Verified status comes from intake.
 - Meaning. A page can pass and still read badly. Quality needs a separate judge from another vendor.
 - Numbers written as words ("twenty years") are not detected as claims. Known limit.
-- Sentence splitting is simple: "St. Kilda" can split a sentence. Reword if that trips a check.
+- Sentence splitting is simple: every full stop followed by a space ends a sentence, so "St. Kilda" splits. Reword if that trips a check. A tag goes before the full stop.
+- Superlatives are found from a word list ("best", "safest", "most trusted" and similar). Tag any other one yourself.
+- A sentence with two claims and one tag passes. Give each claim its own tag when you write it.
+- Which business type fits. `Dentist` on a plumber's page is a real type, so check 4 passes it.
+- Text hidden by a stylesheet or a script counts as visible. Only `hidden` and inline styles are read.
 - Chrome text. Navigation, header and footer text is removed before checks 1, 2 and 6.
 - Live status. Check 5 is offline: it fetches nothing, so a page listed in `keyword-map.md` that is not built counts as resolved.
 - Images, page speed, rendering, indexing and rankings. Use `seo-audit` and `waterline` for those.

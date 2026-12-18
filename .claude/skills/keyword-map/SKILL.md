@@ -1,7 +1,7 @@
 ---
 name: keyword-map
 description: "Use to map a client's target queries to URLs and decide whether a topic gets a new page or is routed into an existing one, using the anti-scale test."
-compatibility: "Needs python3 (standard library only) for the anti-scale script. Live SERP checks via Firecrawl or web search where connected. No paid API."
+compatibility: "Needs python3 (standard library only) and the seo-gate skill beside it for the anti-scale script. Live SERP checks via Firecrawl or web search where connected. No paid API."
 metadata:
   version: "1.0"
 ---

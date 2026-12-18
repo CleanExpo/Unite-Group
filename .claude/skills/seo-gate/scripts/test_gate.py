@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -138,7 +139,7 @@ class SiteFacts(Work):
         self.edit("| domain |", "| other |", self.client / "site.md")
         res = self.go()
         self.assertFalse(res[5]["pass"])
-        self.assertIn("domain", res[5]["detail"])
+        self.assertIn("no sourced, dated 'domain' row", res[5]["detail"])
 
 
 class Check1(Work):
@@ -518,6 +519,176 @@ class Strip(Work):
     def test_a_type_from_another_vocabulary_is_not_schema_org(self):
         self.edit('"@type": "Article"', '"@type": "https://other.example/Article"')
         self.assertFalse(self.go()[4]["pass"])
+
+
+class StrictInputs(Work):
+    """Each case once passed all six checks."""
+
+    def fails(self, *ids):
+        self.assertEqual(failed(self.go()), list(ids))
+
+    def test_verified_record_must_be_complete(self):
+        exp = self.client / "experience.md"
+        good = exp.read_text()
+        for old, new in (("source: job sheet 0001, invented for the fixture\n", ""), ("area: Exampleville\n", "area:\n"),
+                         ("date: 10/03/2026\n", ""), ("date: 10/03/2026", "date: 31/02/2026"), ("date: 10/03/2026", "date: 1/3/2026"), ("date: 10/03/2026", "date: 31/12/9999")):
+            with self.subTest(new=new, old=old):
+                exp.write_text(good.replace(old, new, 1))
+                self.fails(2, 6)
+
+    def test_repeated_job_id_fails(self):
+        exp = self.client / "experience.md"
+        exp.write_text(exp.read_text() + "\n## job-0001\nstatus: verified\nsource: x\ndate: 10/03/2026\narea: y\n")
+        self.fails(2, 6)
+
+    def test_fields_under_another_heading_do_not_complete_a_record(self):
+        self.edit("area: Exampleville\n", "\n## Some other notes\narea: Exampleville\n", self.client / "experience.md")
+        self.fails(2, 6)
+
+    def test_future_evidence_dates_fail(self):
+        self.edit("verified 18/12/2026", "verified 31/12/9999")
+        self.fails(6)
+        self.setUp()
+        self.edit("| $120 | invented for this fixture | 01/03/2026 |", "| $120 | invented for this fixture | 31/12/9999 |", self.client / "site.md")
+        self.fails(6)
+
+    def test_keyword_map_without_a_url_fails(self):
+        self.edit("/services/hydro-jetting", "/about.html")
+        (self.client / "keyword-map.md").write_text("this is not a keyword map\n")
+        self.fails(5)
+
+    def test_keyword_map_page_on_another_domain_is_not_ours(self):
+        self.edit("| /services/hydro-jetting |", "| https://other.example/services/hydro-jetting |", self.client / "keyword-map.md")
+        self.fails(5)
+        self.edit("https://other.example/", "https://www.quokka-drainage.example/", self.client / "keyword-map.md")
+        self.fails()
+
+    def test_default_port_is_the_same_site(self):
+        self.edit('href="/services/hydro-jetting"', 'href="https://quokka-drainage.example:443/gone.html"')
+        self.fails(5)
+
+    def test_schema_context_must_be_schema_org(self):
+        good = self.page.read_text()
+        for new in ('"@context": "https://other.example/vocab", ', '"@context": null, ', ""):
+            with self.subTest(new):
+                self.page.write_text(good.replace('"@context": "https://schema.org", ', new, 1))
+                self.fails(4)
+
+    def test_json_constants_that_are_not_json_fail(self):
+        good = self.page.read_text()
+        for c in ("NaN", "Infinity", "-Infinity"):
+            with self.subTest(c):
+                self.page.write_text(good.replace('"name": "Quokka Drainage Demo"', f'"name": {c}', 1))
+                self.assertIn(4, failed(self.go()))
+
+    def test_author_inside_a_longer_word_is_not_visible(self):
+        good = self.page.read_text()
+        for name in ("Test", "rain"):
+            with self.subTest(name):
+                self.page.write_text(good.replace('"name": "Jordan Testwell"', f'"name": "{name}"', 1))
+                self.fails(2, 4)
+
+    def test_lowercase_sentence_after_a_tag_needs_its_own_tag(self):
+        self.edit("verified 18/12/2026].", "verified 18/12/2026]. we are the best.")
+        self.fails(6)
+
+    def test_tag_after_the_full_stop_does_not_count(self):
+        self.edit("of this size [web:https://standards.example.org/drainage verified 18/12/2026].",
+                  "of this size. [web:https://standards.example.org/drainage verified 18/12/2026]")
+        self.fails(6)
+
+    def test_blank_output_names_are_refused(self):
+        for flag in ("--json", "--strip"):
+            for v in ("", " "):
+                with self.subTest(flag=flag, v=v):
+                    r = subprocess.run([sys.executable, str(GATE), "--page", str(self.page), "--site", str(self.site),
+                                        "--client", str(self.client), flag, v], capture_output=True, text=True, timeout=30,
+                                       cwd=self.root)
+                    self.assertEqual(r.returncode, 2)
+
+    def test_tag_broken_up_by_markup_is_never_published(self):
+        good = self.page.read_text()
+        out = self.root / "clean.html"
+        for old, new in (("[exp:job-0001]", "[exp:job-<em>0001</em>]"), ("[site:callout_fee]", "&#91;site:callout_fee]"),
+                         ("[web:https", "[w<b>eb</b>:https")):
+            with self.subTest(new):
+                self.page.write_text(good.replace(old, new, 1))
+                r = subprocess.run([sys.executable, str(GATE), "--page", str(self.page), "--site", str(self.site),
+                                    "--client", str(self.client), "--strip", str(out)], capture_output=True, text=True, timeout=30)
+                self.assertEqual(r.returncode, 2, r.stdout)
+                self.assertFalse(out.exists())
+
+    def test_draft_outside_the_site_needs_rooted_links(self):
+        outside = self.root / "draft.html"
+        shutil.move(self.page, outside)
+        self.page = outside
+        self.fails()
+        self.edit('href="/about.html">our team', 'href="about.html">our team')
+        self.fails(5)
+
+    def test_markup_a_browser_reads_differently_fails(self):
+        good = self.page.read_text()
+        link = '<a href="/about.html">our team</a>'
+        for new in ('<a href="/gone.html" href="/about.html">our team</a>', '<a href="/gone.html" />our team</a>',
+                    '<a href="/about.html">our team'):
+            with self.subTest(new):
+                self.page.write_text(good.replace(link, new, 1))
+                self.assertIn(5, failed(self.go()))
+        for old, new in (("</head>", '<base href="/guides/"></head>'),
+                         ("</body>", '<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage"}')):
+            with self.subTest(new):
+                self.page.write_text(good.replace(old, new, 1))
+                self.assertEqual(failed(self.go()), [1, 2, 3, 4, 5, 6])
+
+    def test_drawings_may_close_with_a_slash(self):
+        self.edit("</article>", '<svg viewBox="0 0 1 1"><path d="M0 0"/></svg></article>')
+        self.fails()
+
+    def test_other_spellings_of_our_host_are_checked(self):
+        good = self.page.read_text()
+        for href in ("https://quokka-drainage.example./gone.html", "https://me@quokka-drainage.example/gone.html",
+                     "HTTPS://Quokka-Drainage.example/gone.html", "/\\quokka-drainage.example/gone.html"):
+            with self.subTest(href):
+                self.page.write_text(good.replace('href="/services/hydro-jetting"', f'href="{href}"', 1))
+                self.fails(5)
+
+    def test_empty_link_is_not_a_visible_link(self):
+        self.page.write_text(re.sub(r"<a ([^>]*)>[^<]*</a>", r"<a \1></a>", self.page.read_text()))
+        self.fails(5)
+
+    def test_values_given_twice_fail(self):
+        exp, facts = self.client / "experience.md", self.client / "site.md"
+        self.edit("status: verified\n", "status: verified\nstatus: unverified\n", exp)
+        self.fails(2, 6)
+        self.setUp()
+        facts = self.client / "site.md"
+        facts.write_text(facts.read_text() + "| domain | new.example | invented | 02/03/2026 |\n")
+        self.fails(5, 6)
+
+    def test_heading_that_is_not_a_job_id_fails(self):
+        exp = self.client / "experience.md"
+        exp.write_text(exp.read_text() + "\n## bad|id\nstatus: verified\n")
+        self.fails(2, 6)
+
+    def test_empty_schema_type_fails(self):
+        self.edit('"@graph": [', '"@graph": [{"@type": []}, ')
+        self.fails(4)
+
+    def test_tags_outside_the_body_text_fail(self):
+        good = self.page.read_text()
+        for old, new in (("| Quokka Drainage</title>", "[site:years_trading]</title>"), ("behind it.\">", "behind [site:nokey].\">"),
+                         ("<p>Copyright", "<p>[site:nokey] Copyright"), ("<p>If you", "<p>See [site:phone</p><p>If you"),
+                         ("<p>If you", "<p>We are the safest team.</p><p>If you")):
+            with self.subTest(new):
+                self.page.write_text(good.replace(old, new, 1))
+                self.assertIn(6, failed(self.go()))
+
+    def test_refused_strip_leaves_no_report(self):
+        self.edit("[site:callout_fee]", "&#91;site:callout_fee]")
+        r = subprocess.run([sys.executable, str(GATE), "--page", str(self.page), "--site", str(self.site), "--client", str(self.client),
+                            "--json", str(self.root / "r.json"), "--strip", str(self.root / "c.html")], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 2)
+        self.assertFalse((self.root / "r.json").exists() or (self.root / "c.html").exists())
 
 
 if __name__ == "__main__":

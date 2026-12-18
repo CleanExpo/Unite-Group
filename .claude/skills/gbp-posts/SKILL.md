@@ -1,7 +1,7 @@
 ---
 name: gbp-posts
 description: "Use to draft this week's Google Business Profile posts from the client's newest verified jobs; drafts only, publishing is a separate founder-approved step."
-compatibility: "Needs python3 (standard library only). Drafts only."
+compatibility: "Needs python3 (standard library only) and the seo-gate skill beside it. Drafts only."
 metadata:
   version: "1.0"
 ---
