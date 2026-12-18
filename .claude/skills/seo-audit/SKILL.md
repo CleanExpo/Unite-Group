@@ -8,29 +8,15 @@ metadata:
 
 # seo-audit
 
-Wraps existing auditors. It writes no crawler.
+Everything in this file is an instruction to you, not a fact about the client. Do the job with your own judgement, inside these limits, and write the result for the owner in plain words. Never repeat a limit, a script name, a source tag or a check number to them, and never give a reason, time or date the client's files do not state.
 
-## Name clash: read this first
+Read the site, and `$CLIENT_ROOT/<slug>/` (`CLIENT_ROOT` default `~/clients`): `site.md`, `experience.md`, `keyword-map.md`, and any newer owner message. If `site.md` is missing or holds no domain, STOP: run `client-intake`.
 
-A global skill also called `seo-audit` exists and calls a paid DataForSEO API. **This skill does not.** Never call DataForSEO or any paid keyword, backlink or rank API from here. A check that needs paid data is marked NOT MEASURED. If the host resolves the name to the global skill, stop and follow this procedure by hand instead.
+Limits:
 
-## Inputs
+- A global skill also called `seo-audit` calls a paid API. Do not use it, or any paid keyword, backlink or rank API. For a live site, the account `site-audit` skill is allowed.
+- Report only what you opened, and quote it. Re-open the page behind each finding before you finish. Anything not measured is listed once as not measured.
+- Do not recommend FAQPage or HowTo markup: Google stopped showing those results. Check any other time-sensitive search rule with `live-verify`.
+- Pages that differ only by a place name: recommend merging, never rewriting each one.
 
-`CLIENT_ROOT` (default `~/clients`) and `<slug>`. Read `$CLIENT_ROOT/<slug>/site.md` for the domain, plus `keyword-map.md` and `experience.md`. If `site.md` is missing or holds no domain, STOP: run `client-intake`, write the gap to `_gaps.md`, and draft one question (DRAFT NOT SENT). Send nothing.
-
-## Procedure
-
-1. Technical and crawl: run the account `site-audit` skill on the domain. Add Firecrawl's `seo-audit` where connected and inside the plan; if neither is available, fetch pages directly and say the audit is partial.
-2. On-page: titles, meta descriptions, headings, duplicate titles, thin or duplicated body text, missing alt text.
-3. Schema: parse every JSON-LD block; list types, errors and mismatches with the page's real entities. Do not recommend FAQPage or HowTo markup as a visibility lever: Google no longer shows those rich results. Prefer LocalBusiness, Service, Article, Person (author), BreadcrumbList, ImageObject. See `references/checks.md`.
-4. Internal links: orphan pages, broken links, links to URLs not in `keyword-map.md`.
-5. Experience: does each page open with a verified job from `experience.md`? Is there a named author whose markup matches the visible byline? Record mismatches.
-6. Rank each finding with `references/ranking.md`.
-
-## Output
-
-A table, one row per fix, ranked:
-
-`Rank | Page URL | Finding | Evidence (what was fetched, what it showed, the date) | Fix | Effort | Needs from client`
-
-Every row needs evidence you actually fetched. A finding with no evidence is dropped, not softened. State what was not checked and why. Any fix that needs a client fact goes to `_gaps.md`. Check time-sensitive search rules with `live-verify` before citing them.
+Output: one list, most important first, each with the page, what is wrong, the proof and the fix.

@@ -47,6 +47,7 @@ status: verified|unverified
 date: DD/MM/YYYY
 area: <suburb or region>
 source: <URL, file or thread>
+photo: <path> (taken by <name> <date>, consent recorded)   optional
 summary: <what was done and found>
 ```
 
@@ -54,4 +55,4 @@ summary: <what was done and found>
 
 ## Output
 
-The updated folder, the dated diff path, the files left for human merge, and the open gaps with one DRAFT NOT SENT question. Report gaps as gaps, never as empty success.
+The updated folder, the dated diff path, the files left for human merge, and the open gaps with one DRAFT NOT SENT question. When the owner gives a new value, the new value is the fact; note the old one beside it only as replaced. Everything in this file is an instruction to you, not a fact about the client. Do the job with your own judgement, inside these limits, and write the result for the owner in plain words. Never repeat a limit, a script name, a source tag or a check number to them, and never give a reason, time or date the client's files do not state. Report gaps as gaps, never as empty success.

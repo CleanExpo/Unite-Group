@@ -8,43 +8,24 @@ metadata:
 
 # page-builder
 
-Builds or upgrades ONE page per run, in the technology the client's site already uses. It holds no client facts: everything comes from `$CLIENT_ROOT/<slug>/` (`CLIENT_ROOT` default `~/clients`).
+Everything in this file is an instruction to you, not a fact about the client. Do the job with your own judgement, inside these limits, and write the result for the owner in plain words. Never repeat a limit, a script name, a source tag or a check number to them, and never give a reason, time or date the client's files do not state.
 
-## Stops (zero invention)
+Builds or upgrades ONE page, in the client's own stack, from `$CLIENT_ROOT/<slug>/` (`CLIENT_ROOT` default `~/clients`). In a repository, work on a branch. Never publish, merge or touch production.
 
-STOP, write the gap to `_gaps.md`, draft one follow-up question (DRAFT NOT SENT) and send nothing, when any of these is missing:
+STOP, write the gap to `_gaps.md`, draft one follow-up question marked DRAFT NOT SENT, and send nothing, when the folder has none of:
 
-- a record in `experience.md` with `status: verified` for this page's topic or area;
-- a real, named author, with consent to use the name recorded in `site.md`;
-- at least one real photo in `assets/` with provenance and consent;
-- a fact the page needs that is not in `site.md`, `experience.md` or a verified web source.
+- a `status: verified` job for this topic or area in `experience.md`;
+- a real named author whose consent is recorded in `site.md`;
+- a real photo whose provenance and consent are recorded, beside the job or in `site.md`. A reserved path with that record counts: use it.
 
-Never fill a gap with a plausible detail. A page with a gap is never publishable. You may still build a local draft so the client can see what is missing: label it `DRAFT, NOT PUBLISHABLE`, show the gap as a visible marked slot, and report the `seo-gate` FAIL as it stands.
+Any other missing fact: leave that sentence out and finish the page. If you must stop, a local draft marked `DRAFT, NOT PUBLISHABLE` with visible slots may show the owner what is missing.
 
-## Procedure
+When nothing above is missing, deliver a complete page a customer could read today, with no slots and no notes:
 
-1. Confirm the page is in `keyword-map.md` with decision `upgrade` or `new page`. A new URL needs the anti-scale test from `keyword-map` to have passed.
-2. Detect the stack (framework, templates, how schema is injected) by reading the site repository. Work on a branch. Never touch production, never merge, never publish.
-3. Write the page using `references/page-spec.md`: opens with the verified job, then the answer, then the working.
-4. Tag every claim (below).
-5. Add schema (below) and internal links to and from related pages in `keyword-map.md`.
-6. Humanise founder-facing copy only if the client's voice file calls for it; keep `voice.md` as the style authority.
-7. Run `seo-gate` last, on the exact file. A FAIL means fix and re-run; never edit the gate or its fixtures.
+- open with the verified job and the visible author; use the newest contact details, including any owner message newer than `site.md`;
+- every number, outcome and statement of trade fact must come from `site.md`, `experience.md` or a web page you opened today. Cut the rest, however ordinary it sounds;
+- schema: `Service`, `Article` or `LocalBusiness`, plus `Person` matching the byline, `BreadcrumbList`, and `ImageObject` for a real photo. No FAQPage.
 
-## Source tags
+Work in a tagged copy: `[exp:<job-id>]`, `[site:<key>]` or `[web:<url> verified DD/MM/YYYY]` after each claim. Run `seo-gate` on it, fix each FAIL, then use its `--strip` output as the finished page. Never edit the gate. Page order: `references/page-spec.md`.
 
-Every number, product claim, outcome or statistic carries one tag:
-
-- `[exp:<job-id>]` resolves to a `verified` record in `experience.md`;
-- `[site:<key>]` resolves to a key in `site.md`;
-- `[web:<url> verified DD/MM/YYYY]` is a page you opened on that date (use `live-verify` for time-sensitive facts).
-
-An untagged claim is deleted or turned into a gap.
-
-## Schema
-
-Use `Article` or `Service` or `LocalBusiness` as the page's entity warrants, plus `Person` for the visible author (the markup name must equal the visible byline), `BreadcrumbList`, and `ImageObject` for real photos. FAQPage markup is not used as a visibility lever: Google stopped showing FAQ rich results. A visible Q and A section is fine as content; do not add the markup to chase a rich result.
-
-## Output
-
-The branch and file paths changed, the `seo-gate` report, the list of tags with what each resolved to, and any open gaps.
+Output: the finished page, and the open gaps.

@@ -9,8 +9,8 @@ Status line: what was mapped, from which sources, on what date (DD/MM/YYYY).
 |---|---|---|---|---|---|
 ```
 
-- URL: an existing URL, or `NEW (blocked)` / `NEW (allowed)` after the anti-scale test.
+- URL: an existing URL, or `NEW (allowed)` after the anti-scale test. Blocked topics never get a row.
 - Volume: a number only with a named source and date, otherwise `UNVERIFIED`.
 - Decision: `keep`, `upgrade`, `route to <URL>`, or `new page` (only when the test passed, with the job id that qualified it).
 
-A second table lists topics routed into existing pages, so nobody rebuilds them. Observed duplicates or overlapping URLs are listed as observations, not conclusions, until measured.
+Leave out a column that would say the same thing in every row, and say it once above the table. One short list under the table names topics routed into existing pages and topics blocked, so nobody rebuilds them. Observed duplicates or overlapping URLs are listed as observations, not conclusions, until measured.

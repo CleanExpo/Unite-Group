@@ -28,16 +28,23 @@ python3 .claude/skills/seo-gate/scripts/gate.py \
 - Exit 0: all six passed. Exit 1: at least one failed. Exit 2: bad usage.
 - `--site` is the folder holding the site's other HTML pages. `--client` holds
   `site.md`, `experience.md` and `keyword-map.md` (formats in `references/`).
+- Upgrading a live page: point `--site` at a copy without the old version, or checks 1 and 3 compare the page with itself.
 - Fix every FAIL line, then run again. Do not edit a check to get a pass.
+
+### Reviewing a page someone else wrote
+
+Review it yourself first, as an editor would: every claim against the client folder and any newer owner message, contact details, links, photos, markup, and anything a visitor must never see (source tags, placeholders, notes to self). Then run the script and add what it found that you missed. Everything in this file is an instruction to you, not a fact about the client. Do the job with your own judgement, inside these limits, and write the result for the owner in plain words. Never repeat a limit, a script name, a source tag or a check number to them, and never give a reason, time or date the client's files do not state.
+
+Give one verdict, then the exact changes, quoting the words on the page. Say "remove" for tags and placeholders, never "keep".
 
 | # | Check | Passes when |
 |---|---|---|
 | 1 | Differentiation | No other page shares more than 60% of this page's 5-word shingles |
-| 2 | First-hand proof | Within the first 150 body words, an `[exp:<id>]` tag resolves to a `status: verified` record, and a JSON-LD `Person` name is visible on the page |
+| 2 | First-hand proof | Within the first 150 body words, there is an `[exp:<id>]` tag, every one there resolves to a `status: verified` record, and a JSON-LD `Person` name is visible on the page |
 | 3 | Metadata | Title 15-60 characters, description 70-160, both unique across the site |
 | 4 | Schema | Every JSON-LD block parses; real schema.org types only; Article headline equals the H1; Person is visible; no FAQPage, HowTo or `Organisation` |
 | 5 | Internal links | At least one visible internal link; each resolves to a site file or a URL in `keyword-map.md` |
-| 6 | Sourced claims | Each sentence with a number, percentage, price, year or superlative carries a tag that resolves |
+| 6 | Sourced claims | Each sentence with a number, percentage, price, year or superlative carries a tag, and every tag on the page resolves |
 
 ### Source tags are authoring marks
 
@@ -59,7 +66,6 @@ all six pass, never overwrites the draft, and the published file carries no mark
 - Sentence splitting is simple: "St. Kilda" can split a sentence. Reword if that trips a check.
 - Chrome text. Navigation, header and footer text is removed before checks 1, 2 and 6.
 - Live status. Check 5 is offline: it fetches nothing, so a page listed in `keyword-map.md` that is not built counts as resolved.
-- Tags outside claim sentences are not resolved by check 6; check 2 covers the first 150 words only.
 - Images, page speed, rendering, indexing and rankings. Use `seo-audit` and `waterline` for those.
 - Time-sensitive facts such as the 7 May 2026 FAQ change. Re-check with `live-verify`.
 
