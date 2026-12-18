@@ -7,6 +7,7 @@
 ```diff
 -C=$CLIENT_ROOT/ccw; PAGE=$C/pilot-uv-guide/draft.html; SITE=$C/_sources/articles-html-2026-12-19
 +C=$CLIENT_ROOT/dr; PAGE=$C/pilot/draft.html; SITE=$C/_sources/site-html-2026-12-19
+ intake_diff.py start <slug>
  intake_diff.py write <slug> site.md <proposed site.md>
  newest_verified.py $C/experience.md --limit 3
  gate.py --page $PAGE --site $SITE --client $C

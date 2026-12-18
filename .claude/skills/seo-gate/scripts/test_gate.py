@@ -499,18 +499,25 @@ class Strip(Work):
         self.assertEqual(r.returncode, 2)
         self.assertIn("[exp:", self.page.read_text())
 
-    def test_outputs_never_replace_an_input(self):
-        link = self.root / "link.html"
-        link.symlink_to(self.page)
-        inputs = [self.page, *sorted(self.client.glob("*.md"))]
-        before = [f.read_bytes() for f in inputs]
+    def test_outputs_never_replace_any_file(self):
+        """Every file that exists, whoever owns it, plus links and one name used twice."""
+        (self.root / "link.html").symlink_to(self.page)
+        (self.root / "dangling.html").symlink_to(self.site / "not-there.html")
+        os.link(self.page, self.root / "hard.html")
+        files = sorted(p for p in self.root.rglob("*") if p.is_symlink() or p.is_file())
+        self.assertGreater(len([p for p in files if p.suffix == ".html"]), 4)
+        before = {p: p.read_bytes() for p in files if p.exists()}
         for flag in ("--json", "--strip"):
-            for target in [*inputs, link]:
+            for target in files:
                 with self.subTest(flag=flag, target=target.name):
                     self.assertEqual(self.cli(flag, str(target)).returncode, 2)
-                    self.assertEqual([f.read_bytes() for f in inputs], before)
         same = str(self.root / "both.html")
         self.assertEqual(self.cli("--json", same, "--strip", same).returncode, 2)
+        self.assertEqual({p: p.read_bytes() for p in self.root.rglob("*") if p.is_file()}, before)
+
+    def test_a_type_from_another_vocabulary_is_not_schema_org(self):
+        self.edit('"@type": "Article"', '"@type": "https://other.example/Article"')
+        self.assertFalse(self.go()[4]["pass"])
 
 
 if __name__ == "__main__":

@@ -32,7 +32,10 @@ class AntiScale(unittest.TestCase):
 
     def test_needs_a_verified_job_in_the_area(self):
         self.assertEqual(self.go(), 0)
-        self.assertEqual(self.go(area="Otherton"), 1)
+        self.assertEqual(self.go(area="exampleville"), 0)
+        for other in ("Otherton", "e", "Example"):
+            with self.subTest(other):
+                self.assertEqual(self.go(area=other), 1)
         self.job("unverified")
         self.assertEqual(self.go(), 1)
 

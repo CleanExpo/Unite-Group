@@ -34,4 +34,4 @@ One list item per missing fact: what is missing, and which work it blocks. A sec
 
 ## Starting a new client
 
-Create the folder with mode 700, then each file with only its heading and the line "No records yet." Add a gap for every empty file. Do not copy another client's content as a template.
+Run `scripts/intake_diff.py start <slug>`. It creates the folder with mode 700, each file with only its heading and the line "No records yet.", and a gap for every empty file. Do not copy another client's content as a template.

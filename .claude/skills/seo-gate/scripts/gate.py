@@ -13,13 +13,13 @@ Source tags are authoring marks kept in the draft:
     [web:<url> verified DD/MM/YYYY]   a dated web source
 --strip OUTFILE writes a copy of the page with the marks removed, and only
 after all six checks pass. The published page carries no marks.
+OUT and OUTFILE must be new files: the gate never replaces a file.
 """
 import argparse
 import json
 import os
 import re
 import sys
-import tempfile
 from datetime import datetime
 from html.parser import HTMLParser
 from pathlib import Path
@@ -408,7 +408,7 @@ def json_nodes(page):
 def type_names(node):
     t = node.get("@type")
     ts = t if isinstance(t, list) else [t]
-    return [re.split(r"[/#:]", x)[-1] if isinstance(x, str) else None for x in ts]
+    return [re.sub(r"^(https?://schema\.org/|schema:)", "", x) if isinstance(x, str) else None for x in ts]
 
 
 def opening_proof_tags(page):
@@ -633,30 +633,10 @@ def run_checks(page, site, client):
     return out
 
 
-def write_atomic(path, text):
-    p = Path(path)
-    fd, tmp = tempfile.mkstemp(dir=str(p.parent), prefix=".gate-")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            fh.write(text)
-        os.replace(tmp, p)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
-
-
-def output_problem(args):
-    """The gate reads the draft and the client folder; it must never write over either."""
-    outs = {flag: os.path.realpath(p) for flag, p in (("--json", args.json), ("--strip", args.strip)) if p}
-    if len(set(outs.values())) < len(outs):
-        return "--json and --strip must be different files"
-    inputs = [args.page, *(str(p) for p in Path(args.client).glob("*.md"))]
-    for flag, out in outs.items():
-        for i in inputs:
-            if out == os.path.realpath(i) or (os.path.exists(out) and os.path.exists(i) and os.path.samefile(out, i)):
-                return f"{flag} must not be the draft itself or a client file"
-    return None
+def write_new(path, text):
+    """Create a file that does not exist yet. The gate never replaces anything, so it cannot damage an input."""
+    with open(path, "x", encoding="utf-8") as fh:
+        fh.write(text)
 
 
 def main(argv=None):
@@ -667,16 +647,18 @@ def main(argv=None):
     ap.add_argument("--json", help="write the JSON report here")
     ap.add_argument("--strip", help="after a full pass, write the page here without source tags")
     args = ap.parse_args(argv)
-    problem = output_problem(args)
-    if problem:
-        print(f"usage: {problem}", file=sys.stderr)
+    outs = [p for p in (args.json, args.strip) if p]
+    taken = [p for p in outs if os.path.lexists(p)]
+    if taken or len({os.path.realpath(p) for p in outs}) < len(outs):
+        print(f"usage: --json and --strip each need a new file name; already exists: {', '.join(taken) or 'same name twice'}",
+              file=sys.stderr)
         return 2
     checks = run_checks(args.page, args.site, args.client)
     ok = all(c["pass"] for c in checks)
     report = {"pass": ok, "checks": checks}
     try:
         if args.json:
-            write_atomic(args.json, json.dumps(report, indent=2) + "\n")
+            write_new(args.json, json.dumps(report, indent=2) + "\n")
     except OSError as e:
         print(f"usage: cannot write --json: {e}", file=sys.stderr)
         return 2
@@ -684,7 +666,7 @@ def main(argv=None):
         print(f"{'PASS' if c['pass'] else 'FAIL'} {c['id']} {c['name']}: {c['detail']}")
     if ok and args.strip:
         try:
-            write_atomic(args.strip, STRIP_RE.sub("", read_text(args.page)))
+            write_new(args.strip, STRIP_RE.sub("", read_text(args.page)))
         except (OSError, UnicodeError) as e:
             print(f"usage: cannot write --strip: {e}", file=sys.stderr)
             return 2

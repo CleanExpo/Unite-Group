@@ -3,7 +3,8 @@
 
   anti_scale.py --experience FILE --area TEXT [--draft FILE --site DIR] [--min-unique 0.40]
 
-Passes (exit 0) only when experience.md holds a verified record whose area matches,
+Passes (exit 0) only when experience.md holds a verified record whose area, or one
+comma-separated part of it, is exactly TEXT (any case),
 and, if a draft is given, at least min-unique of its 5-word shingles are absent from
 every page text in --site. Exit 1 = fail (route to an existing page), 2 = bad input.
 Standard library only.
@@ -45,7 +46,7 @@ def main():
         return 2
     area = a.area.strip().lower()
     jobs = [r for r, f in records(exp.read_text(encoding="utf-8"))
-            if f.get("status", "").strip() == "verified" and area in f.get("area", "").lower()]
+            if f.get("status", "").strip() == "verified" and area in re.split(r"\s*[,/;]\s*", f.get("area", "").strip().lower())]
     print(f"verified jobs for area '{a.area}': {len(jobs)} {jobs}")
     if not jobs:
         print("FAIL: no verified job from that area; route the topic to an existing page")

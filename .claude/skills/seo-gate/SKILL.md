@@ -56,7 +56,7 @@ Write them in the draft, before the full stop: `We cleared 3 drains [exp:job-000
 
 A web tag with no real date fails. The tags stay in the draft. To publish, strip
 them with the same command plus `--strip <out.html>`. The strip runs only after
-all six pass, never overwrites the draft, and the published file carries no marks.
+all six pass, and the published file carries no marks. `--json` and `--strip` each need a new file name: the gate never replaces a file.
 
 ### What the gate cannot see
 
