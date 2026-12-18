@@ -30,9 +30,24 @@ Each skill is a folder with a `SKILL.md` (YAML frontmatter + instructions).
 Claude loads only the name + description until a task matches, then pulls in
 the body — so the pack costs almost nothing until it's needed.
 
-## Per-business context skills
+## SEO operating skills (client-neutral)
 
-Brand, voice, key entities, and a strict claims guardrail per portfolio brand,
+These hold method only. Every client fact, voice sample and claim guardrail lives in `CLIENT_ROOT/<slug>/` (default `~/clients`, outside every repository). Each skill stops and writes to `_gaps.md` when a fact is missing; none sends a message or publishes.
+
+| Skill | Job |
+|---|---|
+| `client-intake` | Build and update the client folder (site, voice, experience, keyword map, assets, gaps) with a dated diff; never overwrites a human edit |
+| `seo-audit` | Technical, on-page, schema and link audit to a ranked, evidenced fix list; wraps `site-audit` and Firecrawl `seo-audit`; no paid API (a global skill of the same name does use one) |
+| `keyword-map` | Queries to URLs; no new URL without the anti-scale test |
+| `page-builder` | Build or upgrade one page: verified job first, real author, real photos, source-tagged claims, schema, links; runs `seo-gate` last |
+| `gbp-posts` | Weekly Google Business Profile drafts from the newest verified jobs; drafts only |
+| `seo-gate` | The deterministic 6-point gate: a script that exits 0 or 1 with a JSON report |
+
+## Per-business context pointers
+
+The six skills below are now thin pointers: brand, voice, key entities and the claims guardrail moved, in full, to `~/clients/<slug>/site.md` and `voice.md`. Each pointer says STOP and write no brand copy when that folder is absent.
+
+Original purpose: brand, voice, key entities, and a strict claims guardrail per portfolio brand,
 so agents write on-voice content and never fabricate capabilities. Slugs match
 the event-routing org slugs in `credential-triage`. Each inherits the
 Unite-Group Nexus human voice and layers brand-specific facts.
@@ -69,7 +84,7 @@ per-business context skills).
 - `go-live-arming` — the CRM_AUTO_EXECUTE / CRM_DISPATCH_ARMED checklist as
   executable procedure.
 - ~~Per-business context skills (`dr`, `nrpg`, `ccw`, `carsi`, `ato`,
-  `restore`)~~ — done; see "Per-business context skills" above.
+  `restore`)~~ — done; see "Per-business context pointers" above.
 
 ## Maintenance
 
