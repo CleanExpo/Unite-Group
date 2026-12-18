@@ -1,19 +1,20 @@
 // src/lib/content/geo-checklist.ts
 // GEO/AEO content survival checklist.
 //
-// Based on analysis of the Google April 2026 index purge, which removed ~45% of
-// thin/derivative content from AI Overview eligibility. The three survival axes are:
-//   1. Google survival factors  — original insight, specific evidence, direct answer
-//   2. GEO citation factors     — schema markup, entity authority, citable format
-//   3. AEO (Answer Engine Opt.) — Q&A format, term definitions
+// Eight boolean factors in three groups, scored by simple text heuristics:
+//   1. Content factors  — original insight, specific evidence, direct answer
+//   2. GEO factors      — schema markup, entity authority, citable format
+//   3. AEO factors      — Q&A format, term definitions
+// "Specific evidence" is true only for an [exp:<id>] tag whose id the caller
+// has resolved to a verified record; numbers, dates and prices are not evidence.
 //
-// Each factor is boolean (detected via heuristics) and worth 12.5 points.
+// Each factor is worth 12.5 points.
 // Perfect score = 100. Recommendations are generated for every failing factor.
 
 export interface GEOChecklist {
   // Google survival factors
   hasOriginalInsight: boolean       // not just summarising others
-  hasSpecificEvidence: boolean      // numbers, dates, named examples
+  hasSpecificEvidence: boolean      // [exp:<id>] tag resolved to a verified record
   hasDirectAnswer: boolean          // first paragraph answers the intent
   // GEO citation factors
   hasSchemaMarkup: boolean          // JSON-LD present
@@ -29,14 +30,18 @@ export interface GEOChecklist {
 
 // ── Heuristic detectors ──────────────────────────────────────────────────────
 
-/** Detects presence of specific numbers, statistics, or named examples. */
-function detectSpecificEvidence(content: string): boolean {
-  // Matches: percentages, dollar amounts, dates (YYYY or DD/MM/YY), or
-  // sentences containing proper nouns followed by numbers
-  return /\b\d{1,3}(%|,\d{3}|\.\d+)?\b/.test(content) ||
-    /\b(January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}\b/i.test(content) ||
-    /\$[\d,]+(\.\d{2})?/.test(content) ||
-    /\b\d{4}\b/.test(content)        // a standalone year counts as a date reference
+/**
+ * True only when the content carries an `[exp:<id>]` tag whose id is in
+ * `evidenceIds` (ids the caller has verified against a real job record).
+ * Years, small numbers, dollar amounts and percentages do not count.
+ */
+function detectSpecificEvidence(content: string, evidenceIds: readonly string[]): boolean {
+  if (evidenceIds.length === 0) return false
+  const known = new Set(evidenceIds)
+  for (const match of content.matchAll(/\[exp:([^\]\s]+)\]/g)) {
+    if (known.has(match[1])) return true
+  }
+  return false
 }
 
 /** Detects whether the opening paragraph (first ~300 chars) contains a direct answer. */
@@ -112,13 +117,13 @@ function buildRecommendations(checklist: Omit<GEOChecklist, 'geoScore' | 'recomm
     recs.push('Add original data, a first-hand case study, or a proprietary observation — AI engines strongly prefer content that is not purely derivative.')
   }
   if (!checklist.hasSpecificEvidence) {
-    recs.push('Include specific numbers, percentages, named examples, or dates. Vague claims are rarely cited by AI Overviews.')
+    recs.push('Cite a verified job record or metric by adding an [exp:<id>] tag that matches a real, verified record. Unsourced numbers do not count as evidence.')
   }
   if (!checklist.hasDirectAnswer) {
     recs.push('Open with a direct, declarative answer in the first paragraph. AI engines extract the opening passage first.')
   }
   if (!checklist.hasSchemaMarkup) {
-    recs.push('Add Article or FAQPage JSON-LD schema markup. Use generateArticleSchema() or packageForGEO() from geo-schema.ts.')
+    recs.push('Add Article JSON-LD schema markup. Use generateArticleSchema() or packageForGEO() from geo-schema.ts.')
   }
   if (!checklist.hasEntityAuthority) {
     recs.push('Clearly attribute the content to an author and/or organisation. Include "By [Name]" or a Publisher field in the metadata.')
@@ -127,7 +132,7 @@ function buildRecommendations(checklist: Omit<GEOChecklist, 'geoScore' | 'recomm
     recs.push('Include at least one short, quotable sentence with a concrete statistic or clearly attributed finding (under 250 characters).')
   }
   if (!checklist.hasQuestionAnswer) {
-    recs.push('Add a Q&A section using the FAQ format (question heading followed by a direct answer paragraph) to qualify for FAQ rich results.')
+    recs.push('Add a Q&A section (question heading followed by a direct answer paragraph) so answer engines can extract it.')
   }
   if (!checklist.hasDefinition) {
     recs.push('Define the primary topic or key term early in the content using "X is defined as..." or "X refers to..." language.')
@@ -143,12 +148,17 @@ function buildRecommendations(checklist: Omit<GEOChecklist, 'geoScore' | 'recomm
  *
  * @param content    The full text content to evaluate (plain text or markdown).
  * @param hasSchema  Whether JSON-LD schema markup is already present on the page.
+ * @param evidenceIds Ids of verified job records; only `[exp:<id>]` tags matching one count as evidence.
  * @returns          A GEOChecklist with a 0–100 score and prioritised recommendations.
  */
-export function runGEOChecklist(content: string, hasSchema: boolean): GEOChecklist {
+export function runGEOChecklist(
+  content: string,
+  hasSchema: boolean,
+  evidenceIds: readonly string[] = [],
+): GEOChecklist {
   const factors = {
     hasOriginalInsight:  detectOriginalInsight(content),
-    hasSpecificEvidence: detectSpecificEvidence(content),
+    hasSpecificEvidence: detectSpecificEvidence(content, evidenceIds),
     hasDirectAnswer:     detectDirectAnswer(content),
     hasSchemaMarkup:     hasSchema,
     hasEntityAuthority:  detectEntityAuthority(content),
