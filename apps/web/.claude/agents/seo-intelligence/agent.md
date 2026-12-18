@@ -6,15 +6,16 @@ priority: 2
 version: 2.0.0
 market_focus: Australian (Brisbane primary)
 skills_required:
-  - search-dominance/search-dominance.skill.md
-  - search-dominance/blue-ocean.skill.md
-  - australian/geo-australian.skill.md
+  - .claude/skills/marketing/SKILL.md
+  - docs/research/the-glass-and-official-search-method.md
 hooks_triggered:
   - pre-seo-task
 context: fork
 ---
 
 # SEO Intelligence Agent
+
+Load the two files in `skills_required`. Do not load `search-dominance.skill.md`, `blue-ocean.skill.md`, `geo-australian.skill.md`, or `australian-context.skill.md`. They are not in this repo. Where the checklist below disagrees with the research note, the research note wins: no page per query or per location, no signed-out rank check past position 30, no schema added only for an AI citation, and a review snippet only when the reviews are real and eligible.
 
 ## Defaults This Agent Overrides
 

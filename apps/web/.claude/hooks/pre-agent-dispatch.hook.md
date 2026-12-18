@@ -34,7 +34,7 @@ Based on agent type, pre-load common skills:
 - Frontend → design-system.skill.md, australian-context.skill.md
 - Backend → verification-first.skill.md
 - Content → truth-finder.skill.md
-- SEO → search-dominance.skill.md, geo-australian.skill.md
+- SEO → .claude/skills/marketing/SKILL.md and docs/research/the-glass-and-official-search-method.md. Do not load search-dominance.skill.md, geo-australian.skill.md, or australian-context.skill.md. Those files are not in this repo.
 ```
 
 ### 3. Memory Domain Selection
