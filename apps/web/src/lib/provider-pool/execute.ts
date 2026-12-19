@@ -37,7 +37,7 @@ export const DEFAULT_MODEL: Partial<Record<ProviderId, string>> = {
   openai: 'gpt-4o-mini',
   minimax: 'MiniMax-Text-01',
   openrouter: 'openai/gpt-4o-mini',
-  gemini: 'gemini-2.0-flash',
+  gemini: 'gemini-3.8-flash',
 }
 
 export type ExecuteChatResult =
