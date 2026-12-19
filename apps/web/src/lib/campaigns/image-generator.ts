@@ -1,6 +1,6 @@
 // src/lib/campaigns/image-generator.ts
 // Generates branded marketing images using Gemini's image generation models.
-// Uses gemini-2.0-flash-preview-image-generation (Nano Banana 2) for standard posts.
+// Uses gemini-3.1-flash-image (Nano Banana 2) for standard posts.
 // Falls back to graceful stub if image generation is unavailable.
 
 import { getGeminiClient } from '@/lib/ai/gemini-client'
@@ -14,7 +14,7 @@ import type { SocialPlatform } from '@/lib/integrations/social/types'
 // ─── Models ──────────────────────────────────────────────────────────────────
 
 // Nano Banana 2 — fast, cost-effective ($0.04/image)
-const IMAGE_MODEL = 'gemini-2.0-flash-preview-image-generation'
+const IMAGE_MODEL = 'gemini-3.1-flash-image'
 
 // ─── Main Generator ───────────────────────────────────────────────────────────
 
