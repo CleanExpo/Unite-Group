@@ -7,8 +7,8 @@ Sign in
 Sign up
 Repository navigation
 Releases
-Hermes Agent canary canary.20261130T065826Z-v0.23.5
-Hermes Agent canary canary.20261130T065826Z-v0.23.5
+Hermes Agent canary canary.20261219T064340Z-v1.0.7
+Hermes Agent canary canary.20261219T064340Z-v1.0.7
 Pre-release
 Pre-release
 Compare
@@ -18,13 +18,13 @@ Filter
 View all tags
 github-actions
 released this
-30 Nov 08:27
+19 Dec 07:24
 Immutable
 release. Only release title and notes can be modified.
-canary.20261130T065826Z-v0.23.5
-14c58b5
-Hermes Agent v0.23.5+canary.20261130T065826Z (canary.20261130T065826Z-v0.23.5)
-Release Date: November 30, 2026
+canary.20261219T064340Z-v1.0.7
+62d8d85
+Hermes Agent v1.0.7+canary.20261219T064340Z (canary.20261219T064340Z-v1.0.7)
+Release Date: December 19, 2026
 Downloads
 Hermes Desktop
 OS
@@ -35,10 +35,10 @@ Apple Silicon (M-series)
 DMG
 Windows
 x86 (64-bit)
-MSIX
+MSIXBUNDLE (manual install and updates)
 Windows
 ARM (arm64 / aarch64)
-MSIX
+MSIXBUNDLE (manual install and updates)
 Native install/chat smoke
 Download availability is independent of smoke status. Each result covers all native legs in that format group. Diagnostic Linux AppImage install/chat smokes run independently of the required table below; unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
 Packages
@@ -49,424 +49,65 @@ Windows MSIX (arm64)
 Passed
 Windows MSIX (x64)
 Passed
-🐛 Bug Fixes
-Tools): a plugin tool in a core toolset no longer turns that toolset on ( 14c58b59 ) — @alt-glitch
-👥 Contributors
-Thank you to everyone who contributed to this release!
-@alt-glitch (1 commit)
-Full Changelog : canary.20261129T161541Z-v0.23.5...canary.20261130T065826Z-v0.23.5
-Contributors
-alt-glitch
-Assets
-3
-Loading
-Hermes Agent canary canary.20261129T161541Z-v0.23.5
-Hermes Agent canary canary.20261129T161541Z-v0.23.5
-Pre-release
-Pre-release
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-github-actions
-released this
-29 Nov 17:32
-Immutable
-release. Only release title and notes can be modified.
-canary.20261129T161541Z-v0.23.5
-4b88664
-Hermes Agent v0.23.5+canary.20261129T161541Z (canary.20261129T161541Z-v0.23.5)
-Release Date: November 29, 2026
-Downloads
-Hermes Desktop
-OS
-Architecture
-Download
-macOS
-Apple Silicon (M-series)
-DMG
-Windows
-x86 (64-bit)
-MSIX
-Windows
-ARM (arm64 / aarch64)
-MSIX
-Native install/chat smoke
-Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
-Packages
-Smoke status
-macOS DMG + ZIP (arm64)
-Passed
-Windows MSIX (arm64)
-Passed
-Windows MSIX (x64)
-Passed
 ✨ Features
-Catalog): update OpenMail to 0.3.3 for multiple recipients ( e4940b39 ) — @KOnaitis
-🐛 Bug Fixes
-Loop): a stopped or replaced loop drops its queued tick; claim the tick in one compare-and-set write ( e07b5baf )
-One cache deadline per viewer, a fresh Desktop clock, and room for the widest countdown ( 05dea0ff )
-Expiry): start token lifetimes when acquisition begins ( d9cf4a22 )
-Slash): a folded plugin name is access-gated and never read from a stale cache ( 5d15acdd )
-Desktop): an off-route credits clear withdraws only its own session's claim on the shared toast ( 6b55c16b )
-🧪 Tests
-Slack): /hermes heartbeat|hb|proactive stays the retired command on input ( 0e389af6 )
-Tui_gateway): drain the fake owner socket continuously ( 438b87c7 )
-Tui_gateway): pin the history-less resume through a real socket ( bffb5d3e )
-Releases): pin the Linux recorder's own identity refusals ( dfcc6c9e ) — @BearHuddleston
-🏗️ Infrastructure
-Plugin-catalog): bump kiwi-shopping to v1.3.2 (pin @harrylabsj/kiwi@0.12.40) ( 4b886647 ) — @harrylabsj
-📦 Other Changes
-Pin OpenMail 0.3.4 and declare the folder tools ( 2fae79d0 ) — @KOnaitis
-👥 Contributors
-Thank you to everyone who contributed to this release!
-@KOnaitis (2 commits)
-@harrylabsj (1 commit)
-@BearHuddleston (1 commit)
-Full Changelog : canary.20261129T064533Z-v0.23.5...canary.20261129T161541Z-v0.23.5
-Contributors
-KOnaitis, harrylabsj, and BearHuddleston
-Assets
-3
-Loading
-4 people reacted
-Hermes Agent canary canary.20261129T064533Z-v0.23.5
-Hermes Agent canary canary.20261129T064533Z-v0.23.5
-Pre-release
-Pre-release
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-github-actions
-released this
-29 Nov 07:49
-Immutable
-release. Only release title and notes can be modified.
-canary.20261129T064533Z-v0.23.5
-1e2d7ce
-Hermes Agent v0.23.5+canary.20261129T064533Z (canary.20261129T064533Z-v0.23.5)
-Release Date: November 29, 2026
-Downloads
-Hermes Desktop
-OS
-Architecture
-Download
-macOS
-Apple Silicon (M-series)
-DMG
-Windows
-x86 (64-bit)
-MSIX
-Windows
-ARM (arm64 / aarch64)
-MSIX
-Native install/chat smoke
-Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
-Packages
-Smoke status
-macOS DMG + ZIP (arm64)
-Passed
-Windows MSIX (arm64)
-Passed
-Windows MSIX (x64)
-Passed
-✨ Features
-Releases): add Linux AppImage feed planner, admission gate, and R2 prune protection ( ce7373ed ) — @BearHuddleston
-Ci): add diagnostic Linux AppImage install-and-chat bundle smoke ( 4e812017 ) — @BearHuddleston
-Plugin-catalog: add wecom (official, default; formerly core) ( 3a48e240 )
-Plugin-catalog): add google-meet and teams-pipeline ( 4dbb33b9 )
-Catalog: add weixin (official, default) for the Weixin move out of core ( 00f01917 )
+Desktop): preview and save custom accent colors in onboarding and Appearance ( 49497686 ) — @austinpickett
+Desktop): tint background artwork and thumbnails with the selected accent ( 19f5fd67 ) — @austinpickett
+Desktop): open sidebar actions from the header and show live shortcuts ( 6d73f277 ) — @austinpickett
+Desktop): drag the tool panel closed without losing its width ( 4ac5da16 ) — @austinpickett
+Models): add google/gemini-helium to OpenRouter curated list ( d1db4d7a ) — @unsupportedpastels
+Gemini): add Gemini Helium and its minimal thinking floor ( d22452b0 ) — @unsupportedpastels
+Persistence): add SessionMaintenance.session_change_window, the change watcher's one-snapshot read ( 2bc632ed ) — @yoniebans
 🔧 Improvements
-Desktop): share AppImage payloadCopyKey and mountTypeFor helpers with smoke driver ( 61c66f74 ) — @BearHuddleston
-Plugins): a selection read parses each unchanged plugin manifest once, not once per home ( c017a73a )
+Desktop): separate header controls from the pane tree ( 5a6f02df ) — @austinpickett
+Desktop): cut multi-pane GPU backdrop blur, box-shadow repaints, and hidden-tab animations ( #166313 ) ( #166313 ) — @ghgoodreau
+Tui): read session-change windows through the storage interface ( 64d2e982 ) — @yoniebans
+Gateway): skip Markdown link scanning in chunks without an opening bracket ( 58f56959 )
 🐛 Bug Fixes
-Pm): bound ELF RUNPATH span to PT_LOAD and preserve read-only mode ( 67b0134d ) — @BearHuddleston
-Pm): report a damaged ELF as one, sign only on a Mac host ( 6667562e ) — @erosika
-Agent): a withheld tool keeps the "does not exist" wording ( 574ba161 )
-Slash): local /platforms pause|resume refuse with where to send them; old names out of guidance text ( b08c37ff )
-Slash commands are offered and described only where they work ( 1986a7b8 )
-Gateway): a platform the background default install brings up says so, not 'next start' ( 22abc8b2 )
-Pm): keep the every-version read when a pin's exact version isn't cached ( 4578b4b7 ) — @BearHuddleston
-Feishu-move): rebase onto the left_core_migration package ( 941f55a5 )
-Left-core): a profile with the plugin already placed still hears what changed for it ( 9a3495f9 )
-Qqbot-move): rebase onto the left_core_migration package ( d7333962 )
-Qqbot-move): rebase onto main after the Weixin removal ( 75e0da5f )
-Left-core): a tree the default installer left unfinished is owed, not installed ( a1c5cbb3 )
-Cron): a moved platform's home env var does not depend on any in-memory registration ( 402b09ef )
-Delegation): left-core preset read once; an MCP alias named hermes-* grants no built-in toolset ( 8f0dcc26 )
-Webhook): home lookup for an unloaded moved platform names the install ( e927ee34 )
-Cron): bare moved-platform destination reads its home via the primary's registration ( 14ad196f )
-Config): key loaded plugin env names by hermes_home_key ( 6f518693 )
-Api-server): drop orphaned include_editorial kwarg from /v1/skills ( 177e48f3 ) — @salch-cred
-Mcp): keep connect backoff for the TUI config watcher's reload.mcp ( fdfafeb3 )
-Cron): treat quoted preflight markers as agent evidence ( aed2a933 ) — @itsflownium
-Cron): classify agent-declared failure incidents by source ( 26f32978 ) — @itsflownium
-Pm): a left-core plugin disabled under either name adds no dependencies ( a46af949 )
-Left-core): say what host isolation costs the moved Meet/Teams plugins ( d7ec89ed )
-Plugin-catalog): keep saved-name lookups exact; alias only what a user types ( 82fbf898 )
-Outbound): send-only mode keeps the platform's own config and needs all_sends ( 9c63bf56 )
-Left-core): DingTalk is installed for homes that ran it, a newer home is told the command ( 8a912f5c )
-Memory): hermes update installs provider code only for a former core provider, and unattended only under allow_lazy_installs ( da1073f4 )
-Config): /reload still clears a deleted ByteRover/RetainDB key ( 0548c7d0 )
-Catalog): pin ByteRover and RetainDB to fbb1baf; require Hermes >=0.22.0 ( 94032c1d )
-Gateway): the loader's fallback keeps no half-merged YAML blocks ( 1af4b0e1 )
-Gateway): stamp all idle session.info publishers and preserve custom provider identity ( dea09b1e ) — @BearHuddleston
-📚 Documentation
-Releases): stop saying Linux AppImages have no updater feed ( 1e2d7cec ) — @BearHuddleston
-🧪 Tests
-Utf-8-sig read and lint spacing in the new surface tests ( 3107ff67 )
-Plugin-identity): pass the default's name to _attempt, as the installer does ( c4e22b05 )
-Sweep session-scoped config.get keys against the contract on both owners ( 8940ccd3 )
-Plugins): the bundled-platform tool exemption is pinned on Discord, which stays in core ( ff7ac798 )
-Delegation): retired hermes-qqbot parent grants terminal/web to a child ( 18105b9e )
-Trim selected-provider auth tests to invariants ( a35dada5 )
-Kanban): trim the dir-child project tests to two invariants ( 52263ce7 )
-Desktop): drain on Node's own timer so a stu...
+Voice): progress lines on an unchanged status back off instead of repeating every 20 s ( 62d8d852 )
+Cloud): judge bots in a child process; keep a replay's own upload; resumed sign-ins ( c5a3860d )
+Gateway): an unserved member home pauses its queued turn instead of cancelling it ( f27b8303 )
+Cron): staged commit keeps best-effort hash persistence; an edited-source recheck stages too ( 8b873403 )
+Cron): stale monitor commits end the run; finished rows win; the probe echoes a nonce ( 0d9126b5 )
+Update): bound the icacls fallback by the repair's deadline too ( 93eed3ea ) — @ikashana
+Secrets): one profile's slow vault pull never stalls another profile's scope ( 8b834934 )
+Desktop): derive custom accent ink against tinted selections ( 6a2cd82e ) — @austinpickett
+Desktop): discard incomplete custom accent previews on close ( d4e6087e ) — @austinpickett
+Desktop): use Tip instead of native title on custom accent swatch ( 1ea396b9 ) — @austinpickett
+Gateway): keep Codex home files out of replies and uploads ( a4497700 ) — @c2h5oh
+Desktop): put the primary button on the far right across Redesign and onboarding (HADESK-1084) ( #172792 ) ( #172792 ) — @ghgoodreau
+Agent): reject stale reachability; the check at the limit still decides ( ec0e6f89 ) — @kshitijk4poor
+Profiles): refuse saved approvals in redacted shared configs ( 3956897d ) — @c2h5oh
+Gateway): a secondary platform with nothing to install never waits for a background install ( 5023da59 )
+Gateway): a deferred install's verdict is passed to its adapter build, never left on the runner ( 552d168c )
+Pm): pin explicit repair through cmd_repair under disabled lazy installs ( e4cf8a79 )
+Pm): mark unfinished dependency generations ( 7548b67b ) — @gky051224
+Pm): reclaim interrupted dependency builds without waiting a day ( ecac88bc ) — @gky051224
+Browser): import the profile env builder at module top, drop the unused desktop import ( 88d27ef8 )
+Browser): resolve the harness home from the profile env, never a second Bot Desktop read ( 149ee7e9 )
+Cli): a contract refusal's rejected field names reach the error copy ( 5d4191cb )
+Gateway): a threaded Slack channel key keeps its thread_ts; pin the ledger and auto-resume routes ( 057305f7 )
+Desktop): drop nothing when no stored row is really shared ( 9ef8bf54 )
+Agent): a prune's held rows travel as identity and digest, not their full body ( bad31f93 )
+Computer-use): the pinned-daemon start shares one 15 s budget with its probes ( 348b8a9d )
+Gateway): migrate-backends reads the systemd manager environment with the same decoder ( f04a3f38 )
+Pm): a pre-record seed moves core's pins only as far as plugins allow ( d14b55b5 )
+Sessions): stamp a compaction summary before the rows cloned after it ( 4d2dc3e7 )
+Browser): show the agent_helpers.py browser_exec imports in its approval ( 142d8740 )
+Plugins): unlink broken user aliases behind bundled namesakes ( 2527a4aa ) — @c2h5oh
+Plugins): match broken installs under a linked home or plugins directory ( 55163af7 ) — @c2h5oh
+Plugins): clear removed settings by installed key ( 093f24f9 ) — @c2h5oh
+Plugins): keep masked installed folders in maintenance lookups ([ 82b9d111 ]( 82b9d1110 ...
 Read more
 Contributors
-zombopanda, kvnloo, and 9 other contributors
-Assets
-3
-Loading
-7 people reacted
-Hermes Agent v0.23.5
-Hermes Agent v0.23.5
-Latest
-Latest
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-teknium1
-released this
-28 Nov 03:20
-Immutable
-release. Only release title and notes can be modified.
-v0.23.5
-a428f53
-Hermes Agent v0.23.5
-Release Date: November 27, 2026
-Patch release. This tag rolls up the ~338 PRs merged since v0.23.4 into a stable release for the GitHub release (CLI and installers), the Microsoft Store app, Docker and Hermes Cloud. Full curated notes for this window ship with v0.24.0.
-About this release
-Measured at commit a428f5344f77 , the window since v0.23.4 contains 1,262 non-merge commits across 1,146 changed files (+57,989 / −5,346), 338 merged PRs and 92 closed issues .
-Also in the window, undocumented here on purpose: the CLI and TUI support the OSC 7577 program resume protocol, idle gateway chats compact in the background on every route, read_file tails with a negative offset and lists directories, search_files says when a content search is the whole answer, a bounded default-plugins preflight before the local gateway starts (Desktop, Docker and CLI), plugin OAuth entries that can pin their redirect URI, the Solstice provider moved to the stateless Interactions API, new plugin API surfaces (turn origin, how a session was created, cron scheduling, gateway silence helpers), the dashboard's "your dashboard is moving" notice, raw arrow keys working in the sessions and plugins pickers, and a long series of fixes that keep plugin work bound to the right profile when a profile is renamed, moved or removed.
-Full curated release notes for this window ship with v0.24.0 , which will document everything from v0.23.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
-Updating
-Microsoft Store app: updates through the Store.
-Desktop app installed from the installer (.exe / .dmg): no change in this release; it updates with the next bundled release.
-CLI: hermes update , or re-run the installer one-liner.
-Docker / Hermes Cloud: nousresearch/hermes-agent:stable (or :latest ).
-Full Changelog : v0.23.4...v0.23.5
-Assets
-3
-Loading
-35 people reacted
-Hermes Agent canary canary.20261128T064458Z-v0.23.5
-Hermes Agent canary canary.20261128T064458Z-v0.23.5
-Pre-release
-Pre-release
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-github-actions
-released this
-28 Nov 07:57
-Immutable
-release. Only release title and notes can be modified.
-canary.20261128T064458Z-v0.23.5
-d71a657
-This commit was created on GitHub.com and signed with GitHub’s verified signature .
-GPG key ID: B5690EEEBB952194
-Verified
-Learn about vigilant mode .
-Hermes Agent v0.23.5+canary.20261128T064458Z (canary.20261128T064458Z-v0.23.5)
-Release Date: November 28, 2026
-Downloads
-Hermes Desktop
-OS
-Architecture
-Download
-macOS
-Apple Silicon (M-series)
-DMG
-Windows
-x86 (64-bit)
-MSIX
-Windows
-ARM (arm64 / aarch64)
-MSIX
-Native install/chat smoke
-Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
-Packages
-Smoke status
-macOS DMG + ZIP (arm64)
-Passed
-Windows MSIX (arm64)
-Passed
-Windows MSIX (x64)
-Passed
-✨ Features
-Desktop): run 120s default-plugins preflight before local gateway and pause renderer boot timer ( 2c5b8d4d ) — @unsupportedpastels
-Docker): run bounded default-plugins preflight in stage2-hook.sh ( 8537fa24 ) — @unsupportedpastels
-Plugins): add bounded default-plugins preflight, detached ensure handoff, and non-blocking CLI recheck ( 3fb80357 ) — @unsupportedpastels
-Pm,ci): skip venv rebuild for core-satisfied plugins and lint default catalog entries ( e4e693f9 ) — @unsupportedpastels
-🔧 Improvements
-Desktop): give the AppImage client its own deps type ( ee7a38e3 ) — @BearHuddleston
-🐛 Bug Fixes
-Desktop): report no update when an AppImage apply finds none ( cc780589 ) — @BearHuddleston
-Pm): the refresh fallback records a stale stamp so the selection rebuilds once its cause clears ( c2b4337d ) — @IAvecilla
-Pm): a failed refresh check boots the image environment, never the previous generation ( c9a9b665 ) — @IAvecilla
-Docker): an image upgrade no longer fills the data volume rebuilding the image's own extras ( 61db459d ) — @IAvecilla
-Cli): resume a source launch through this install's own command ( 30bff5e4 ) — @kshitijk4poor
-Credential-pool): name a credential-wide Anthropic bench in its error, and gate aux by the requested model ( 32877ea7 ) — @kshitijk4poor
-Pm): read installed git directly and mark new Windows tests for Windows CI ( dfba8ce6 ) — @unsupportedpastels
-Pm): prepend installed git to PATH in managed_environment ( ab7e0f33 ) — @unsupportedpastels
-Plugins): mark ambiguous card results as uncertain ( 67c06749 ) — @victor-kyriazakos
-Dashboard-auth): a sign-in started on another host completes on the configured public URL ( 1ff7b194 ) — @IAvecilla
-Credential-pool): a spent plan window reads as a rate limit on every surface ( 2c8c70f3 ) — @kshitijk4poor
-Gateway-migrate): deduplicate system launchd check and record unknown stop state ( 1d15aad1 ) — @unsupportedpastels
-Gateway-migrate): quote launchd recovery commands and handle edge states ( 39afb63b ) — @unsupportedpastels
-Desktop): keep an AppImage path that already has the download's name ( e46007af ) — @BearHuddleston
-📚 Documentation
-Catalog): document default: true foreground preflight, CLI recheck, and fail-open behavior ( 4b44cd08 ) — @unsupportedpastels
-🧪 Tests
-Plugins): share the dashboard moved-home tests' setup ( 7e8980cf ) — @BearHuddleston
-Pm): pin the rebuild headroom once the uv cache is merged; document the restart fallback ( b03f0e16 ) — @IAvecilla
-Ci): run the symlinked temp dir render test on Linux only ( 6480cb87 ) — @BearHuddleston
-Pm): cover plugin publication recovery through long_root ( d728e406 ) — @unsupportedpastels
-Dashboard-auth): pin the desktop start, the Webapp's own public URL and the first forwarded host ( 326540ab ) — @IAvecilla
-Gateway): auth fixtures start sign-in on the public host, as the proxy in front forwards it ( 4c6f80d9 ) — @IAvecilla
-🏗️ Infrastructure
-Contributors): map basil.dog@outlook.com to freqyfreqy ( bea751bb ) — @kshitijk4poor
-📦 Other Changes
-Style(tests): separate card overlay fixtures ( 539f0937 ) — @victor-kyriazakos
-Plugin-catalog: bump memtomem to 0.1.29 (memtomem 0.7.14) ( 337903ee ) — @memtomem
-👥 Contributors
-Thank you to everyone who contributed to this release!
-@unsupportedpastels (12 commits)
-@IAvecilla (7 commits)
-@BearHuddleston (6 commits)
-@kshitijk4poor (4 commits)
-@victor-kyriazakos (2 commits)
-@memtomem (1 commit)
-@kvnloo (1 commit)
-Full Changelog : canary.20261127T064803Z-v0.23.4...canary.20261128T064458Z-v0.23.5
-Contributors
-kvnloo, IAvecilla, and 5 other contributors
+rewbs, austinpickett, and 29 other contributors
 Assets
 3
 Loading
 6 people reacted
-Hermes Agent canary canary.20261125T064800Z-v0.23.4
-Hermes Agent canary canary.20261125T064800Z-v0.23.4
-Pre-release
-Pre-release
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-github-actions
-released this
-25 Nov 08:02
-Immutable
-release. Only release title and notes can be modified.
-canary.20261125T064800Z-v0.23.4
-2435384
-Hermes Agent v0.23.4+canary.20261125T064800Z (canary.20261125T064800Z-v0.23.4)
-Release Date: November 25, 2026
-Downloads
-Hermes Desktop
-OS
-Architecture
-Download
-macOS
-Apple Silicon (M-series)
-DMG
-Windows
-x86 (64-bit)
-MSIX
-Windows
-ARM (arm64 / aarch64)
-MSIX
-Native install/chat smoke
-Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
-Packages
-Smoke status
-macOS DMG + ZIP (arm64)
-Passed
-Windows MSIX (arm64)
-Passed
-Windows MSIX (x64)
-Passed
-✨ Features
-Plugin-catalog): pin solverforge-workbench at 16d5016 (0.3.0) ( d679d325 ) — @blackopsrepl
-Plugin-catalog): pin solverforge-workbench at 3b0a79d (0.2.5) ( 32b4c22a ) — @blackopsrepl
-Plugin-catalog): list SolverForge Workbench ( a08c689a ) — @blackopsrepl
-Plugin-catalog): add chinadoccheck plugin ( 45c5e873 ) — @AbigailDavised
-Plugin-catalog): bump hermes-next-steps to 1.1.6 ( 78eb9591 ) — @apoapostolov
-Plugin-catalog): add phone-bud ( bb3a2cc5 ) — @cshape
-Plugin-catalog): update hermes-warden to 0.1.6 ( 17b100a2 ) — @pedroberaldo87
-Plugin-catalog: add igni ( 5e145f5b ) — @LangerSword
-Plugin-catalog): yandex-alice cover image, pin 5188f01 ( 78b2ca62 ) — @IvanovPetrE
-Catalog): add AgentRouter competitor research plugin ( 2ec7fe88 ) — @charly-jingan
-Plugin-catalog): add 0g-provider ( 9a65342b ) — @dragon888code
-Plugin-catalog): add olostep ( ad8efa8b ) — @Olostep-devs
-Catalog): add deapi-provider ( 7b8e82b2 ) — @dawidope
-Dial to the plugin catalog ( 728bb611 ) — @yotam-dial
-Plugin-catalog: add memory-fit ( cde3ebc7 ) — @trilu
-Plugin-catalog): add AirPrompter (saved prompts and workflows, hosted MCP) ( ea45834c ) — @lexerio-seth
-Plugin-catalog): senpi pins senpi-plugin@cd828b6 (0.5.1) ( 1a98d3d9 ) — @betashop
-Plugin catalog entry: gpu-monitor ( 02c5734d ) — @Lazzdaycod
-Plugin-catalog): add hermes-declines 0.1.0 ( 7131e35b ) — @percyhendrux123-prog
-Plugin-catalog): add crowdwisdom-mcp ( 114fb6a4 ) — @CrowdWisdomTradingx402
-Plugin-catalog): add allscale ( 995f16dc ) — @slucifersz
-Plugin-catalog): add url-date-slash-restore plugin ( 34153ad4 ) — @Harry-2546
-Catalog): add me-action ( c750c28d ) — @claudieclaw
-Plugin-catalog): add venice plugin ( 1d78b34d ) — @joshua-mo-143
-Plugin-catalog): add palisade (email authentication, hosted MCP) ( df6b5355 ) — @samuelchenardlovesboards
-Plugin-catalog): add linux-notify plugin ( e494c539 ) — @codepilots
-Catalog): add bf16-provider (bf16.ai uncensored model provider) ( b72e89bc ) — @FiendSaws
-Plugins): bump rh-preflight to 0.5.17 ( 3c43368c ) — @quotumorg
-Plugin-catalog): add agentinbox plugin ( df29b2f3 ) — @LetItRock
-Plugin-catalog: add bark (Bark iOS push notifications) ( df4ea055 ) — @Randool
-Plugin-catalog: add gmat-mx (hosted MCP, GMAT facts for Mexico) ( 00a757eb ) — @elvispaul7
-Plugin-catalog): add chinamedscheck plugin ( 754991c0 ) — @AbigailDavised
-Catalog): bump zerosignal to v0.2.0 ( 1a07ffc8 ) — @pbennett
-Plugin-catalog): pin hermes-scout to v0.4.0 ( 31a9f99b ) — @Shizoqua
-Plugin-catalog: add offline-zim (search and read local ZIM libraries) ( a5d0c5d1 ) — @nftpoetrist
-Plugin-catalog: add trismegistus ( 7c50200f ) — @jrcruciani
-Plugin-catalog: add ficelle-compression ( 45254342 ) — @TheBlueHouse75
-Catalog): update Subnano to 0.3.71 ( d30ca8ae ) — @madsb
-Plugin-catalog: add delegation-gate ( c4c284d0 ) — @kenpritchard
-Plugin-catalog): add vaultwarden-secret-source ( 339141db ) — @natlift
-Plugin-catalog): add repeat-pause 0.1.0 ( b81a7d1e ) — @percyhendrux123-prog
-Plugin-catalog): add run-receipts 0.1.0 ( afa5c991 ) — @percyhendrux123-prog
-Plugin-catalog: add right-suite ( f43a6356 ) — @alichherawalla
-Plugin-catalog): add hermes-wavespeed ( 39ca68b3 ) — @chengzeyi
-Catalog): pin fastpath to tested commit ( 5e4d9727 ) — @siavashmirtaheri
-Catalog: add fastpath context-diet plugin ( 059cddfa ) — @siavashmirtaheri
-Galaxymem to plugin catalog ( 6e62c2d1 ) — @k1ng0mar
-Catalog: add hermes-roi (ROI — Return on Intelligence) ( 93f63195 ) — @JZarkcn
-Catalog: add bot-dashboard 1.3.0 ( d7793512 ) — @trookish
-Plugin-catalog: add wigoo ( aea7866c ) — @youssbim
-Deepseek-meter to the plugin catalog ( ec2bc36c ) — @samieshmil-blip
-Hermes-habitica to the plugin catalog ([ ab91c4aa ]( ab91c ...
-Read more
-Contributors
-neoromantic, pbennett, and 123 other contributors
-Assets
-3
-Loading
-10 people reacted
-Hermes Agent v0.23.4
-Hermes Agent v0.23.4
+Hermes Agent v1.0.7
+Hermes Agent v1.0.7
+Latest
+Latest
 Compare
 Choose a tag to compare
 Sorry, something went wrong.
@@ -474,30 +115,44 @@ Filter
 View all tags
 teknium1
 released this
-24 Nov 08:17
+18 Dec 07:05
 Immutable
 release. Only release title and notes can be modified.
-v0.23.4
-8fc0374
-Hermes Agent v0.23.4
-Release Date: November 23, 2026
-Patch release. This tag rolls up the ~229 PRs merged since v0.23.3 into a stable release for the GitHub release (CLI and installers), the Microsoft Store app, Docker and Hermes Cloud. Full curated notes for this window ship with v0.24.0.
+v1.0.7
+364f658
+Hermes Agent v1.0.7
+Release Date: December 17, 2026
+Patch release. This tag rolls up the 148 PRs merged since v1.0.6 into a stable release for every channel: the desktop apps (macOS .dmg/.zip, Windows installers, Linux AppImages), the Microsoft Store app, the CLI, Docker and Hermes Cloud. Full curated notes for this window ship with v1.1.0.
+Desktop downloads
+Platform
+Installer
+macOS · Apple Silicon
+Download
+Windows · Universal
+Download
+Windows · x64
+Download
+Windows · ARM64
+Download
+Linux · x64
+Download
+Linux · ARM64
+Download
 About this release
-Measured at commit 8fc03744473 , the window since v0.23.3 contains 1,122 non-merge commits across 1,316 changed files (+96,873 / −6,703), 229 merged PRs and 281 closed issues .
-Also in the window, undocumented here on purpose: Gemini 4 Hydrogen, Neon and Carbon on Nous Portal, OpenRouter and Vertex, hermes gateway migrate --backends to move an old serve/dashboard backend onto the gateway (with a System page card in the dashboard), hermes plugins config to edit a plugin's settings from the terminal, approval cards in Desktop for a sandbox's folder and site requests, gateway clients announcing who they are so plugins can see which client sent a turn, a long run of Desktop streaming and transcript performance work, a retryable indicator for slow profile switches, hermes dashboard password without a TTY prompt, configurable skill index description length ( skills.index_desc_limit ), managed-scope config honored by security and URL-safety reads, and a large batch of new plugin-catalog entries.
-Full curated release notes for this window ship with v0.24.0 , which will document everything from v0.23.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
+Measured at commit 364f6582025d , the window since v1.0.6 contains 398 non-merge commits across 925 changed files (+34,855 / −5,160), 148 merged PRs and 32 closed issues .
+Also in the window, undocumented here on purpose: next-prompt suggestions shown as ghost text in the Desktop composer (with a setting to turn them off), faster chat opening and session switching in Desktop, Portal chat tabs led by a live status mark, Inkling 2 Mini as a local-runtime option for 16 GB GPUs and 32 GB RTX Sparks, plugins calling Nous Portal through a credentialed provider request, and client feeds read from hermes-assets first.
+Full curated release notes for this window ship with v1.1.0 , which will document everything from v1.0.0 onward: highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
 Updating
-Microsoft Store app: updates through the Store.
-Desktop app installed from the installer (.exe / .dmg): no change in this release; it updates with the next bundled release.
-CLI: hermes update , or re-run the installer one-liner.
-Docker / Hermes Cloud: nousresearch/hermes-agent:stable (or :latest ).
-Full Changelog : v0.23.3...v0.23.4
+CLI: Run hermes update , or re-run the installer one-liner.
+Docker / Hermes Cloud: Pull nousresearch/hermes-agent:stable (or :latest ) and recreate the container.
+Desktop: Use the in-app updater or download a build above. Microsoft Store installs update through the Store.
+Full Changelog: v1.0.6...v1.0.7
 Assets
 3
 Loading
-56 people reacted
-Hermes Agent canary canary.20261124T064706Z-v0.23.3
-Hermes Agent canary canary.20261124T064706Z-v0.23.3
+27 people reacted
+Hermes Agent canary canary.20261218T064609Z-v1.0.6
+Hermes Agent canary canary.20261218T064609Z-v1.0.6
 Pre-release
 Pre-release
 Compare
@@ -507,13 +162,17 @@ Filter
 View all tags
 github-actions
 released this
-24 Nov 08:06
+18 Dec 07:22
 Immutable
 release. Only release title and notes can be modified.
-canary.20261124T064706Z-v0.23.3
-b9b36c9
-Hermes Agent v0.23.3+canary.20261124T064706Z (canary.20261124T064706Z-v0.23.3)
-Release Date: November 24, 2026
+canary.20261218T064609Z-v1.0.6
+5b65d74
+This commit was created on GitHub.com and signed with GitHub’s verified signature .
+GPG key ID: B5690EEEBB952194
+Verified
+Learn about vigilant mode .
+Hermes Agent v1.0.6+canary.20261218T064609Z (canary.20261218T064609Z-v1.0.6)
+Release Date: December 18, 2026
 Downloads
 Hermes Desktop
 OS
@@ -524,12 +183,12 @@ Apple Silicon (M-series)
 DMG
 Windows
 x86 (64-bit)
-MSIX
+MSIXBUNDLE (manual install and updates)
 Windows
 ARM (arm64 / aarch64)
-MSIX
+MSIXBUNDLE (manual install and updates)
 Native install/chat smoke
-Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Diagnostic Linux AppImage install/chat smokes run independently of the required table below; unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
 Packages
 Smoke status
 macOS DMG + ZIP (arm64)
@@ -539,149 +198,517 @@ Passed
 Windows MSIX (x64)
 Passed
 ✨ Features
-Plugin-catalog): add neocore memory provider ( 3b1e7816 ) — @VincentPorquet777
+Prompt-suggestions): skip cache-write on trailing prediction prompt and tighten prompt ( 87505945 ) — @kshitijk4poor
+🔧 Improvements
+Separate command media events from dispatch and type the fork options ( 3360f51b )
+Isolate fork dispatch and attachment ownership per invocation ( bbba8198 )
 🐛 Bug Fixes
-Cron): morning brief stays read-only; setup test honours optional env ( b9b36c93 )
-Desktop): Linux presence uses input in the window, not the X11 idle clock ( 352b249f ) — @unsupportedpastels
-Desktop): release discovery barrier after populated refresh ( ff9420bd ) — @yuzilongleif-collab
-Desktop): a resume snapshot's request that names nothing does not stop the sender's cards from being restored ( 059436b9 ) — @emozilla
-Profiles): plugin cache and state writers never recreate a deleted profile home ( 31a161a6 ) — @kshitijk4poor
-🧪 Tests
-Hosted-room): exhaust two-renewal response orderings ( 523b6a20 ) — @kshitijk4poor
-🏗️ Infrastructure
-Catalog): review disclosure for anaella ( 53eeeccb )
-Catalog): review disclosure for ciphervault ( 8c0fe7fe )
-📦 Other Changes
-Plugin-catalog: bump loreconvo to 0.12.1 ( b4bacb95 ) — @labyrinth-analytics
-Plugin-catalog: bump anaella to 0.9.52 ( 59f43d99 ) — @isaacgounton
-Plugin-catalog: repin ciphervault to 0.8.2 ( 7929f4c5 ) — @samuel-1-avson
-Plugin-catalog: re-pin ciphervault to 0.8.1 ( e7acbf48 ) — @samuel-1-avson
-Neocore: pin 0.3.2 (Hermes CLI first for background facts) ( 26ce9550 ) — @VincentPorquet777
-Plugin-catalog/neocore: pin 0.3.1 (no provider keys passed to child processes) ( fbdb5252 ) — @VincentPorquet777
-Neocore 0.3.0: one memory for every harness ( cd679279 ) — @VincentPorquet777
-👥 Contributors
-Thank you to everyone who contributed to this release!
-@BearHuddleston (16 commits)
-@VincentPorquet777 (4 commits)
-@samuel-1-avson (2 commits)
-@kshitijk4poor (2 commits)
-@labyrinth-analytics (1 commit)
-@unsupportedpastels (1 commit)
-@yuzilongleif-collab (1 commit)
-@emozilla (1 commit)
-@isaacgounton (1 commit)
-Full Changelog : canary.20261123T065600Z-v0.23.3...canary.20261124T064706Z-v0.23.3
-Contributors
-emozilla, VincentPorquet777, and 7 other contributors
-Assets
-3
-Loading
-3 people reacted
-Hermes Agent canary canary.20261123T065600Z-v0.23.3
-Hermes Agent canary canary.20261123T065600Z-v0.23.3
-Pre-release
-Pre-release
-Compare
-Choose a tag to compare
-Sorry, something went wrong.
-Filter
-View all tags
-github-actions
-released this
-23 Nov 08:05
-Immutable
-release. Only release title and notes can be modified.
-canary.20261123T065600Z-v0.23.3
-249dc60
-Hermes Agent v0.23.3+canary.20261123T065600Z (canary.20261123T065600Z-v0.23.3)
-Release Date: November 23, 2026
-Downloads
-Hermes Desktop
-OS
-Architecture
-Download
-macOS
-Apple Silicon (M-series)
-DMG
-Windows
-x86 (64-bit)
-MSIX
-Windows
-ARM (arm64 / aarch64)
-MSIX
-Native install/chat smoke
-Download availability is independent of smoke status. Each result covers all native legs in that format group. Linux AppImages and unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
-Packages
-Smoke status
-macOS DMG + ZIP (arm64)
-Passed
-Windows MSIX (arm64)
-Passed
-Windows MSIX (x64)
-Passed
-✨ Features
-Release): wire commit claims into stable-release.yml with read-only native legs ( 0c55aa60 ) — @ethernet8023
-Plugin-catalog: add creatorplaybooks (unofficial community plugin) ( dd15386d ) — @1nc0gn30
-Plugin-catalog): add valetudo plugin ( d56d4c86 ) — @camescasse
-Plugin-catalog: add deny-record ( 73fadcad ) — @LangerSword
-Plugin-catalog): add polytropos-router plugin ( 8b886f1f ) — @Lil-Clanky
-Plugin-catalog): add katara memory provider ( 0ea564b6 ) — @vcastellm
-Plugin-catalog): add beeper-platform plugin ( 94e38dca ) — @clins1994
-Catalog): add Lot Map 0.2.0 community plugin ( 22e22e7d ) — @thanhduy1706
-Plugin-catalog): add utcp-bridge ( 556c5181 ) — @nftpoetrist
-Plugin-catalog: add rook-agent-utils ( f9b89e12 ) — @zColdWater
-Plugin-catalog): add stats (Hermes Stats dashboard) ( c9dda27f ) — @kvnloo
-Hermes for UniFi to the plugin catalog ( 5695f73d ) — @Anunnaki-Astronaut
-Catalog): list PipoPapo ( 1e846b49 ) — @ut0s
-Catalog: add HybridOps recovery plugin ( 26af5dbc ) — @jeleel-muibi
-Plugin-catalog): add commons ( cab1b823 ) — @Chrisyk
-Plugin-catalog): add tmux-watch ( 6d3c0f16 ) — @Dofeyna
-Plugin-catalog): add warm plugin ( 6f41f673 ) — @jasonstockman
-Plugin-catalog: add aisecuritywarden (secret source) ( 7d2e14e6 ) — @SoftDevEng
-Plugin-catalog): add quick-prompts ( 80220103 ) — @tozes
-Plugin-catalog): add oxylabs-web-api ( d7a308d4 ) — @oxy-giedrius
-Plugin-catalog: add instabox (instabox terminal backend) ( 693e57ff ) — @CarmenDou
-Plugin-catalog): add quote-selection plugin ( d0d7f0d9 ) — @00cyre
-Plugin-catalog): add slack-history ( e66897bc ) — @TakeshiTGAL
-Plugin-catalog): add chinadrivetest plugin ( bfcef207 ) — @AbigailDavised
-Plugin-catalog): add chinavisacalc plugin ( 0f0e0540 ) — @AbigailDavised
-Plugin-catalog): add cutout ( 47e1cd6b ) — @TakeshiTGAL
-Plugin-catalog): add ai-executive ( e02ae0f6 ) — @jghaygood
-Catalog: add jetson reboot monitor ( 0775eb81 ) — @PeterChang02
-Catalog): add clash-of-clans community plugin ( 2e94a94e ) — @cruzlxyz
-Catalog: Add Obsidian ( 6efe2eb8 ) — @kepano
-Plugin-catalog): add klieg (motion design and verified DCC jobs) ( 6a045d47 ) — @LangerSword
-Plugin-catalog): pin note-stash to 1.3.0 ( 3dc0d91c ) — @freemanconsulting
-Plugin-catalog): pin note-stash to 1.2.5 ( 4c2e02b8 ) — @freemanconsulting
-Plugin-catalog): bump note-stash to 1.1.1 ( 5355cd0d ) — @freemanconsulting
-Plugin-catalog): add note-stash plugin ( 114192ac ) — @freemanconsulting
-Catalog: add agentiker-scout 0.6.6 ( a205690b ) — @IVRZ-da
-Plugin-catalog): add Styx 0.1.0 ( ec907aff ) — @CloudDown
-Catalog: add onboard-me 0.1.0 (pinned f5d808460eb4) ( 05ee9b51 ) — @skeptical-agency
-Catalog: add ga4-deploy 0.1.0 (pinned 65e75235f17d) ( b35dacc8 ) — @skeptical-agency
-Plugin-catalog): re-pin re-call to 1333fc4 ( e86478a1 ) — @GiulioDER
-Claudexor to the community plugin catalog ( c68a2870 ) — @ouroboros-agent
-Plugin-catalog: add atlas-sidecar-libreoffice ( 38841006 ) — @AtlasOmnia
-Plugin-catalog): hermes-artifacts 0.20.0 ( 65de9f65 ) — @MrSakal
-Catalog): update MrScraper to the seven standard services ( d4d5dcee ) — @riandradiva18
-Catalog): pin Pushary to the 1.0.7 release ( bb88a7e1 ) — @aadilghani1
-Plugin-catalog: add corsair ( fac122c9 ) — @PranayHaldiya
-Catalog): add Session Progress ( 13ec7789 ) — @ormeilu
-Plugins): bump rh-preflight to 0.5.14 ( 45b23081 ) — @quotumorg
-Plugins): bump rh-preflight to 0.5.13 ( 3a6fe3bc ) — @quotumorg
-Plugins): bump rh-preflight to 0.5.9 ( fdbb0dcc ) — @quotumorg
-Catalog: add ds4 ( 00439cbb ) — @emilianbold
-Catalog: add agentiker-code-intel (v0.6.28, AST code intelligence) ( b867fa35 ) — @IVRZ-da
-Dsh plugin entry ([ d6af1551 ]( https://githu ...
+Agent): wrap Hosted Artifacts reads as untrusted tool output ( #171496 ) ( #171496 ) — @alt-glitch
+Launch): drop the reused verdict before retrying owed maintenance ( 1c310871 ) — @kshitijk4poor
+Gateway): keep /restart alive when a Windows Store update removes its interpreter (HADESK-1020) ( #172028 ) ( #172028 ) — @ghgoodreau
+Local-models): no suggestion re-read; cache indicator follows idle unload ( #172020 ) ( #172020 ) — @emozilla
+Mcp): surface token lookup errors during logout ( a44d0829 ) — @c2h5oh
+Install): omit repository URLs and limit quiet log access on Windows ( ebab5794 ) — @c2h5oh
+Api_server): verify response store modes at the resolved database path ( 15e7ef65 ) — @c2h5oh
+Mcp): reuse grants across equivalent HTTP origins ( 4a0c34a2 ) — @c2h5oh
+Gateway): no turn-failure notice for a sender admission would drop ( 5c7c5da1 ) — @c2h5oh
+Tui): retain unflushed sends after in-place compaction ( 9815f5c5 ) — @BearHuddleston
+Tui): keep carried prompts out of the live tail on resume and branch ( c87f5990 ) — @BearHuddleston
+Persistence): cover unindexed history and preserve non-display lineage reads ( c7af1b21 ) — @BearHuddleston
+Persistence): keep carried prompts in their original chat position ( c187e96d ) — @BearHuddleston
+Kanban): import a board's rows into a fresh database, not the archive's file ( 8185bdb2 ) — @c2h5oh
+Auxiliary): a configured Authorization header replaces the SDK bearer in any letter case ( cc04dc6e ) — @c2h5oh
+Bot-screen): dial the sandbox relay off the event loop ( 95a02637 )
+Slack): take a message's sender only from the message itself ( 56f2998b ) — @c2h5oh
+Desktop): render inline ::preview frames only for files in the session workspace ( 863e70ea ) — @c2h5oh
+Desktop): add prominent + New endpoint action and decouple Custom Endpoints edit mode from Provider ID ( #171298 ) ( #171298 ) — @ghgoodreau
+Desktop): gate scroll-to-bottom button on scroll distance hysteresis to stop trackpad flash (HADESK-1015) ( #171932 ) ( #171932 ) — @ghgoodreau
+Desktop): keep a preview page from navigating itself onto another host ( 27418f28 ) — @c2h5oh
+Desktop): keep pasted files with the draft until staging finishes ( 3d5b636d ) — @BearHuddleston
+Desktop): stop pending file pastes when the gateway changes ( 2f975dff ) — @BearHuddleston
+Agent): keep fixed 0.2 s sleep slices and drop the dead attempt-copy column ( e9ffcef6 ) — @kshitijk4poor
+A2a): bind card RPC paths and tenants to the peer origin ( bcc0e9ca ) — @unsupportedpastels
+Docker-preview): PR comments use pull-requests: write; trailing whitespace after the SHA binds ( ec499897 ) — @geoza2000
+A2a): keep a remote peer's @ references literal ( 956c9332 ) — @c2h5oh
+Website-policy): honor managed blocklist settings across profiles ( 8118d6fe ) — @c2h5oh
+Skills): managed-scope skills.disabled pins reach the skill index ( f2c0048d ) — @c2h5oh
+Desktop): keep Windows checkout hand-offs cancellable until claim (CodeQL #2450 ) ( #2450 ) — @c2h5oh
+Refine): prepare all native evidence before acknowledging; refuse the whole review if any file is skipped ( 946fc5d3 )
+Type review media forwarding and propagate admission failures as results ( 5c77c03a )
+Hold unadmitted steer/side/command media until its age and sweep orphans ( a58c603e )
+Desktop): carry attachments to the agent a slash command invokes ( 0aa5ca03 )
+Desktop): drain each local queue pop as one message and match batched prompt rows by membership ( 85921873 )
+Keep viewer batching on local sessions and type the rebound persistence helper ( 65599e51 )
+Gateway): deliver waiting prompts and background results together at turn boundaries ( 9936f2be )
+Prompt-suggestions): address Greptile review and no-native-title CI failure ( bf59a04f ) — @kshitijk4poor
+Agent): carry data_use and archive refs when _assemble_compressed skips pre-user tool rounds ( e9748d15 ) — @kshitijk4poor
+Agent,gateway): never open bounded or compressed history on assistant tool_calls ( #121880 ) ( #121880 ) — @kshitijk4poor
+Gateway): name only base_url when an alias retry sends its endpoint explicitly ( cc1798cc )
+Gateway): name an explicit null vs omitted create field in the refusal ( 11d6ec40 ...
 Read more
 Contributors
-neoromantic, vcastellm, and 113 other contributors
+c2h5oh, emozilla, and 30 other contributors
+Assets
+3
+Loading
+8 people reacted
+Hermes Agent canary canary.20261217T064500Z-v1.0.6
+Hermes Agent canary canary.20261217T064500Z-v1.0.6
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+17 Dec 07:22
+Immutable
+release. Only release title and notes can be modified.
+canary.20261217T064500Z-v1.0.6
+54a347f
+Hermes Agent v1.0.6+canary.20261217T064500Z (canary.20261217T064500Z-v1.0.6)
+Release Date: December 17, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIXBUNDLE (manual install and updates)
+Windows
+ARM (arm64 / aarch64)
+MSIXBUNDLE (manual install and updates)
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Diagnostic Linux AppImage install/chat smokes run independently of the required table below; unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Plugins): let plugins call Nous Portal through credentialed_provider_request ( e56ab692 ) — @benbarclay
+🔧 Improvements
+Cli): split kanban parser constants and lazy-build single subcommand parser ( 6624966b ) — @kshitijk4poor
+Apps/desktop/src/app/right-sidebar/terminal/terminal-drop.test.ts ( 082fedb3 ) — @c2h5oh
+🐛 Bug Fixes
+Claim the pending Bot Chat title before the first prompt ( 54a347fc )
+Resolve Bot Chat membership from the conversation, not a cached title ( 1baf1f38 )
+Auth): keep _nous_http_client compatible with function httpx.Client patches ( e69914d8 ) — @unsupportedpastels
+Plugins): bind Nous requests to the current Portal sign-in ( 5a66bf18 ) — @unsupportedpastels
+Dashboard-auth): use the plain provider key for string enum identities ( dc7bd090 ) — @unsupportedpastels
+Tests): keep-alive race tests wait on the race point, not a wall clock ( e2886058 )
+Skills): keep search, deploy reuse and freshness on the scheduled Pages feed ( c819413a ) — @c2h5oh
+A broken mirror document or a mirror outage falls back to the docs copy ( 64dd9360 ) — @alt-glitch
+Nix): refresh pnpm-deps-hash for semver updates ( 94be5e15 ) — @c2h5oh
+Deps): update semver across the workspace and npm locks ( 7a333477 ) — @c2h5oh
+Kanban): validate dashboard upload directories against the stored task ( 3ec66ebd ) — @c2h5oh
+Dashboard): refuse a dangling symlink write outside the files root (CodeQL #2561 ) ( #2561 ) — @Adolanium
+Webapp): keep resolver diagnostics out of relay refusals (CodeQL #2649 ) ( #2649 ) — @c2h5oh
+Desktop): keep connection socket states prototype-free (CodeQL #2438 ) ( #2438 ) — @c2h5oh
+Profiles): keep session store diagnostics out of API errors (CodeQL #2655 ) ( #2655 ) — @c2h5oh
+Webapp): keep exception details off the gateway OAuth callback page (CodeQL #2652 ) ( #2652 ) — @c2h5oh
+Desktop): key preview tab buckets by profile in a Map (CodeQL #2443 ) ( #2443 ) — @c2h5oh
+Desktop): log gateway dial scope and profile as data (CodeQL #2484 ) ( #2484 ) — @c2h5oh
+Desktop): use a fixed format for profile descriptor warnings (CodeQL #2486 ) ( #2486 ) — @c2h5oh
+Desktop): log parked gateway scopes as data (CodeQL #2485 ) ( #2485 ) — @c2h5oh
+Desktop): log gateway tab profile names as data (CodeQL #2483 ) ( #2483 ) — @c2h5oh
+Desktop): use a fixed format for agent descriptor warnings (CodeQL #2487 ) ( #2487 ) — @c2h5oh
+Ssl): omit provider URLs from the disabled TLS warning (CodeQL #2502 ) ( #2502 ) — @c2h5oh
+Discord): omit credential previews from voice doctor (CodeQL #2521 ) ( #2521 ) — @c2h5oh
+Gateway): omit rejected bot tokens from startup logs (CodeQL #2519 ) ( #2519 ) — @c2h5oh
+Agent): omit raw endpoints from withheld-key warnings (CodeQL #2520 ) ( #2520 ) — @c2h5oh
+Cli): omit saved API key previews from provider setup (CodeQL #2527 ) ( #2527 ) — @c2h5oh
+Model-metadata): omit URL and exception from probe credential lookup logs (CodeQL #2528 ) ( #2528 ) — @c2h5oh
+Cli): omit the endpoint URL from keyless probe logs (CodeQL #2535 ) ( #2535 ) — @c2h5oh
+Cli): omit the Bedrock API key prefix from setup output (CodeQL #2530 ) ( #2530 ) — @c2h5oh
+Model-metadata): omit URL and exception from live lookup failure logs (CodeQL #2529 ) ( #2529 ) — @c2h5oh
+Cli): omit saved API key previews from Azure Foundry setup (CodeQL #2531 ) ( #2531 ) — @c2h5oh
+Dashboard): check CSS bundle containment before is_file (CodeQL #2550 ) ( #2550 ) — @c2h5oh
+Cli): omit endpoint details from custom pool lookup logs (CodeQL #2536 ) ( #2536 ) — @c2h5oh
+Cli): omit saved key previews from custom endpoint setup (CodeQL #2537 ) ( #2537 ) — @c2h5oh
+Mcp): create refreshed token files privately (CodeQL #2541 ) ( #2541 ) — @c2h5oh
+Dashboard): check bundle containment before comparing index aliases (CodeQL #2554 ) ( #2554 ) — @c2h5oh
+Desktop): preserve backslashes in blueprint deep-link values (CodeQL #2468 ) ( #2468 ) — @c2h5oh
+Desktop): escape backslashes in pasted Markdown link labels (CodeQL #2467 ) ( #2467 ) — @c2h5oh
+Desktop): preserve backslashes in tcsh terminal drops (CodeQL #2469 ) ( #2469 ) — @c2h5oh
+System-atlas): decode HTML entities in one pass (CodeQL #2473 ) ( #2473 ) — @c2h5oh
+Profiles): reject trailing newline in profile ids (CodeQL #2648 ) ( #2648 ) — @c2h5oh
+Shorten expired sign-in notices and separate model recovery rows ( d57ce973 ) — @unsupportedpastels
+Desktop): offer sign-in for expired OAuth model providers ( 133bbeef ) — @unsupportedpastels
+Distinguish expired OAuth pools in model picks and gateway refusals ( fceb9e7e ) — @unsupportedpastels
+📚 Documentation
+Mobile): add Nous Research Discord link to FAQ Need help section ( 1a06f922 ) — @pah0315
+🧪 Tests
+Bound the race-point wait if the worker stalls ( f19ebcf4 )
+Cli): check the Azure saved-key prompt explains Enter ( 459fdab0 ) — @c2h5oh
+E2e): crash-cell git freeze always resumes what it paused, fails closed ([ e97adf24 ]( https://git ...
+Read more
+Contributors
+benbarclay, c2h5oh, and 11 other contributors
+Assets
+3
+Loading
+9 people reacted
+Hermes Agent v1.0.6
+Hermes Agent v1.0.6
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+teknium1
+released this
+16 Dec 23:03
+Immutable
+release. Only release title and notes can be modified.
+v1.0.6
+bfc3c81
+Hermes Agent v1.0.6
+Mobile push notifications on Hermes Cloud
+Pairing could succeed while Team Gateway left push notifications disconnected. Restarting the gateway didn’t help. Hermes now keeps outgoing push notifications available in relay mode and remembers the result of a restart even when a new gateway process takes over.
+If mobile setup stopped partway through, retry setup after your gateway updates.
+Thanks to @unsupportedpastels for the fix and to Nacho for tracing the problem after pairing.
+Desktop downloads
+Platform
+Installer
+macOS · Apple Silicon
+Download
+Windows · Universal
+Download
+Windows · x64
+Download
+Windows · ARM64
+Download
+Linux · x64
+Download
+Linux · ARM64
+Download
+Also in this patch
+Desktop: Hermes tells you when it has recovered from a crash.
+Chat: Hermes shrinks inline images and guards against resetting the session when a provider rejects an oversized request ( #167519 ).
+Terminal: Gateway timeout messages explain what didn’t answer instead of showing an internal method name.
+Measured at commit bfc3c81caa28 , this patch includes 246 non-merge commits across 511 files since v1.0.5. The full v1.1.0 notes will cover the changes since v1.0.0, including this patch.
+Updating
+Hermes Cloud: Retry mobile setup once your cloud gateway is on v1.0.6.
+CLI: Run hermes update .
+Docker: Pull nousresearch/hermes-agent:stable and recreate the container.
+Desktop: Use the in-app updater or download a build above. Microsoft Store installs update through the Store.
+Full Changelog: v1.0.5...v1.0.6
+Note
+Published with auto-waived test: Full CI pipeline / OS-specific tests / Windows install + update E2E / Windows install.ps1 + hermes update E2E (test_crash_cells.py 1/3 git_hold_kills) (failed in the release run ; accepted at publish)
+Contributors
+unsupportedpastels
+Assets
+3
+Loading
+21 people reacted
+Hermes Agent v1.0.5
+Hermes Agent v1.0.5
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+teknium1
+released this
+16 Dec 13:28
+Immutable
+release. Only release title and notes can be modified.
+v1.0.5
+e84079c
+Hermes Agent v1.0.5
+Release Date: December 16, 2026
+This patch rolls up 358 PRs merged since v1.0.4 for the CLI, desktop apps, Microsoft Store, Docker and Hermes Cloud. Full curated notes follow in v1.1.0.
+Desktop downloads
+Platform
+Installer
+macOS · Apple Silicon
+Download
+Windows · Universal
+Download
+Windows · x64
+Download
+Windows · ARM64
+Download
+Linux · x64
+Download
+Linux · ARM64
+Download
+About this release
+Measured at commit e84079c39520 , the window since v1.0.4 contains 1,413 non-merge commits across 1,694 changed files (+67,467 / −12,060), 358 merged PRs and 44 closed issues .
+Desktop now keeps the latest reply in view when a long chat resizes. Scrolling up still lets you hold your place.
+Plugins can now keep skill edits out of automatic background reviews.
+This patch includes named SSH machines as agent devices, the hermes machines command, Cloud machine labels on hover, adjustable completion sound volume, an option to disable sidebar reveal on hover, Codex quota reset times, Kling 4.5 Preview, HappyWan reference audio, video end frames, camera controls and new plugin catalog entries.
+The v1.1.0 release notes will cover every patch since v1.0.0 , with highlights and full contributor credits.
+Updating
+Desktop (macOS, Windows and Linux): use the built-in updater or download a build from the table above.
+Microsoft Store: update through the Store.
+CLI: run hermes update or rerun the installer.
+Docker / Hermes Cloud: use nousresearch/hermes-agent:stable or :latest .
+Full Changelog : v1.0.4...v1.0.5
+Assets
+3
+Loading
+26 people reacted
+Hermes Agent canary canary.20261216T232433Z-v1.0.6
+Hermes Agent canary canary.20261216T232433Z-v1.0.6
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+17 Dec 00:03
+Immutable
+release. Only release title and notes can be modified.
+canary.20261216T232433Z-v1.0.6
+bfc3c81
+Hermes Agent v1.0.6+canary.20261216T232433Z (canary.20261216T232433Z-v1.0.6)
+Release Date: December 16, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIXBUNDLE (manual install and updates)
+Windows
+ARM (arm64 / aarch64)
+MSIXBUNDLE (manual install and updates)
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Diagnostic Linux AppImage install/chat smokes run independently of the required table below; unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Plugin-catalog): update LinkBunny Exchange to 1.0.4 ( 4ff69a6e ) — @hboon
+Plugin-catalog): update LinkBunny Exchange to 1.0.3 ( 2b4cdfd2 ) — @hboon
+Skills): running sessions discover managed gateway guides ( #171035 ) ( #171035 ) — @alt-glitch
+Cli,gateway,tui): offer and accept Persistent reasoning only on GPT-6.3 Astra routes ( e87dbf2c )
+Desktop): surface GPT-6.3 Astra Persistent mode in model picker and reasoning controls ( b8a568e5 ) — @Heazer13
+Codex): support GPT-6.3 Astra persistent mode and preserve max on -900k ( a252e21f ) — @Heazer13
+Plugins): let a plugin keep skill edits out of automatic reviews ( 8096c4f4 )
+Machines): named SSH machines as agent devices, hermes machines CLI, and Desktop/Webapp agent-tools UX ( 8c3de149 ) — @kshitijk4poor
+🔧 Improvements
+Apps/desktop/src/lib/browser-uploads.test.ts ( 5a2e7767 ) — @c2h5oh
+Gateway): drop unused exit code from restart records ( de278fcc ) — @unsupportedpastels
+Desktop): share gateway token replacement rules ( 99985d6c ) — @c2h5oh
+Discord): move forum delivery receipts into standalone REST ( b56618d2 ) — @c2h5oh
+Pm): read installed tool records once per environment lookup ( c524387b )
+Compaction): keep file matching and index rules together ( dab8eca8 )
+Compaction): avoid repeated file path scans in the anchor index ( 51d98b14 )
+Skip impossible line comparisons when locating patch edits ( c8f16246 )
+Files): count remaining newlines in bulk as soon as the requested page ends ( 125f8b41 )
+Cli): defer heavy subcommand handler imports and bundles scan during parser build ( da06f89f ) — @kshitijk4poor
+Desktop): separate pin collection and keep short checks from being postponed ( 4cde973a )
+🐛 Bug Fixes
+Webapp): sidebar New chat takes the main chat again in a browser tab ( bfc3c81c )
+Responses): track the child brief across prefill and user merges ( 911a39ab ) — @c2h5oh
+Compaction): hide the reminder and point to the brief before the summary ( 89b05abd ) — @c2h5oh
+Cron): count pending reconnect reports before retry stamping ( ae949fb7 ) — @c2h5oh
+Files): scope named SSH executable lookups to each call ( 950e9bd5 ) — @c2h5oh
+Machines): discard late cwd results from replaced SSH bindings ( 7e8a96e4 ) — @c2h5oh
+Ink): distinguish prompts from shell echoes and clarify answers on rewind ( 46e0bd8a ) — @c2h5oh
+Compression): share live suspend credit while joining a prepared pass ( 12d7ae08 ) — @c2h5oh
+Desktop): keep the shell responsive when the gateway stalls and the disk is full (HADESK-916) ( #170609 ) ( #170609 ) — @ghgoodreau
+Dashboard): SSH saves check the resolved destination like reads and local saves ( d90d0eb8 ) — @c2h5oh
+Delegate): omit dismissed and already reported waits from boot notices ( 04c7f9ea ) — @c2h5oh
+Delegate): bind missing batch results and deadline reports to the original slot ( 86b40653 ) — @c2h5oh
+Delegate): refund transient refusals after dismissal without changing the note ( 30110877 ) — @c2h5oh
+Telegram): omit mounted file paths from fetch retry warnings ( a8415593 ) — @c2h5oh
+Gateway): spare later queued relay messages during stop cancellation ( 58467cf2 ) — @c2h5oh
+Gateway): carry relay command order through hook rewrites ( fe9a5d01 ) — @c2h5oh
+Gateway): keep pre-prompt chat input from answering a later reset ( 0dfd234d ) — @c2h5oh
+Gateway): fence relay deliveries by accepted command read order ( f4906e25 ) — @c2h5oh
+Ink): remove tool, reasoning and image rows with the undone turn ( 6b8742a9 ) — @c2h5oh
+Discord): keep commentary fallback in the caption-only forum post ( 7fb7c9ee ) — @c2h5oh
+Gateway): distinguish default cron runtime from the launch adapter ( 399d0a71 ) — @c2h5oh
+Ink): trim only the exchange selected before undo or retry ( a620521a ) — @c2h5oh
+Tui): reject pooled undo after session close ( cbdc8cbe ) — @c2h5oh
+Line): expire retained media through symlinked temp directories ( 7bbcc853 ) — @c2h5oh
+Web): keep the session-token text in the side-panel helpers ( 442afe9d ) — @kshitijk4poor
+Cron): refresh execution progress during active gateway uploads ( 6893e03b ) — @c2h5oh
+Gateway): keep cron replay markers with the routed profile ( ca1104b8 ) — @c2h5oh
+Gateway): preserve prose after r...
+Read more
+Contributors
+hboon, thebeline, and 16 other contributors
 Assets
 3
 Loading
 11 people reacted
-Hermes Agent v0.23.3
-Hermes Agent v0.23.3
+Hermes Agent canary canary.20261216T064443Z-v1.0.4
+Hermes Agent canary canary.20261216T064443Z-v1.0.4
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+16 Dec 07:25
+Immutable
+release. Only release title and notes can be modified.
+canary.20261216T064443Z-v1.0.4
+519585b
+Hermes Agent v1.0.4+canary.20261216T064443Z (canary.20261216T064443Z-v1.0.4)
+Release Date: December 16, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIXBUNDLE (manual install and updates)
+Windows
+ARM (arm64 / aarch64)
+MSIXBUNDLE (manual install and updates)
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Diagnostic Linux AppImage install/chat smokes run independently of the required table below; unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+Full Changelog : canary.20261215T065603Z-v1.0.4...canary.20261216T064443Z-v1.0.4
+Assets
+3
+Loading
+8 people reacted
+Hermes Agent canary canary.20261215T065603Z-v1.0.4
+Hermes Agent canary canary.20261215T065603Z-v1.0.4
+Pre-release
+Pre-release
+Compare
+Choose a tag to compare
+Sorry, something went wrong.
+Filter
+View all tags
+github-actions
+released this
+15 Dec 07:36
+Immutable
+release. Only release title and notes can be modified.
+canary.20261215T065603Z-v1.0.4
+9cabe6c
+This commit was created on GitHub.com and signed with GitHub’s verified signature .
+GPG key ID: B5690EEEBB952194
+Verified
+Learn about vigilant mode .
+Hermes Agent v1.0.4+canary.20261215T065603Z (canary.20261215T065603Z-v1.0.4)
+Release Date: December 15, 2026
+Downloads
+Hermes Desktop
+OS
+Architecture
+Download
+macOS
+Apple Silicon (M-series)
+DMG
+Windows
+x86 (64-bit)
+MSIXBUNDLE (manual install and updates)
+Windows
+ARM (arm64 / aarch64)
+MSIXBUNDLE (manual install and updates)
+Native install/chat smoke
+Download availability is independent of smoke status. Each result covers all native legs in that format group. Diagnostic Linux AppImage install/chat smokes run independently of the required table below; unsigned Store envelopes are not install-smoked. No-upload dry tags have no download handoff and are not smoke-qualified.
+Packages
+Smoke status
+macOS DMG + ZIP (arm64)
+Passed
+Windows MSIX (arm64)
+Passed
+Windows MSIX (x64)
+Passed
+✨ Features
+Agent): name the provider failure class on the turn-end hook ( c8cca096 )
+Catalog): add Icarus, a Hermes Labs companion for Desktop ( d8783bdc ) — @unsupportedpastels
+🔧 Improvements
+Apps/desktop/src/app/chat/composer/hooks/use-composer-voice.ts ( 8017cd20 ) — @c2h5oh
+Desktop): validate Quick Entry submits outside main.ts ( 6bd44fd7 )
+🐛 Bug Fixes
+Desktop): keep unconfirmed owner forwards non-retryable in Quick Entry ( 27c63e15 )
+Citations): collect appendix references only as each annotation renders ( fcf3d162 )
+Research): journal draft conversion before replacing the resolved target ( fb4121a8 )
+Research): distinguish literal tool errors from authored appendix references ( 4ec361ee )
+Research): match code fence delimiter and length before rewriting citations ( 448d1e66 )
+Research): reset report generations and worker rewrite records under the same lock ( 60936364 )
+Research): serialize each report command with a process-owned manifest lock ( 6edb395f )
+Research): join overlapping worker origin groups without creating cycles ( ba01ec45 )
+Research): propagate later worker resolutions without replacing report decisions ( 0b3f8a5d )
+Research): remap worker annotations and list their sources without altering quotes ( 627fb08b )
+Research): leave fenced code intact when rewriting worker citations ( 15192cc8 )
+Research): scan apostrophes inside links before masking query secrets ( 5e2bafff )
+Research): mask secrets after array parameters and in relative Markdown links ( e623faeb )
+Research): redact Markdown credentials, private link titles and IP targets on publication ( da92b267 )
+Grounded-citations): keep public links whole in the shared copy, redact paths after delimiters ( 97815a93 )
+Grounded-citations): rewrite drafts once, count classes per origin, publish atomically and reader-safe ( d0a4e79d )
+Skills): reject malformed hosts and ports before counting research evidence ( 3f491828 )
+Skills): cohort_table treats blank values as missing and refuses hostless URLs ( 09e7df34 )
+Desktop): discard cancelled captures and refresh expired Quick Entry choices ( 268cce8c )
+Credential-pool): require a usable sibling at the session endpoint on a long first 429 ( d00ac2a3 ) — @c2h5oh
+Desktop): let a tile wake its Cloud machine for attachments ( 3699cf2d ) — @c2h5oh
+Auth): keep Cloud scope for registered self-hosted dashboards ( d8612623 ) — @c2h5oh
+Gateway): a stale worker route's completion stops at the worker the chat resumed ( 4eed4852 ) — @c2h5oh
+Desktop): ignore sign-in retries after the user moves on ( 0a09a2e1 ) — @c2h5oh
+Cloud): show listing failures for the team named by the current login ( 41c6b1f0 ) — @c2h5oh
+Loop): a tick queued behind a reply does not start under hermes pause ( 6460838b ) — @c2h5oh
+Tts): keep the configured speed on managed streamed speech ( 5c125a6f ) — @c2h5oh
+Tts): send an idempotency key with each managed streamed sentence ( cc3d9161 ) — @c2h5oh
+Desktop): keep vault edits compatible with gateways without revisions ( 3ed44a33 ) — @c2h5oh
+Vault): reject edits made against an outdated copy of an item ( 4cb8a594 ) — @c2h5oh
+Voice): keep a pending correction on hold across status questions ( 00a0d55a ) — @c2h5oh
+Desktop): draw long turns once when the page folds in the final reply ( 2c38459d ) — @c2h5oh
+Desktop): seat the Library lightbox header below the window controls ( da0a2064 ) — @c2h5oh
+Voice): wait for the busy turn to accept or refuse a live aside ( a3b84712 ) — @c2h5oh
+Desktop): keep the dictation off switch available when disconnected ( 7a9918fc ) — @c2h5oh
+Desktop): open Voice settings for the calling chat owner ( 43828ad3 ) — @c2h5oh
+Voice): hold queued GPT-Live speech until corrections are judged ( 0f0cd44b ) — @c2h5oh
+Desktop): join one dictation stop from mic startup through transcription ( 0036e0e0 ) — @c2h5oh
+Desktop): drop pending Talk when its chat or dictation is dismissed ( 1f97f16a ) — @c2h5oh
+Tts): use the selected Nous audio route for streamed speech ( 60592ccb ) — @c2h5oh
+Voice): keep renderer-direct voices available without host SDKs ( 032cf87c ) — @c2h5oh
+Desktop): enumerate X11 windows under their own ids so the picker can capture them ([ 2b906892 ](h...
+Read more
+Contributors
+benbarclay, c2h5oh, and 9 other contributors
+Assets
+3
+Loading
+12 people reacted
+Hermes Agent v1.0.4
+Hermes Agent v1.0.4
 Compare
 Choose a tag to compare
 Sorry, something went wrong.
@@ -689,27 +716,31 @@ Filter
 View all tags
 teknium1
 released this
-20 Nov 00:34
+14 Dec 15:00
 Immutable
 release. Only release title and notes can be modified.
-v0.23.3
-caafe53
-Hermes Agent v0.23.3
-Release Date: November 19, 2026
-Patch release. This tag rolls up the ~370 PRs merged since v0.23.2 into a stable release for the GitHub release (CLI and installers), the Microsoft Store app, Docker and Hermes Cloud. Full curated notes for this window ship with v0.24.0.
+v1.0.4
+3158e07
+Hermes Agent v1.0.4
+Release Date: December 13, 2026
+Patch release. This tag rolls up the ~146 PRs merged since v1.0.3 into a stable release for every channel: the desktop apps (macOS .dmg/.zip, Windows installers, Linux AppImages), the Microsoft Store app, the CLI, Docker and Hermes Cloud. Full curated notes for this window ship with v1.1.0.
 About this release
-Measured at commit caafe5389ae , the window since v0.23.2 contains 1,657 non-merge commits across 3,948 changed files (+222,379 / −96,154), 370 merged PRs and 60 closed issues .
-Also in the window, undocumented here on purpose: one prompt-cache lifecycle controller (warming through long tool runs, compaction of idle chats before the 1h cache expires, Nous Portal on the full 1h lifecycle, prompt_caching.cache_ttl defaulting to auto ), compaction that archives the tool results it drops, the proactive tool-result prune on by default, a one-question first-run CLI setup with the free tier included, GPT-6.2 Astra and Sol (+ Pro) on OpenRouter and Nous Portal, a "Waiting on teammates" strip above Bot Chat composers, the Linux AppImage agent payload run from a stable per-build copy, the storage layer split behind a persistence interface with its SQLite backend, dependency security bumps (oauthlib, opentelemetry, tornado), and a large batch of new plugin-catalog entries.
-Full curated release notes for this window ship with v0.24.0 , which will document everything from v0.23.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
+Measured at commit 3158e0779add , the window since v1.0.3 contains 480 non-merge commits across 1,353 changed files (+59,788 / −14,989), 146 merged PRs and 49 closed issues .
+Also in the window, undocumented here on purpose: composer autocomplete from past prompts, like the CLI; model lists that refresh when opened instead of on a timer; live mic words and a waveform in voice calls, Voice Chat and dictation; Dictate as one on/off switch with live words; clearer copy on which voice call the call button starts; About & Updates listing every machine once with its own version and Update button; signing in to CLI-backed providers (and adding more accounts) from the desktop app; remote execution on this computer as a plain On/Off switch; plugin auto-update on by default, with a note on what it did; free-trial countdown and sign-in copy; Responses-API compaction_trigger for manual /compress on eligible routes; a cross-process lock and compare-and-set for config writes; security.require_https_downloads to opt out of the plain-http npm mirror; a one-click dismiss for goals that went stale; and less idle polling in the desktop app's subagent and worktree panels.
+Full curated release notes for this window ship with v1.1.0 , which will document everything from v1.0.0 onward — highlights, feature areas, and complete contributor credits. Nothing in this window is skipped.
 Updating
+Desktop app (.dmg / .exe / AppImage): updates itself, or download it from the table above.
 Microsoft Store app: updates through the Store.
-Desktop app installed from the installer (.exe / .dmg): no change in this release; it updates with the next bundled release.
+Windows desktop app on v1.0.3: after the in-app update finishes, open Hermes again from Start. v1.0.3's updater installs v1.0.4 but cannot reopen it; nothing is lost. From v1.0.4 on, the app reopens itself after updating.
 CLI: hermes update , or re-run the installer one-liner.
 Docker / Hermes Cloud: nousresearch/hermes-agent:stable (or :latest ).
-Full Changelog : v0.23.2...v0.23.3
+Full Changelog : v1.0.3...v1.0.4
+Note
+Published with auto-waived test: Full CI pipeline / Desktop core E2E / Desktop core E2E (Linux, 1/10) (failed in the release run ; accepted at publish)
+Published with auto-waived test: Full CI pipeline / Desktop core E2E / Desktop core E2E (Linux, 9/10) (failed in the release run ; accepted at publish)
 Assets
 3
 Loading
 41 people reacted
-Previous 1 2 3 4 5 6 7 Next
+Previous 1 2 3 4 5 6 7 8 Next
 Previous Next

@@ -2,13 +2,67 @@
 > For the complete documentation index, see [llms.txt](/llms.txt). Markdown versions of documentation pages are available by appending `.md` to the page URL.
 > The latest features and updates to the OpenAI API.
 Upcoming deprecations are listed on the [deprecations page](/api/docs/deprecations).
+## December, 2026
+### Dec 18
+Feature · Model: gpt-live-1.2 · API: v1/live/sessions
+[GPT-Live-1.2](https://developers.openai.com/api/docs/models/gpt-live-1.2) accepts live video input during a voice conversation. Set `session.model` to `gpt-live-1.2` and [include video in your WebRTC offer](https://developers.openai.com/api/docs/guides/voice-webrtc?api=live#share-video) so callers can share their camera without restarting the call.
+To use one of ten new [built-in voices](https://developers.openai.com/api/docs/guides/live-conversations#voice-options), set `session.audio.output.voice` when you create the session.
+- `tanyang` and `bailin` for Mandarin Chinese
+- `senda` and `lino` for Spanish (Spain)
+- `yaz` and `orkun` for Turkish
+- `sandeul` for Korean
+- `aabha` for Indian English
+- `yomna` and `nader` for Egyptian Arabic
+With [Responses delegation](https://developers.openai.com/api/docs/guides/live-delegation#include-the-callers-audio), set `session.delegation.responses.include_input_audio` to `true` to send audio from the latest caller turn alongside the transcript.
+Set [`session.speech_eagerness`](https://developers.openai.com/api/docs/guides/live-conversations#choose-when-to-start-a-reply) at startup to give callers more time to finish (`"low"`) or encourage earlier replies (`"high"`). Omit it to keep the default, `"medium"`.
+### Dec 15
+Feature · API: v1/organization/webhook_endpoints · API: v1/organization/webhook_event_types
+Use an Admin API key to [list the webhook event types available to your organization](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/webhooks/subresources/event_types/methods/list), [create an endpoint](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/webhooks/methods/create), and [send a test event](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/webhooks/methods/test). Check `status_code` to see how your server responded. The test can return `success: true` even if your server returned HTTP 500.
+### Dec 15
+Update · API: v1/fine_tuning
+The [self-serve fine-tuning API](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning) shut down. You can no longer create jobs or retrieve job history. Use [`GET /v1/models`](https://developers.openai.com/api/reference/resources/models/methods/list) to find fine-tuned models your project can access. You can still use each one for inference until its base model shuts down.
+### Dec 14
+Feature · API: v1/agents/sessions/{session_id}/events
+In the Agents API public beta, you can [set an outcome](https://developers.openai.com/api/reference/resources/beta/subresources/agents/subresources/sessions/subresources/events/methods/create) to have a separate evaluator check the agent’s work. Send `agent.session.input.set_outcome` with your criteria in `outcome.input`. With `outcome.max_iterations` set to `2`, the agent gets one revision and a second check if the first verdict is [`needs_revision`](https://developers.openai.com/api/reference/resources/beta/subresources/agents/subresources/sessions/subresources/events/methods/stream).
+### Dec 11
+Feature · Model: gpt-6.3-astra · API: v1/responses · API: v1/chat/completions
+[GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra) is available in the Responses API and Chat Completions for complex coding, visual design, and research. In the Responses API, you can [send audio directly](https://developers.openai.com/api/docs/guides/audio-understanding) and ask about speech or other sounds without transcribing the recording first.
+See how to [migrate from GPT-6.2 Astra](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra#gpt-6.3-astra-migration-quickstart).
+### Dec 11
+Feature · Model: gpt-6.3-astra · API: v1/responses
+Use the [video understanding tool](https://developers.openai.com/api/docs/guides/tools-video-understanding) (`video_read`) in the Responses API to let GPT-6.3 Astra choose which parts of a video to inspect. It can revisit a segment to sample more frames or listen to the audio.
+### Dec 11
+Feature · Model: gpt-6.3-astra · API: v1/responses
+[Persistent reasoning](https://developers.openai.com/api/docs/guides/persistent-reasoning) is now in beta in the Responses API. Give GPT-6.3 Astra a goal and up to 24 hours per turn to use tools, check its work, and try another approach.
+### Dec 11
+Feature · Model: gpt-6.3-astra-healthcare · Model: gpt-6.1-terra-healthcare · Model: gpt-6-luna-healthcare · API: v1/responses
+[Eligible customers](https://help.openai.com/en/articles/20001656-healthcare-model-configurations-in-the-openai-api) can now use [Healthcare model configurations](https://developers.openai.com/api/docs/pricing#healthcare-model-configurations) for GPT-6.3 Astra, GPT-6.1 Terra, and GPT-6 Luna in the Responses API. When these models use [web search](https://developers.openai.com/api/docs/guides/tools-web-search), they search a dedicated index of medical sources.
+### Dec 11
+Feature · API: v1/organization/text_watermarking · API: v1/organization/projects/{project_id}/text_watermarking
+If your organization has access to text watermarking, you can now use an Admin API key to read and update which models watermark their output. Projects inherit the [organization default](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/text_watermarking/methods/update/) unless you [set a project override](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/projects/subresources/text_watermarking/methods/update/).
+### Dec 6
+Update
+Released [OpenAI Java SDK 5.0](https://github.com/openai/openai-java/releases/tag/v5.0.0) with improved extensibility, updated runtime dependencies, a standalone Responses API package, and removal of retired APIs.
+### Dec 4
+Feature · API: v1/organization · API: v1/organization/service_tier_settings · API: v1/organization/api_key_settings
+Use an Admin API key to [read](https://developers.openai.com/api/reference/resources/admin/subresources/organization/methods/retrieve) and [update](https://developers.openai.com/api/reference/resources/admin/subresources/organization/methods/update) your organization’s profile and settings. Set its display name and description, choose which [optional service tiers](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/service_tier_settings/methods/update) projects can use, and control creation of [user-owned project API keys and service account API keys](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/api_key_settings/methods/update).
+Manage these settings through the Admin API, the [OpenAI CLI](https://github.com/openai/openai-cli), supported [OpenAI SDKs](https://developers.openai.com/api/docs/guides/admin-apis#use-an-admin-api-key-with-the-sdk), or the [OpenAI Terraform provider](https://github.com/openai/terraform-provider-openai).
+### Dec 3
+Feature
+Released [Health alerts](https://developers.openai.com/api/docs/guides/health-alerts) which allows platform users to get notified when certain metrics violate thresholds or when certain events are triggered, through the configured notification mechanisms.
+### Dec 2
+Update
+Released [OpenAI Go SDK 4.0](https://github.com/openai/openai-go/releases/tag/v4.0.0) with support for base64-encoded embeddings, improved request serialization, stronger authentication and webhook verification, and removal of retired APIs.
 ## November, 2026
 ### Nov 24
 Update · Model: chat-latest
-Updated the **chat-latest** snapshot, which points to the latest model available in ChatGPT for Plus, Pro, Business and Enterprise users. We recommend leveraging the [GPT-6.2 model family](https://developers.openai.com/api/docs/guides/latest-model) for production API usage, but feel free to use this model to test the latest improvements for chat use cases. The underlying model snapshot will be regularly updated. Read more [here](https://developers.openai.com/api/docs/models/chat-latest).
+Updated the **chat-latest** snapshot, which points to the latest model available in ChatGPT for Plus, Pro, Business and Enterprise users. We recommend leveraging the [GPT-6.2 model family](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra) for production API usage, but feel free to use this model to test the latest improvements for chat use cases. The underlying model snapshot will be regularly updated. Read more [here](https://developers.openai.com/api/docs/models/chat-latest).
 ### Nov 24
 Feature · Model: gpt-6.2-astra-healthcare · Model: gpt-6.2-sol-healthcare · Model: gpt-6-astra-healthcare · Model: gpt-6.1-sol-healthcare · API: v1/responses
 Released [Healthcare model configurations](https://developers.openai.com/api/docs/pricing#healthcare-model-configurations) for the Responses API, pairing select OpenAI models with a harness tailored to clinical questions. When the model uses [web search](https://developers.openai.com/api/docs/guides/tools-web-search), it searches a dedicated index of medical sources.
+### Nov 21
+Update
+Released [OpenAI Ruby SDK 1.0](https://github.com/openai/openai-ruby/releases/tag/v1.0.0) with stronger compatibility guarantees, improved Responses API types, support for named graders, and removal of retired APIs.
 ### Nov 19
 Feature · Model: gpt-live-1.1 · API: v1/live/sessions
 [GPT-Live-1.1](https://developers.openai.com/api/docs/models/gpt-live-1.1) improves pronunciation, accent consistency, and transcription in multilingual voice conversations. Use `gpt-live-1.1` in an existing Live session configuration and [describe in plain language when to delegate](https://developers.openai.com/api/docs/guides/live-prompting#recommended-prompt-structure) to your backend.
@@ -85,7 +139,7 @@ Feature · Model: gpt-6.1-sol · API: v1/responses
 Added [Ultrafast mode](https://developers.openai.com/api/docs/guides/ultrafast-mode) for [GPT-6.1 Sol](https://developers.openai.com/api/docs/models/gpt-6.1-sol) in the Responses API. Use `gpt-6.1-sol` with `service_tier: "ultrafast"` to reduce the time between generated output tokens. It is available to all API users, subject to rate limits, with global processing and US and EU data residency. See [Ultrafast pricing](https://developers.openai.com/api/docs/pricing?latest-pricing=ultrafast).
 ### Oct 7
 Update · Model: chat-latest
-Updated the **chat-latest** snapshot, which points to the latest model available in ChatGPT for Plus, Pro, Business and Enterprise users. We recommend leveraging the [GPT-6 model family](https://developers.openai.com/api/docs/guides/latest-model) for production API usage, but feel free to use this model to test the latest improvements for chat use cases. The underlying model snapshot will be regularly updated. Read more [here](https://developers.openai.com/api/docs/models/chat-latest).
+Updated the **chat-latest** snapshot, which points to the latest model available in ChatGPT for Plus, Pro, Business and Enterprise users. We recommend leveraging the [GPT-6 model family](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6-astra) for production API usage, but feel free to use this model to test the latest improvements for chat use cases. The underlying model snapshot will be regularly updated. Read more [here](https://developers.openai.com/api/docs/models/chat-latest).
 ### Oct 6
 Feature · Model: gpt-6-luna · API: v1/decisions
 Released the [Decisions API](https://developers.openai.com/api/docs/guides/decisions) in beta with `gpt-6-luna`. Turn text and images into typed answers 10x faster than the Responses API.
@@ -160,7 +214,7 @@ Key changes to consider when migrating:
 - GPT-6 Astra does not support custom `temperature` or `top_p` values or log probabilities (`logprobs`).
 - Tool calling requires the Responses API. If you use tools with Chat Completions, follow the [Responses migration guide](https://developers.openai.com/api/docs/guides/migrate-to-responses).
 - [Misalignment monitoring](https://developers.openai.com/api/docs/guides/safety-checks/misalignment-monitoring) asynchronously checks for potential issues during agent work in supported Responses API requests. Checks can trigger safety alerts or stop a conversation for review.
-Start with [Using GPT-6 Astra](https://developers.openai.com/api/docs/guides/latest-model) for capabilities, prompting, and migration guidance. Explore [computer use](https://developers.openai.com/api/docs/guides/tools-computer-use) for browser and desktop workflows, and see [pricing](https://developers.openai.com/api/docs/pricing) for available inference tiers.
+Start with [Using GPT-6 Astra](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6-astra) for capabilities, prompting, and migration guidance. Explore [computer use](https://developers.openai.com/api/docs/guides/tools-computer-use) for browser and desktop workflows, and see [pricing](https://developers.openai.com/api/docs/pricing) for available inference tiers.
 ### Sep 3
 Feature · API: v1/responses
 Added new controls for long-running work with GPT-6 Astra in the Responses API:
@@ -211,7 +265,7 @@ Update · Model: gpt-5.6-sol · Model: gpt-5.6-terra · Model: gpt-5.6-luna
 Fast mode now supports long-context requests for GPT-5.6 Sol, GPT-5.6 Terra, and GPT-5.6 Luna. As of today, long-context prompts exceeding 272K tokens can run in [Fast mode](https://developers.openai.com/api/docs/guides/fast-mode), delivering speeds up to 2.5× faster than the Standard tier. See [pricing details](https://developers.openai.com/api/docs/pricing).
 ### Aug 4
 Feature
-Customers can now filter and group data by API key in the [Usage and Costs dashboards](https://platform.openai.com/settings/organization/usage). The [Usage API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage) and [Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) also support the API key dimension for programmatic reporting and analysis.
+Customers can now filter and group data by API key in the [Usage and Costs dashboards](https://platform.openai.com/settings/organization/usage). The Usage API (for example, [completion usage](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/completions)) and [Costs API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs) also support the API key dimension for programmatic reporting and analysis.
 ## July, 2026
 ### Jul 30
 Update · Model: gpt-5.6-sol · Model: gpt-5.6-terra · Model: gpt-5.6-luna · API: v1/responses · API: v1/chat/completions
@@ -229,7 +283,7 @@ Both models support free-form transcription context, keyword hints, and multiple
 Feature
 Added hard spend limits for organizations and projects on the OpenAI API platform. Set a monthly cap that causes affected API requests to return a `429` error when tracked spend reaches the limit. Use spend alerts for notification before traffic is interrupted. Read more in the [spend limits guide](https://developers.openai.com/api/docs/guides/spend-limits).
 ### Jul 9
-Feature · Model: gpt-5.6-sol · Model: gpt-5.6-terra · Model: gpt-5.6-luna · API: v1/responses · API: v1/chat/completions · API: v1/batch
+Feature · Model: gpt-5.6-sol · Model: gpt-5.6-terra · Model: gpt-5.6-luna · API: v1/responses · API: v1/chat/completions · API: v1/batches
 Released the [GPT-5.6 model family](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-5.6), including GPT-5.6 Sol for frontier capability, GPT-5.6 Terra for a balance of intelligence and cost, and GPT-5.6 Luna for efficient, high-volume workloads. The `gpt-5.6` alias routes requests to `gpt-5.6-sol`.
 GPT-5.6 adds [Programmatic Tool Calling](https://developers.openai.com/api/docs/guides/tools-programmatic-tool-calling), [explicit prompt caching controls](https://developers.openai.com/api/docs/guides/prompt-caching), [persisted reasoning, `max` reasoning effort, and Pro mode](https://developers.openai.com/api/docs/guides/reasoning), and [Multi-agent orchestration in beta for the Responses API](https://developers.openai.com/api/docs/guides/responses-multi-agent). GPT-5.6 also accepts images at their original dimensions with `original` or `auto` image detail.
 ### Jul 6
@@ -265,7 +319,7 @@ Feature · Model: gpt-5.4 · Model: gpt-5.5 · API: v1/responses
 OpenAI models are now available in Amazon Bedrock through an OpenAI-compatible Responses API endpoint. Supported models and features vary by AWS Region. [Learn more](https://developers.openai.com/api/docs/guides/amazon-bedrock).
 ## May, 2026
 ### May 29
-Update · API: v1/responses · API: v1/chat/completions · API: v1/batch
+Update · API: v1/responses · API: v1/chat/completions · API: v1/batches
 For organizations without ZDR enabled, `prompt_cache_retention` now defaults to `24h` instead of `in_memory`, enabling extended prompt caching by default. [Learn more](https://developers.openai.com/api/docs/guides/prompt-caching#extended-prompt-cache-retention).
 ### May 28
 Update · Model: chat-latest
@@ -285,7 +339,7 @@ You can now manage multiple IP allowlists and apply each one at the project leve
 ### May 12
 Update · Model: dall-e-2 · Model: dall-e-3 · API: v1/realtime
 Deprecated DALL·E model snapshots and the Realtime API Beta.
-DALL·E model snapshots `dall-e-2` and `dall-e-3` were deprecated and removed from the API on May 12, 2026. We recommend using `gpt-image-2`, `gpt-image-1`, or `gpt-image-1-mini` instead.
+DALL·E model snapshots `dall-e-2` and `dall-e-3` were deprecated and removed from the API on May 12, 2026. See the [image generation guide](https://developers.openai.com/api/docs/guides/image-generation) for supported models.
 The Realtime API Beta was deprecated and removed from the API on May 12, 2026. If you are still using the beta interface, migrate to the released Realtime API. See [the migration guide](https://developers.openai.com/api/docs/guides/realtime#beta-to-ga-migration) and the full [deprecations page](https://developers.openai.com/api/docs/deprecations).
 ### May 11
 Feature · API: v1/responses
@@ -308,7 +362,7 @@ Update
 Admin APIs are now supported in the OpenAI SDKs for Node, Python, Go, Ruby, and Java. See the [Admin APIs guide](https://developers.openai.com/api/docs/guides/admin-apis) for setup instructions and examples.
 ## April, 2026
 ### Apr 24
-Feature · Model: gpt-5.5 · Model: gpt-5.5-pro · API: v1/responses · API: v1/chat/completions · API: v1/batch
+Feature · Model: gpt-5.5 · Model: gpt-5.5-pro · API: v1/responses · API: v1/chat/completions · API: v1/batches
 Released [GPT-5.5](https://developers.openai.com/api/docs/models/gpt-5.5), a new frontier model for complex professional work, to the Chat Completions and Responses API, and released [GPT-5.5 Pro](https://developers.openai.com/api/docs/models/gpt-5.5-pro) for Responses API requests for tougher problems that benefit from more compute.
 GPT-5.5 supports a 1M token context window, image input, structured outputs, function calling, prompt caching, Batch, tool search, built-in computer use, hosted shell, apply patch, Skills, MCP, and web search. Key updates include:
 - Reasoning effort now defaults to `medium`.
@@ -319,7 +373,7 @@ Learn more [here](https://developers.openai.com/api/docs/guides/latest-model?mod
 Update · Model: o3-deep-research · Model: o3-deep-research-2025-06-26 · Model: o4-mini-deep-research · Model: o4-mini-deep-research-2025-06-26 · API: v1/responses
 Deprecated `o3-deep-research` and `o4-mini-deep-research`, including their June 26, 2025 snapshots. These models are scheduled to shut down on July 23, 2026. See the [deprecation notice](https://developers.openai.com/api/docs/deprecations#2026-04-22-legacy-gpt-model-snapshots-july-2026-shutdown).
 ### Apr 21
-Feature · Model: gpt-image-2 · API: v1/images/generations · API: v1/images/edits · API: v1/batch
+Feature · Model: gpt-image-2 · API: v1/images/generations · API: v1/images/edits · API: v1/batches
 Released [GPT Image 2](https://developers.openai.com/api/docs/models/gpt-image-2), a state-of-the-art image generation model for image generation and editing. GPT Image 2 supports flexible image sizes, high-fidelity image inputs, token-based image pricing, and Batch API support with a 50% discount.
 ### Apr 15
 Update
@@ -339,7 +393,7 @@ Updated the [gpt-5.3-chat-latest](https://developers.openai.com/api/docs/models/
 Fix · Model: gpt-5.4 · API: v1/responses · API: v1/chat/completions
 Updated our image encoder to fix a small bug with `input_image` inputs in GPT-5.4. Some image understanding use cases may now see improved quality. No action is required.
 ### Mar 12
-Feature · Model: sora-2 · Model: sora-2-pro · API: v1/videos · API: v1/videos/characters · API: v1/videos/extensions · API: v1/batch
+Feature · Model: sora-2 · Model: sora-2-pro · API: v1/videos · API: v1/videos/characters · API: v1/videos/extensions · API: v1/batches
 Expanded the Sora API with reusable character references, longer generations up to `20` seconds, `1080p` output for `sora-2-pro`, video extensions, and Batch API support for `POST /v1/videos`. `1080p` generations on `sora-2-pro` are billed at `$0.70` per second.
 ### Mar 12
 Update · Model: sora-2 · Model: sora-2-pro · API: v1/videos/edits · API: v1/videos/{video_id}/remix
@@ -372,7 +426,7 @@ Feature · Model: gpt-realtime-1.5 · Model: gpt-audio-1.5 · API: v1/realtime �
 Released [GPT-Realtime-1.5](https://developers.openai.com/api/docs/models/gpt-realtime-1.5) to the Realtime API.
 Released `gpt-audio-1.5` to the Chat Completions API. Read more [here](https://developers.openai.com/api/docs/models/gpt-audio-1.5).
 ### Feb 10
-Feature · Model: gpt-image-1.5 · Model: gpt-image-1 · Model: gpt-image-1-mini · Model: chatgpt-image-latest · API: v1/batch
+Feature · Model: gpt-image-1.5 · Model: gpt-image-1 · Model: gpt-image-1-mini · Model: chatgpt-image-latest · API: v1/batches
 [Batch API](https://developers.openai.com/api/docs/guides/batch) is now supported for GPT Image models: `gpt-image-1.5`, `chatgpt-image-latest`, `gpt-image-1`, and `gpt-image-1-mini`.
 ### Feb 10
 Update · Model: gpt-5.2-chat-latest
@@ -449,7 +503,7 @@ Released `gpt-5.1-codex-max` to the Responses API. GPT-5.1-Codex is our most int
 ## November, 2025
 ### Nov 20
 Feature · API: v1/realtime
-Added support for DTMF key presses in the Realtime API. You can now receive DTMF events while using a Realtime sideband connection. See [docs here](https://platform.openai.com/docs/api-reference/realtime-server-events/input_audio_buffer/dtmf_event_received) for more information.
+Added support for DTMF key presses in the Realtime API. You can now receive DTMF events while using a Realtime sideband connection. See [`input_audio_buffer.dtmf_event_received`](https://developers.openai.com/api/reference/resources/realtime/server-events#input_audio_buffer.dtmf_event_received) for more information.
 ### Nov 13
 Feature · Model: gpt-5.1 · Model: gpt-5.1-codex · Model: gpt-5.1-chat-latest · Model: gpt-5.1-codex-mini · API: v1/responses · API: v1/chat/completions
 Released [GPT-5.1](https://developers.openai.com/api/docs/models/gpt-5.1), the newest flagship model in the GPT-5 model family. GPT-5.1 is trained to be especially proficient in:
@@ -477,7 +531,7 @@ Released [Enterprise Key Management (EKM)](https://platform.openai.com/docs/guid
 Feature
 Released [UK data residency](https://developers.openai.com/api/docs/guides/data-residency).
 ### Oct 6
-Feature · Model: gpt-5-pro · Model: gpt-realtime-mini · Model: gpt-audio-mini · Model: gpt-image-1-mini · Model: sora-2 · Model: sora-2-pro · API: v1/responses · API: v1/batch · API: v1/chat/completions · API: v1/videos · API: v1/realtime · API: v1/images/generations
+Feature · Model: gpt-5-pro · Model: gpt-realtime-mini · Model: gpt-audio-mini · Model: gpt-image-1-mini · Model: sora-2 · Model: sora-2-pro · API: v1/responses · API: v1/batches · API: v1/chat/completions · API: v1/videos · API: v1/realtime · API: v1/images/generations
 Released several new features at [OpenAI DevDay](https://openai.com/devday/):
 Released [GPT-5 pro](https://developers.openai.com/api/docs/models/gpt-5-pro), a version of [GPT-5](https://developers.openai.com/api/docs/models/gpt-5) that uses more compute to think harder and provide consistently better answers.
 Released [GPT-Realtime mini](https://developers.openai.com/api/docs/models/gpt-realtime-mini) and [gpt-audio-mini](https://developers.openai.com/api/docs/models/gpt-audio-mini) for more cost-efficient speech to speech performance.
@@ -525,11 +579,11 @@ Added support for async event handling with [webhooks](https://developers.openai
 Feature · API: v1/responses
 [New reusable prompts](https://developers.openai.com/chat/edit) are now available in the dashboard and [Responses API](https://developers.openai.com/api/reference/resources/responses/methods/create). Via API, you can now reference templates created in the dashboard via the `prompt` parameter (with a prompt `id`, optional `version`) and supply dynamic `variables` that can include strings, images, or file inputs. Reusable prompts are not available in Chat Completions. [Learn more](https://developers.openai.com/api/docs/guides/text?api-mode=responses#reusable-prompts).
 ### Jun 10
-Feature · Model: o3-pro · API: v1/responses · API: v1/batch
+Feature · Model: o3-pro · API: v1/responses · API: v1/batches
 Released [o3-pro](https://developers.openai.com/api/docs/models/o3-pro), a version of the [o3](https://developers.openai.com/api/docs/models/o3) reasoning model that uses more compute to answer hard problems with better reasoning and consistency. [Prices for the o3 model have also been reduced](https://developers.openai.com/api/docs/pricing) for all API requests, including batch and flex processing.
 ### Jun 4
 Feature · API: v1/fine_tuning
-Added fine-tuning support with [direct preference optimization](https://developers.openai.com/api/docs/guides/direct-preference-optimization) for the models `gpt-4.1-2025-04-14`, `gpt-4.1-mini-2025-04-14`, and `gpt-4.1-nano-2025-04-14`.
+Added fine-tuning support with [direct preference optimization](https://developers.openai.com/api/docs/guides/model-optimization#fine-tuning-methods) for the models `gpt-4.1-2025-04-14`, `gpt-4.1-mini-2025-04-14`, and `gpt-4.1-nano-2025-04-14`.
 ### Jun 3
 Feature · API: v1/chat/completions · API: v1/realtime
 New model snapshots available for [gpt-4o-audio-preview](https://developers.openai.com/api/docs/models/gpt-4o-audio-preview) and [gpt-4o-realtime-preview](https://developers.openai.com/api/docs/models/gpt-4o-realtime-preview). Released [Agents SDK for TypeScript](https://openai.github.io/openai-agents-js).
@@ -546,7 +600,7 @@ Feature · Model: codex-mini-latest · API: v1/responses · API: v1/chat/complet
 Launched [codex-mini-latest](https://developers.openai.com/api/docs/models/codex-mini-latest) in the API, optimized for use with the [Codex CLI](https://github.com/openai/codex).
 ### May 7
 Feature · API: v1/fine-tuning · API: v1/responses · API: v1/chat/completions
-Launched support for [reinforcement fine-tuning](https://developers.openai.com/api/reference/resources/fine_tuning). Learn about available [fine-tuning methods](https://developers.openai.com/api/docs/guides/model-optimization). [gpt-4.1-nano](https://developers.openai.com/api/docs/models/gpt-4.1-nano) is now available for fine-tuning.
+Launched support for [reinforcement fine-tuning](https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning). Learn about available [fine-tuning methods](https://developers.openai.com/api/docs/guides/model-optimization). [gpt-4.1-nano](https://developers.openai.com/api/docs/models/gpt-4.1-nano) is now available for fine-tuning.
 ## April, 2025
 ### Apr 30
 Feature
@@ -567,7 +621,7 @@ Added [`gpt-4.1`](https://developers.openai.com/api/docs/models/gpt-4.1), [`gpt-
 Update · API: v1/audio
 Added `gpt-4o-mini-tts`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe`, and `whisper-1` models to the Audio API.
 ### Mar 19
-Feature · Model: o1-pro · API: v1/responses · API: v1/batch
+Feature · Model: o1-pro · API: v1/responses · API: v1/batches
 Released [o1-pro](https://developers.openai.com/api/docs/models/o1-pro), a version of the [o1](https://developers.openai.com/api/docs/models/o1) reasoning model that uses more compute to answer hard problems with better reasoning and consistency.
 ### Mar 11
 Feature · Model: gpt-4o-search-preview · Model: gpt-4o-mini-search-preview · Model: computer-use-preview · API: v1/chat/completions · API: v1/assistants · API: v1/responses
@@ -582,7 +636,7 @@ Feature · API: v1/fine_tuning/jobs
 Added `metadata` field support to fine-tuning jobs.
 ## February, 2025
 ### Feb 27
-Feature · Model: GPT-4.5 · API: v1/chat/completions · API: v1/assistants · API: v1/batch
+Feature · Model: GPT-4.5 · API: v1/chat/completions · API: v1/assistants · API: v1/batches
 Released a research preview of [GPT-4.5](https://developers.openai.com/api/docs/models/gpt-4-5)—our largest and most capable chat model yet. GPT-4.5's high "EQ" and understanding of user intent make it better at creative tasks and agentic planning.
 ### Feb 25
 Feature
@@ -600,20 +654,20 @@ Expanded access to [o1 model](https://platform.openai.com/docs/models/o1). The o
 ## December, 2024
 ### Dec 18
 Feature
-Launched [Admin API Key Rotations](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/admin_api_keys), enabling customers to programmatically rotate their admin api keys.
-Updated [Admin API Invites](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/invites), enabling customers to programmatically invite users to projects at the same time they are invited to organizations.
+Customers can now rotate Admin API keys programmatically. [Create a new key](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/admin_api_keys/methods/create), switch to it, and [delete the old key](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/admin_api_keys/methods/delete).
+Updated [Admin API Invites](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/invites/methods/create), enabling customers to programmatically invite users to projects at the same time they are invited to organizations.
 ### Dec 17
 Feature · Model: o1 · Model: gpt-4o · Model: gpt-4o-mini · API: v1/fine_tuning · API: v1/chat/completions · API: v1/realtime
 Added new models for [o1](https://developers.openai.com/api/docs/models/o1), [gpt-4o-realtime](https://developers.openai.com/api/docs/models/gpt-4o-realtime-preview), [gpt-4o-audio](https://developers.openai.com/api/docs/models/gpt-4o-audio-preview) and [more](https://developers.openai.com/api/docs/models).
 Added WebRTC connection method for the [Realtime API](https://developers.openai.com/api/docs/guides/realtime).
-Added [`reasoning_effort` parameter](https://developers.openai.com/api/reference/resources/chat#chat-create-reasoning_effort) for o1 models.
-Added [`developer` message role](https://developers.openai.com/api/reference/resources/chat#chat-create-messages) for o1 model. Note that o1-preview and o1-mini do not support system or developer messages.
-Launched Preference Fine-tuning using [Direct Preference Optimization (DPO)](https://developers.openai.com/api/docs/guides/direct-preference-optimization).
+Added [`reasoning_effort` parameter](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#%28resource%29%20chat.completions%20%3E%20%28method%29%20create%20%3E%20%28params%29%200.non_streaming%20%3E%20%28param%29%20reasoning_effort%20%3E%20%28schema%29) for o1 models.
+Added [`developer` message role](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#%28resource%29%20chat.completions%20%3E%20%28model%29%20chat_completion_developer_message_param%20%3E%20%28schema%29%20%3E%20%28property%29%20role) for the o1 model. Note that o1-preview and o1-mini do not support system or developer messages.
+Launched Preference Fine-tuning using [Direct Preference Optimization (DPO)](https://developers.openai.com/api/docs/guides/model-optimization#fine-tuning-methods).
 Launched beta SDKs for Go and Java. [Learn more](https://developers.openai.com/api/docs/libraries).
 Added [Realtime API](https://developers.openai.com/api/docs/guides/realtime) support in the [Python SDK](https://github.com/openai/openai-python).
 ### Dec 4
 Feature
-Launched [Usage API](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage), enabling customers to programmatically query activities and spending across OpenAI APIs.
+Launched the Usage API to query activity and spending across OpenAI APIs, including [completion usage](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/completions) and [costs](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/usage/methods/costs).
 ## November, 2024
 ### Nov 20
 Update · API: v1/chat/completions
@@ -673,7 +727,7 @@ Update
 Released [GPT-4o mini](https://developers.openai.com/api/docs/models/gpt-4o-mini), our affordable an intelligent small model for fast, lightweight tasks.
 ### Jul 17
 Update
-Released [Uploads](https://developers.openai.com/api/reference/resources/uploads) to upload large files in multiple parts.
+Released [Uploads](https://developers.openai.com/api/reference/resources/uploads/methods/create) to upload large files in multiple parts.
 ## June, 2024
 ### Jun 6
 Update
@@ -698,7 +752,7 @@ Update
 Added support for [fine-tuned models to the Batch API](https://developers.openai.com/api/docs/guides/batch#model-availability) .
 ### May 6
 Update
-Added [`stream_options: {"include_usage": true}`](https://developers.openai.com/api/reference/resources/chat#chat-create-stream_options) parameter to the Chat Completions and Completions APIs. Setting this gives developers access to usage stats when using streaming.
+Added the `stream_options: {"include_usage": true}` parameter to the [Chat Completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#%28resource%29%20chat.completions%20%3E%20%28method%29%20create%20%3E%20%28params%29%200.non_streaming%20%3E%20%28param%29%20stream_options%20%3E%20%28schema%29%20%2B%20%28resource%29%20chat.completions%20%3E%20%28model%29%20chat_completion_stream_options%20%3E%20%28schema%29%20%3E%20%28property%29%20include_usage) and [Completions](https://developers.openai.com/api/reference/resources/completions/methods/create#%28resource%29%20completions%20%3E%20%28method%29%20create%20%3E%20%28params%29%200.non_streaming%20%3E%20%28param%29%20stream_options%20%3E%20%28schema%29%20%2B%20%28resource%29%20chat.completions%20%3E%20%28model%29%20chat_completion_stream_options%20%3E%20%28schema%29%20%3E%20%28property%29%20include_usage) APIs. Setting this gives developers access to usage stats when using streaming.
 ### May 2
 Update
 Added [a new endpoint](https://developers.openai.com/api/reference/resources/beta/subresources/threads/subresources/messages/methods/delete) to delete a message from a thread in the Assistants API.
@@ -721,7 +775,7 @@ Update
 Released [GPT-4 Turbo with Vision](https://developers.openai.com/api/docs/models/gpt-4-turbo) in general availability in the API
 ### Apr 4
 Update
-Added support for [seed](https://developers.openai.com/api/reference/resources/fine_tuning) in the fine-tuning API
+Added support for [seed](https://developers.openai.com/api/reference/resources/fine_tuning/subresources/jobs/methods/create#%28resource%29%20fine_tuning.jobs%20%3E%20%28method%29%20create%20%3E%20%28params%29%200%20%3E%20%28param%29%20seed%20%3E%20%28schema%29) in the fine-tuning API
 Added support for [checkpoints](https://developers.openai.com/api/reference/resources/fine_tuning/subresources/jobs/subresources/checkpoints/methods/list) in the fine-tuning API
 Added support for [adding Messages when creating a Run](https://developers.openai.com/api/reference/resources/beta/subresources/threads/subresources/runs/methods/create#runs-createrun-additional_messages) in the Assistants API
 ### Apr 1
@@ -752,10 +806,10 @@ Update
 Added [`additional_instructions` parameter](https://developers.openai.com/api/reference/resources/beta/subresources/threads/subresources/runs/methods/create#runs-createrun-additional_instructions) to run creation in the Assistants API
 ### Dec 15
 Update
-Added [`logprobs` and `top_logprobs` parameters](https://developers.openai.com/api/reference/resources/chat#chat-create-logprobs) to the Chat Completions API
+Added [`logprobs`](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#%28resource%29%20chat.completions%20%3E%20%28method%29%20create%20%3E%20%28params%29%200.non_streaming%20%3E%20%28param%29%20logprobs%20%3E%20%28schema%29) and [`top_logprobs`](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#%28resource%29%20chat.completions%20%3E%20%28method%29%20create%20%3E%20%28params%29%200.non_streaming%20%3E%20%28param%29%20top_logprobs%20%3E%20%28schema%29) parameters to the Chat Completions API
 ### Dec 14
 Update
-Changed [function parameters](https://developers.openai.com/api/reference/resources/chat#chat-create-tools) argument on a tool call to be optional
+Changed [function parameters](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#%28resource%29%20chat.completions%20%3E%20%28model%29%20chat_completion_function_tool%20%3E%20%28schema%29%20%3E%20%28property%29%20function%20%2B%20%28resource%29%20%24shared%20%3E%20%28model%29%20function_definition%20%3E%20%28schema%29%20%3E%20%28property%29%20parameters) argument on a tool call to be optional
 ## November, 2023
 ### Nov 30
 Update
@@ -763,7 +817,7 @@ Released [OpenAI Deno SDK](https://deno.land/x/openai)
 ### Nov 6
 Update
 Released [GPT-4 Turbo preview](https://developers.openai.com/api/docs/models/gpt-4-turbo), [updated GPT-3.5 Turbo](https://developers.openai.com/api/docs/models/gpt-3-5-turbo), [GPT-4 Turbo with Vision](https://developers.openai.com/api/docs/guides/images-vision), [Assistants API](https://developers.openai.com/api/docs/assistants/migration), [DALL·E 3 in the API](https://developers.openai.com/api/docs/models/dall-e-3), and [text-to-speech API](https://developers.openai.com/api/docs/guides/text-to-speech)
-Deprecated the Chat Completions `functions` parameter [in favor of `tools`](https://developers.openai.com/api/reference/resources/chat#chat-create-tools)
+Deprecated the Chat Completions `functions` parameter [in favor of `tools`](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create#%28resource%29%20chat.completions%20%3E%20%28method%29%20create%20%3E%20%28params%29%200.non_streaming%20%3E%20%28param%29%20tools%20%3E%20%28schema%29)
 Released [OpenAI Python SDK V1.0](https://developers.openai.com/api/docs/libraries#python-library)
 ## October, 2023
 ### Oct 16

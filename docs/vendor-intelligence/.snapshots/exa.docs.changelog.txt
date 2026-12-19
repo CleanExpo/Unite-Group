@@ -1,3 +1,10 @@
+---
+agent:
+instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+endpoint: https://exa.ai/docs/.well-known/search?q={query}
+method: GET
+documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
 > ## Documentation Index
 > Fetch the complete documentation index at: https://exa.ai/docs/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -8,6 +15,18 @@
 > The OpenAPI specs at https://exa.ai/docs/exa-spec.yaml and https://exa.ai/docs/team-management-spec.yaml are the source of truth for request and response schemas.
 # Changelog
 > Product updates and announcements from Exa.
+**December 16, 2026**
+## Dynamic Highlights is generally available
+Dynamic Highlights is now the default highlights model for every request. Use `highlights: true`.
+You no longer need `highlights.dynamic`, `highlights.verbosity` or the `dynamic-highlights-2026-08-28` Exa-Beta token, so you can remove them. If you set `maxTotalCharacters`, replace it with `maxCharacters` set to that total divided by the number of results.
+[Read the Highlights guide →](https://exa.ai/docs/search/highlights.md)
+**December 2, 2026**
+## Exa Decisions
+Exa Decisions, powered by Jev from TypeSafe, lets you ask structured questions about the results a search retrieves and get typed answers your code can act on. Add `decisions` to `/search` with up to 100 named questions. Each answer comes back as a probability or a pick with probabilities.
+* **Three question types**: yes/no (`noul`), `choice` between named options, and `score` against ordered levels.
+* **Every search type**: works with `lite`, `auto` and the deep types, and beside `outputSchema` in the same request.
+* **No additional charge**: a request is billed at standard Search pricing for its search type.
+[Read the Decisions guide →](https://exa.ai/docs/search/decisions.md)
 **November 13, 2026**
 ## Exa Search in the EU
 Exa Search is now available in the European Union.

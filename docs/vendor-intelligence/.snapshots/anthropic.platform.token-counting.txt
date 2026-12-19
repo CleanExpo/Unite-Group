@@ -6,7 +6,7 @@ featureMetadata:
 status: stable
 zdr:
 eligibility: eligible
-note: Excludes [Covered Models](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements). Count tokens before sending requests.
+note: Restrictions apply to [Covered Models](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements). Count tokens before sending requests.
 supportedModels:
 - claude-fable-5-2
 - claude-mythos-5-2
@@ -26,11 +26,12 @@ supportedModels:
 - claude-opus-4-6
 - claude-sonnet-4-6
 - claude-opus-4-5-20251101
-- claude-sonnet-4-5-20250929
 supportedPlatforms:
 Claude API: stable
 Amazon Bedrock: stable
-Amazon Bedrock (bedrock-runtime): stable
+Amazon Bedrock (bedrock-runtime):
+availability: stable
+note: Through Amazon Bedrock's `CountTokens` API.
 Claude Platform on AWS: stable
 Claude Models on Google Cloud (Anthropic managed): stable
 Claude Models on Google Cloud (Google managed): stable
@@ -54,7 +55,7 @@ The token count is an **estimate**. In some cases, the actual number of input to
 Token counts might include tokens added automatically by Anthropic for system optimizations. **You are not billed for system-added tokens**. Billing reflects only your content.
 </Note>
 ### Supported models
-All [active models](https://platform.claude.com/docs/en/models/overview) support token counting.
+All [active models](https://platform.claude.com/docs/en/models/overview) support token counting on the Claude API. For cloud platforms, see [Availability of token counting](https://platform.claude.com/docs/en/build-with-claude/token-counting#feature-availability).
 <Note>
 Claude 4.7 and later models and Claude Mythos Preview use a newer tokenizer. The same input text produces approximately 30 percent more tokens than on earlier models. The exact increase depends on the content and workload shape. Recount prompts against the model you plan to use rather than reusing counts measured against earlier models.
 </Note>
@@ -172,6 +173,24 @@ messages: [
 ]
 )
 puts response
+```
+```rust Rust
+use anthropic::{
+Client,
+types::messages::{MessageCountTokensParams, MessageParam, Model},
+};
+#[tokio::main]
+async fn main() -> anthropic::Result<()> {
+let client = Client::from_env()?;
+let params = MessageCountTokensParams::builder()
+.model(Model::ClaudeOpus5_5)
+.system("You are a scientist")
+.messages([MessageParam::user("Hello, Claude")])
+.build();
+let response = client.messages().count_tokens(params).await?;
+println!("{response:#?}");
+Ok(())
+}
 ```
 </CodeGroup>
 ```json Output
@@ -428,6 +447,34 @@ messages: [
 )
 puts response
 ```
+```rust Rust
+// cargo add anthropic schemars --features anthropic/schemars
+use anthropic::{
+Client,
+types::messages::{MessageCountTokensParams, MessageParam, Model, Tool},
+};
+use schemars::JsonSchema;
+#[derive(JsonSchema)]
+struct GetWeather {
+/// The city and state, e.g. San Francisco, CA
+location: String,
+}
+#[tokio::main]
+async fn main() -> anthropic::Result<()> {
+let client = Client::from_env()?;
+let tool = Tool::for_type::<GetWeather>("get_weather")
+.description("Get the current weather in a given location");
+let question = MessageParam::user("What's the weather like in San Francisco?");
+let params = MessageCountTokensParams::builder()
+.model(Model::ClaudeOpus5_5)
+.add_tool(tool)
+.messages([question])
+.build();
+let response = client.messages().count_tokens(params).await?;
+println!("{response:#?}");
+Ok(())
+}
+```
 </CodeGroup>
 ```json Output
 { "input_tokens": 403 }
@@ -435,7 +482,6 @@ puts response
 ### Count tokens in messages with images
 <CodeGroup>
 ```bash cURL
-#!/bin/sh
 IMAGE_BASE64=$(curl -s "https://platform.claude.com/docs/images/vision-example.jpg" | base64 | tr -d '\n')
 curl https://api.anthropic.com/v1/messages/count_tokens \
 -H "x-api-key: $ANTHROPIC_API_KEY" \
@@ -694,6 +740,32 @@ data: image_data
 ]
 )
 puts response
+```
+```rust Rust
+use anthropic::{
+Client,
+types::messages::{
+Base64ImageSourceMediaType, ContentBlockParam, ImageBlockParam, MessageCountTokensParams,
+MessageParam, Model,
+},
+};
+#[tokio::main]
+async fn main() -> anyhow::Result<()> {
+let client = Client::from_env()?;
+let image_url = "https://platform.claude.com/docs/images/vision-example.jpg";
+let image_data = reqwest::get(image_url).await?.bytes().await?;
+let question = MessageParam::user([
+ImageBlockParam::from_bytes(image_data, Base64ImageSourceMediaType::Jpeg).into(),
+ContentBlockParam::text("Describe this image"),
+]);
+let params = MessageCountTokensParams::builder()
+.model(Model::ClaudeOpus5_5)
+.messages([question])
+.build();
+let response = client.messages().count_tokens(params).await?;
+println!("{response:#?}");
+Ok(())
+}
 ```
 </CodeGroup>
 ```json Output
@@ -988,6 +1060,37 @@ content: "Can you write a formal proof?"
 )
 puts response
 ```
+```rust Rust
+use anthropic::{
+Client,
+types::messages::{
+ContentBlockParam, MessageCountTokensParams, MessageParam, Model, ThinkingBlockParam,
+ThinkingConfigAdaptive,
+},
+};
+#[tokio::main]
+async fn main() -> anthropic::Result<()> {
+let client = Client::from_env()?;
+let thinking = ThinkingBlockParam::builder()
+.thinking("This is a nice number theory question. Let's think about it step by step...")
+.signature("EuYBCkQYAiJAgCs1le6/Pol5Z4/JMomVOouGrWdhYNsH3ukzUECbB6iWrSQtsQuRHJID6lWV...")
+.build();
+let answer = "Yes, there are infinitely many prime numbers p such that p mod 4 = 3...";
+let messages = [
+MessageParam::user("Are there an infinite number of prime numbers such that n mod 4 == 3?"),
+MessageParam::assistant([thinking.into(), ContentBlockParam::text(answer)]),
+MessageParam::user("Can you write a formal proof?"),
+];
+let params = MessageCountTokensParams::builder()
+.model(Model::ClaudeOpus5_5)
+.thinking(ThinkingConfigAdaptive::new())
+.messages(messages)
+.build();
+let response = client.messages().count_tokens(params).await?;
+println!("{response:#?}");
+Ok(())
+}
+```
 </CodeGroup>
 ```json Output
 { "input_tokens": 88 }
@@ -1042,7 +1145,7 @@ YAML
 ```
 ```python Python
 import base64
-import anthropic
+# ...
 client = anthropic.Anthropic()
 with open("/path/to/document.pdf", "rb") as pdf_file:
 pdf_base64 = base64.standard_b64encode(pdf_file.read()).decode("utf-8")
@@ -1235,6 +1338,30 @@ text: "Please summarize this document."
 )
 puts response
 ```
+```rust Rust
+use anthropic::{
+Client,
+types::messages::{
+ContentBlockParam, DocumentBlockParam, MessageCountTokensParams, MessageParam, Model,
+},
+};
+#[tokio::main]
+async fn main() -> anthropic::Result<()> {
+let client = Client::from_env()?;
+let pdf = tokio::fs::read("/path/to/document.pdf").await?;
+let question = MessageParam::user([
+DocumentBlockParam::from_pdf_bytes(pdf).into(),
+ContentBlockParam::text("Please summarize this document."),
+]);
+let params = MessageCountTokensParams::builder()
+.model(Model::ClaudeOpus5_5)
+.messages([question])
+.build();
+let response = client.messages().count_tokens(params).await?;
+println!("{response:#?}");
+Ok(())
+}
+```
 </CodeGroup>
 ```json Output
 { "input_tokens": 2188 }
@@ -1281,20 +1408,23 @@ Reduce cost and latency on repeated prompts by caching prompt prefixes.
 </Card>
 </CardGroup>
 ## Availability
-Token counting is available on every model and eligible for zero data retention and HIPAA readiness.
+Token counting is available on select models and eligible for zero data retention and HIPAA readiness.
 ### API support
-#### [Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages)
-* Availability: Available
-| Status | Models |
-| ----- | ----- |
-| Available | [All models](https://platform.claude.com/docs/en/models/overview) |
-#### [Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview)
-* Availability: Not available
+* **[Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview)**: Not available.
+#### Claude API, [Amazon Bedrock](https://platform.claude.com/docs/en/build-with-claude/claude-in-amazon-bedrock), [Claude Platform on AWS](https://platform.claude.com/docs/en/build-with-claude/claude-platform-on-aws), [Claude Models on Google Cloud (Anthropic managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/anthropic-managed), [Claude Models on Google Cloud (Google managed)](https://platform.claude.com/docs/en/build-with-claude/claude-models-on-google-cloud/google-managed), [Microsoft Foundry](https://platform.claude.com/docs/en/build-with-claude/claude-in-microsoft-foundry)
+| API | Status | Models |
+| ----- | ----- | ----- |
+| [Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages) | Available | [All models](https://platform.claude.com/docs/en/models/overview) |
+#### [Amazon Bedrock (bedrock-runtime)](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy)
+| API | Status | Models |
+| ----- | ----- | ----- |
+| [Messages API](https://platform.claude.com/docs/en/build-with-claude/working-with-messages) | Available<sup>1</sup> | [Claude Opus 4.6](https://platform.claude.com/docs/en/models/opus-4-6/overview), [Claude Opus 4.5](https://platform.claude.com/docs/en/models/opus-4-5/overview), [Claude Sonnet 4.6](https://platform.claude.com/docs/en/models/sonnet-4-6/overview), [Claude Haiku 4.5](https://platform.claude.com/docs/en/models/haiku-4-5/overview) |
+1. Through Amazon Bedrock’s `CountTokens` API.
 ### Data handling
 [Data handling overview](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#feature-eligibility)
 | Item | Zero data retention | HIPAA |
 | ----- | ----- | ----- |
-| Status | Eligible (excludes [Covered Models](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements)) | Eligible |
+| Status | Eligible (restrictions apply to [Covered Models](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements)) | Eligible |
 | Details | Count tokens before sending requests. | — |
 Applicable endpoints:
 * `/v1/messages/count_tokens`

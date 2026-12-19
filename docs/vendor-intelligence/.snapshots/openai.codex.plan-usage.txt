@@ -18,7 +18,7 @@ Docs Overview
 Home
 Get started
 Quickstart
-Using GPT-6.2
+Using GPT-6.3
 Key concepts
 API credits for ChatGPT subscribers
 Core concepts
@@ -29,9 +29,12 @@ Background mode
 Streaming
 WebSocket mode
 Mid-turn steering
+Persistent reasoning
 Multi-agent
 Webhooks
 File inputs
+Audio understanding
+Video understanding
 Compaction
 Counting tokens
 SDKs and CLI
@@ -42,25 +45,14 @@ Amazon Bedrock
 Google Cloud
 Resources
 Changelog
+Tokenizer
 Deprecations
 Supported countries
 OpenAI Crawlers
 Terms and policies
 Legacy APIs
-Agent Builder Overview
-Migration guide
-Node reference
-Safety in building agents
-Evals Getting started
-Working with evals
-Prompt optimizer
-External models
-Graders
-Fine-tuning Optimization cycle
-Supervised fine-tuning
-Vision fine-tuning
-Direct preference optimization
-Best practices
+Migrate from Agent Builder
+Migrate from Evals
 Assistants API Migration guide
 Choose a model
 Pricing
@@ -96,8 +88,13 @@ Overview
 Quickstart
 Architecture
 Configuring Agents
+Prebuilt agents Code review agent
+CI diagnosis agent
+Security review agent
 Sessions Run and continue sessions
 Events and items
+Outcomes
+Memory and history
 Manage sessions
 Scheduled automations
 Automatic review
@@ -134,10 +131,10 @@ Integrations and observability
 Evaluate agent workflows
 ChatKit
 Overview
+Server setup
 Customize
 Widgets
 Actions
-Advanced integrations
 Search and retrieval
 Web search
 File search
@@ -158,6 +155,7 @@ Apply Patch
 Code interpreter
 Media
 Image generation
+Video understanding
 GPT-Live
 Getting started
 Prompting
@@ -183,6 +181,7 @@ WebSockets
 Telephony and SIP
 Server-side controls
 Audio processing
+Audio understanding
 File transcription
 Live transcription
 Live translation
@@ -242,10 +241,16 @@ SPIFFE
 Idira
 IP egress ranges
 Operations
+Health alerts
 Rate limits
 Spend limits
 Admin APIs
 Error codes
+Training
+Agents API
+GPT-Live
+Decisions API
+Security and Guardrails
 Docs Overview
 Core concepts
 Plugin architecture
@@ -260,6 +265,7 @@ Add UI to your MCP server (optional)
 Add events to your MCP server (optional)
 Extensions
 Authenticate users
+Managed authorization
 Build skills
 Package your plugin
 Examples
@@ -267,6 +273,7 @@ Test and publish
 Connect and test your plugin
 Submit and publish
 Submit desktop-only plugins
+Plugin analytics
 Submission error reference
 Conversion specs
 Restaurant reservation spec
@@ -276,6 +283,7 @@ Guides
 UI guidelines
 Optimize Metadata
 Submit a Claude Code plugin
+Widget origin migration
 Security & Privacy
 Troubleshooting
 Resources
@@ -286,6 +294,7 @@ Plugin UI reference
 Checkout API reference
 Identity
 On your website
+In your iOS or Android app
 In your ChatGPT plugin
 Account security notification
 ChatGPT plan usage
@@ -321,21 +330,16 @@ Campaign Management
 Bidding & Budgets
 Targeting
 Product Feeds
+Upload creative assets
 Hotel Feeds (limited beta)
 Conversion Tracking
 Reporting
+Insights queries
 Troubleshooting
 Account Management
 API Reference
+Introduction
 Authentication
-Ad Account
-Audit Logs
-Campaigns
-Ad Groups
-Ads
-Insights
-Files
-Conversion Setup
 Get started
 Trigger workspace agent runs
 Authenticate with Workspace Agent access tokens
@@ -344,8 +348,8 @@ Docs Overview
 Home
 Get started
 Quickstart
-Use ChatGPT
-Get started with Work
+Get started with ChatGPT
+Use ChatGPT for work
 Meet dots
 Import from another agent
 Foundations
@@ -383,6 +387,7 @@ Codex Micro
 Capabilities
 Browser
 Computer use
+Skydive
 Voice
 Composer Predictions
 Plugins
@@ -454,6 +459,7 @@ Environments
 Modes
 Local environments
 Git worktrees
+Dev box
 Codex Cloud
 Cloud environments
 Build with Codex
@@ -484,6 +490,7 @@ Security Review
 Improving the threat model
 Notifications
 FAQ
+Daybreak Red Team Quickstart
 Codex Security plugin Quickstart
 Run a security scan
 Run a deep scan
@@ -535,6 +542,7 @@ Codex security cookbook
 Remote connections
 Workspace model availability
 Advanced deployment
+Overview
 Amazon Bedrock
 Google Cloud
 GovCloud deployment
@@ -543,7 +551,7 @@ Roll out a gateway
 ChatGPT EDU
 Education plans
 Higher education setup
-ChatGPT Work
+ChatGPT
 Overview
 Cloud security
 Local security
@@ -588,6 +596,16 @@ Finance
 Sales
 Life Sciences
 Education
+Training by role
+Business users
+Builders
+Admins
+Training by product
+ChatGPT
+Codex
+Dots
+Sites
+API Platform
 Community
 Codex Ambassadors
 Codex for Students
@@ -598,11 +616,11 @@ Company blog
 Developer blog
 Docs Showcase
 Recent
+Building a photorealistic browser game with GPT-6.3 Astra
+Evaluating and tuning GPT-Live conversations with Audio Understanding
 Production monitoring with Codex
 Building security review into your SDLC with Codex Security
 How I stay in the flow with Ultrafast
-Time awareness and async input for personal agents
-Prompting GPT-Live for languages and regional accents
 Topics
 General
 API
@@ -655,8 +673,12 @@ Try ChatGPT
 Ask AI
 Pricing
 Copy Page
-ChatGPT Work and Codex are included in your ChatGPT Free, Go, Plus, Pro, Business, Edu, or Enterprise plan
-ChatGPT Work and Codex share pricing, credits, and usage limits.
+Compare ChatGPT and Codex plans, usage limits, credits, and feature availability.
+If your Plus, Pro, or Business plan shares an allowance between ChatGPT and
+Codex, text replies on Instant don’t count toward it. If ChatGPT switches
+to higher reasoning or generates an image, that step counts even if you
+started on Instant. Check Settings > Usage for your remaining
+allowance and reset times.
 Included usage: Your ChatGPT plan includes a usage allowance. See
 plan options and included usage .
 Credits and pay-as-you-go: Eligible plans can extend usage with credits
@@ -683,7 +705,8 @@ Get Plus
 Codex on the web, in the CLI, in the IDE extension, and on iOS
 Cloud-based integrations like automatic code review and Slack
 integration
-GPT-6.1 Sol and GPT-6 Luna
+Model options include GPT-6.3 Astra,
+GPT-6.2 Sol, and GPT-6 Luna
 Flexibly extend usage with ChatGPT credits
 Other ChatGPT features as part of the
 Plus plan
@@ -693,8 +716,7 @@ From $100 /month
 Get Pro
 Everything in Plus and:
 Plans at $100, $200, or $500 USD per month
-Ultrafast mode
-access on Pro $500
+Ultrafast (on eligible tiers)
 Other ChatGPT features as part of the
 Pro plan
 Compare Pro plans and usage limits.
@@ -746,8 +768,8 @@ require the agent to hold more context will use significantly more per message.
 Tasks that look similar can consume different amounts of your allowance. Model
 choice, context, reasoning, tool use, retrieval, and caching all affect usage,
 so prompt length alone isn’t a reliable estimate.
-For model guidance, see GPT-6.1 Sol ,
-GPT-6.2 Sol , and Models .
+Compare GPT-6.3 Astra and
+GPT-6.2 Sol , or see all models .
 The estimates below show local messages per five-hour period for Plus and
 Standard Business. Pro plans currently have no five-hour limit. Cloud tasks
 may use more of your allowance than local messages. Usage depends on the model
@@ -757,6 +779,9 @@ and reset times.
 Model
 Plus
 Standard Business
+GPT-6.3 Astra
+18-150
+18-150
 GPT-6.2 Astra
 6-50
 6-50
@@ -783,21 +808,26 @@ limits may also apply.
 Enterprise/Edu users with flexible pricing have no fixed rate limits.
 Usage scales with credits .
 Enterprise and Edu plans without flexible pricing have the same per-seat
-usage limits as Plus for most features.
+usage limits as Plus for most features. GPT-6.3 Astra usage limits
+differ on these plans.
 Usage limits are shared with other agentic features once pricing for those
 features is effective. This currently includes ChatGPT for
 Excel on Plus and Pro.
 GPT-6.1 Sol usage drawn from your subscription has no long-context surcharge
-in Codex or ChatGPT Work.
+in Codex or ChatGPT.
 Speed multipliers
 Speed multipliers are relative to Standard mode for the same model, where
 available. Credits / PAYG means purchased credits and Enterprise pay-as-you-go
 usage.
 Fast Ultrafast
 Fast
+On ChatGPT Business, Fast uses the Standard rate through December 31, 2026.
 Model
 Included usage
 Credits / PAYG
+GPT-6.3 Astra
+2x
+2x
 GPT-6.2 Astra
 GPT-6.2 Sol
 2x
@@ -842,11 +872,14 @@ or agreement.
 The rates below are for Standard speed, quoted in credits per million input
 tokens, cached input tokens, and output tokens. Learn more about
 tokens .
+GPT-6.2 Sol and GPT-6.2 Sol Work have the same token rates at Standard speed.
+With GPT-6.3 Astra, audio and video use input tokens. For video, sampled frames
+count as image input. Any audio processed counts as 20 input tokens per second.
+There’s no separate video fee.
 Codex credit billing has no separate cache-write charge. API-key usage follows
 API pricing .
-GPT-5.6 Sol, Terra, and Luna rates remain unchanged. Credit prices alone don’t determine
-included subscription usage; check your
-usage dashboard for current limits.
+Check your usage dashboard for your
+plan’s current limits.
 A small subset of Enterprise customers should continue using the legacy rate
 card until we migrate you to the new token-based pricing. For more information,
 contact OpenAI
@@ -855,6 +888,10 @@ Credits per 1M tokens
 Input Tokens
 Cached input tokens
 Output Tokens
+GPT-6.3 Astra
+200 credits
+10 credits
+1,000 credits
 GPT-6.2 Astra
 200 credits
 10 credits
@@ -884,13 +921,13 @@ GPT-6 Luna
 0.25 credits
 12.5 credits
 GPT-5.6 Sol
-100 credits
-10 credits
-500 credits
+125 credits
+12.5 credits
+750 credits
 Daybreak Blue
-100 credits
-10 credits
-500 credits
+125 credits
+12.5 credits
+750 credits
 Daybreak Red
 312.5 credits
 31.25 credits
@@ -923,11 +960,12 @@ GPT-Image-2 (text)
 125 credits
 31.25 credits
 250 credits
-A typical GPT-5.6 Sol task may use 2-15 credits.
-For USD usage-based billing, GPT-6.2 Astra at Standard speed costs $8
-per million input tokens, $0.40 per million cached input tokens, and
-$40 per million output tokens. GPT-6.2 Sol costs $2, $0.10, and $10
-per million input, cached input, and output tokens, respectively. See
+A typical Codex task with GPT-6.2 Sol may use 2–15 credits.
+For USD usage-based billing at Standard speed, GPT-6.3 Astra and
+GPT-6.2 Astra each cost $8 per million input tokens, $0.40 per million
+cached input tokens, and $40 per million output tokens. GPT-6.2 Sol
+costs $2, $0.10, and $10 per million input, cached input, and output
+tokens, respectively. See
 Speed for availability
 and billing details.
 Daybreak access requires Trusted Access for
@@ -935,12 +973,14 @@ Cyber approval.
 Daybreak Blue uses GPT-5.6 Sol credit rates. Daybreak Red requires
 separate approval and provisioning.
 * GPT‑6 Rosalind Research promotional pricing is available at least through December 31, 2026.
-GPT-5.6 Sol’s promotional pricing is available at least through November 21, 2026.
+The GPT-5.6 Sol promotion for purchased credits ran at least through
+November 21, 2026, and has now ended. For past usage, the rates in effect at
+the time still apply.
 Learn more about credits in ChatGPT Plus and
 Pro.
 Learn more about credits in ChatGPT Business, Enterprise, and
 Edu.
-For Business and Enterprise/Edu credit billing, use the credit-based rate card . If your Enterprise agreement specifies usage-based billing in USD, use the Enterprise USD rate card and your agreement instead. Workspace administrators can also review ChatGPT Work usage and cost .
+For Business and Enterprise/Edu credit billing, use the credit-based rate card . If your Enterprise agreement specifies usage-based billing in USD, use the Enterprise USD rate card and your agreement instead. Workspace administrators can also review ChatGPT usage and cost .
 Invite friends and coworkers
 Eligible users can send Codex invitations from the profile menu in the
 lower-left corner of the app. Choose Invite a friend on an eligible personal
@@ -969,25 +1009,30 @@ voice costs 1.25 credits per minute. This rate also applies when Plus and Pro
 users spend additional credits. ChatGPT Voice in Desktop isn’t available via API
 key.
 What happens when you hit usage limits?
-We want you to be able to complete work already in progress. If you reach your
-usage limits during an active turn, the agent will be able to continue working
-on that turn, subject to fair use limits.
-ChatGPT Plus and Pro users who reach their usage limit can purchase additional
-credits to continue working without needing to upgrade their existing plan.
+If you reach a limit during a Codex turn, check your usage
+dashboard to see when the limit
+resets. If you use up your shared allowance on Plus, Pro, or Business, you
+can still start a text chat on Instant in ChatGPT.
+On Plus and Pro, if you keep using Codex after you reach your included
+limit, eligible requests can automatically use credits you already
+have . You can also buy more
+credits without changing plans.
 Business, Edu, and Enterprise plans with flexible
 pricing
 can purchase additional workspace credits to continue working.
 All users may also run extra local chats using an API key, with usage charged at
 standard API rates .
 How does image generation count toward usage limits?
-Image generation counts toward the same general usage limits as local
-messages and cloud chats. Image generations use included limits 3-5x faster on
-average than similar turns without image generation, depending on
-image quality and size. After you reach your included limits, image generation
-also draws from credits .
-Image generation isn’t available on the Free plan. When you use Codex with an
-API key, API pricing applies to image generation instead of included ChatGPT
-usage limits.
+Built-in image generation in Codex counts toward the same limits as local
+messages and cloud chats. On average, generating an image uses 3–5 times as
+much of your allowance as a similar turn without an image, depending on image
+quality and size. After you reach your included limits, you can use
+credits on eligible plans.
+The Free plan doesn’t include built-in image generation in Codex. You can
+still create images in ChatGPT
+with separate limits.
+If you use Codex with an API key, API pricing applies
+instead of your ChatGPT limits.
 Where can I see my current usage limits?
 You can find your current limits in the usage
 dashboard . If you want to see your
@@ -1016,22 +1061,18 @@ them within your repository .
 Limit the number of MCP servers you use. Every
 MCP server adds more context to your messages and uses
 more of your limit. Disable MCP servers when you don’t need them.
-For guidance on choosing and scoping tasks, see Use Work
+For guidance on choosing and scoping tasks, see Use ChatGPT
 efficiently .
 Feature availability
-GPT-6.2 Astra and GPT-6.2 Sol are available on Plus, Pro, Business, Enterprise,
-and Edu in ChatGPT Work on web, mobile, and desktop, and in the Codex app and CLI.
-Both models are off by default in Enterprise and Edu workspaces. An administrator
-must enable them in the workspace model settings .
-In ChatGPT, GPT-6.1 Sol is available in Work and Codex, not Chat. For Enterprise
-and Edu, the model is off by default until an administrator enables it. Using
-it in ChatGPT Work or Codex also requires access to the respective surface.
-API-key access follows API model availability.
-GPT-6.1 Terra is available in Work and Codex on
+GPT-6.3 Astra and GPT-6.2 Sol are available on Plus, Pro, Business, Enterprise,
+and Edu in ChatGPT on the web, mobile, and desktop, and in the Codex app
+and CLI. As GPT-6.3 Astra rolls out, check the model picker or use /model in
+the Codex CLI to see which models you can use.
+In managed workspaces, access depends on workspace model settings .
+API-key access follows API model availability .
+GPT-6.1 Terra is available for supported tasks in ChatGPT and Codex on
 Plus, Pro, Business, Enterprise, and Edu plans. It does not support
-UAE inference residency. It isn’t available in Chat. Access requires the corresponding
-surface; Enterprise access also depends on workspace availability and
-administrator controls. Overall Work and Codex plan limits are unchanged.
+UAE inference residency. The models you can select depend on your workspace and administrator controls.
 Feature
 ChatGPT Plus
 ChatGPT Pro
@@ -1040,253 +1081,507 @@ Enterprise / Education
 API Key
 Access and surfaces
 Codex cloud
-—
-ChatGPT Work on the web
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
+Multi-step tasks in ChatGPT on the web
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 ChatGPT desktop app for local chats
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Codex CLI
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 IDE extension
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Codex SDK, codex exec , and scriptable workflows
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Codex access tokens for trusted automation
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 ChatGPT for Excel
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Models and multimodal
-GPT-6.2 Astra and GPT-6.2 Sol
-GPT-6.1 Sol
+GPT-6.3 Astra and GPT-6.2 Sol
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 GPT-6.1 Terra
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 GPT-6 Sol and Luna
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Fast mode
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Ultrafast (eligible Pro, Enterprise, and Edu plans)
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Available
+ChatGPT Business · Not available
+Enterprise / Education · Available
+API Key · Available
 Image generation and editing
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Voice dictation
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 ChatGPT Voice
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Web search
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Local features
 Composer predictions (beta)
-—
-Limited*
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Limited*
+ChatGPT Business · Not available
+Enterprise / Education · Not available
+API Key · Not available
 Local code review with /review
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Auto-review for approval requests
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Sandboxing and permission controls
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Project and standalone scheduled tasks
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Scheduled tasks
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Worktrees and built-in Git tools
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Local environments and repeatable actions
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Appshots
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Not available
+API Key · Available
 Browser and remote control
 Built-in browser previews and comments
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Computer Use in the browser
-Limited*
-Limited*
-Limited*
-Limited*
-Limited*
+ChatGPT Plus · Limited*
+ChatGPT Pro · Limited*
+ChatGPT Business · Limited*
+Enterprise / Education · Limited*
+API Key · Limited*
 Use ChatGPT with Chrome
-Limited*
-Limited*
-Limited*
-Limited*
-Limited*
+ChatGPT Plus · Limited*
+ChatGPT Pro · Limited*
+ChatGPT Business · Limited*
+Enterprise / Education · Limited*
+API Key · Limited*
 Computer Use
-Limited*
-Limited*
-Limited*
-Limited*
-Limited*
+ChatGPT Plus · Limited*
+ChatGPT Pro · Limited*
+ChatGPT Business · Limited*
+Enterprise / Education · Limited*
+API Key · Limited*
 Record & Replay (macOS)
-Limited*
-Limited*
-Limited*
-Limited*
-Limited*
+ChatGPT Plus · Limited*
+ChatGPT Pro · Limited*
+ChatGPT Business · Limited*
+Enterprise / Education · Limited*
+API Key · Limited*
 SSH remote connections
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Mobile remote control
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Browser in ChatGPT Web
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Customization and extensions
 Custom instructions with AGENTS.md
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Skills
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Plugins
-Limited†
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Limited†
 Plugin sharing
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Connectors
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 MCP
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Subagents and custom agents
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Memories
-Limited*
-Limited*
-Limited*
-Limited*
-Limited*
+ChatGPT Plus · Limited*
+ChatGPT Pro · Limited*
+ChatGPT Business · Limited*
+Enterprise / Education · Limited*
+API Key · Limited*
 Computer History
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Cloud and integrations
 Codex cloud chats
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Cloud environments and setup scripts
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Cloud agent internet access controls
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Sites
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 GitHub code review and automatic PR reviews
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Slack cloud integration
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Linear cloud integration
-—
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 Admin, security, and analytics
 SAML SSO, MFA, and workspace user management
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 requirements.toml managed config
+ChatGPT Plus · Available
+ChatGPT Pro · Available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Cloud-managed config policies
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Not available
 ChatGPT workspace RBAC and custom roles
-—
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Not available
+Enterprise / Education · Available
+API Key · Not available
 SCIM, EKM, and domain verification
-—
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Not available
+Enterprise / Education · Available
+API Key · Not available
 Enterprise retention and residency controls
-—
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Not available
+Enterprise / Education · Available
+API Key · Not available
 No training on API or business data by default
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Available
+Enterprise / Education · Available
+API Key · Available
 Analytics dashboard
-—
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Not available
+Enterprise / Education · Available
+API Key · Not available
 Analytics API
-—
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Not available
+Enterprise / Education · Available
+API Key · Not available
 Compliance API and audit logs
-—
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Not available
+Enterprise / Education · Available
+API Key · Not available
 Codex Security for connected GitHub repositories
-—
-—
-—
-—
+ChatGPT Plus · Not available
+ChatGPT Pro · Not available
+ChatGPT Business · Not available
+Enterprise / Education · Available
+API Key · Not available
 Plus Pro Business Enterprise API Key
 Access and surfaces
 Codex cloud
-ChatGPT Work on the web
+ChatGPT Plus · Available
+Multi-step tasks in ChatGPT on the web
+ChatGPT Plus · Available
 ChatGPT desktop app for local chats
+ChatGPT Plus · Available
 Codex CLI
+ChatGPT Plus · Available
 IDE extension
+ChatGPT Plus · Available
 Codex SDK and scripting
+ChatGPT Plus · Available
 Automation access tokens
-—
+ChatGPT Plus · Not available
 ChatGPT for Excel
+ChatGPT Plus · Available
 Models and multimodal
-GPT-6.2 Astra and GPT-6.2 Sol
-GPT-6.1 Sol
+GPT-6.3 Astra and GPT-6.2 Sol
+ChatGPT Plus · Available
 GPT-6.1 Terra
+ChatGPT Plus · Available
 GPT-6 Sol and Luna
+ChatGPT Plus · Available
 Fast mode
+ChatGPT Plus · Available
 Ultrafast (eligible Pro, Enterprise, and Edu plans)
-—
+ChatGPT Plus · Not available
 Image generation and editing
+ChatGPT Plus · Available
 Voice dictation
+ChatGPT Plus · Available
 ChatGPT Voice
+ChatGPT Plus · Available
 Web search
+ChatGPT Plus · Available
 Local features
 Composer predictions (beta)
-—
+ChatGPT Plus · Not available
 Local code review
+ChatGPT Plus · Available
 Auto-review for approval requests
+ChatGPT Plus · Available
 Sandboxing and permission controls
+ChatGPT Plus · Available
 Scheduled tasks
+ChatGPT Plus · Available
 Scheduled tasks
+ChatGPT Plus · Available
 Built-in Git tools
+ChatGPT Plus · Available
 Repeatable actions
+ChatGPT Plus · Available
 Appshots
+ChatGPT Plus · Available
 Browser and remote control
 Built-in browser
+ChatGPT Plus · Available
 Computer Use in the browser
-Limited*
+ChatGPT Plus · Limited*
 Chrome browser control
-Limited*
+ChatGPT Plus · Limited*
 Computer Use
-Limited*
+ChatGPT Plus · Limited*
 Record & Replay
-Limited*
+ChatGPT Plus · Limited*
 SSH remote
+ChatGPT Plus · Available
 Mobile remote control
+ChatGPT Plus · Available
 Browser in ChatGPT Web
+ChatGPT Plus · Available
 Customization and extensions
 Custom instructions
+ChatGPT Plus · Available
 Skills
+ChatGPT Plus · Available
 Plugins
+ChatGPT Plus · Available
 Plugin sharing
+ChatGPT Plus · Available
 Connectors
+ChatGPT Plus · Available
 MCP
+ChatGPT Plus · Available
 Subagents
+ChatGPT Plus · Available
 Memories
-Limited*
+ChatGPT Plus · Limited*
 Computer History
-—
+ChatGPT Plus · Not available
 Cloud and integrations
 Cloud chats
+ChatGPT Plus · Available
 Cloud environments
+ChatGPT Plus · Available
 Internet controls
+ChatGPT Plus · Available
 Sites
+ChatGPT Plus · Available
 GitHub PR reviews
+ChatGPT Plus · Available
 Slack integration
+ChatGPT Plus · Available
 Linear integration
+ChatGPT Plus · Available
 Admin, security, and analytics
 Workspace management
-—
+ChatGPT Plus · Not available
 requirements.toml config
+ChatGPT Plus · Available
 Cloud-managed policies
-—
+ChatGPT Plus · Not available
 RBAC and roles
-—
+ChatGPT Plus · Not available
 SCIM, EKM, and domains
-—
+ChatGPT Plus · Not available
 Retention and residency
-—
+ChatGPT Plus · Not available
 No default training
-—
+ChatGPT Plus · Not available
 Analytics dashboard
-—
+ChatGPT Plus · Not available
 Analytics API
-—
+ChatGPT Plus · Not available
 Compliance and audit logs
-—
+ChatGPT Plus · Not available
 Codex Security
-—
+ChatGPT Plus · Not available
 * Feature is currently limited to only specific regions. Check the
 individual feature documentation to learn more about geographic restrictions.
 † Some first party plugins are not available.

@@ -2,9 +2,332 @@
 > - Full documentation index: https://aistudio.google.com/llms.txt
 > - Gemini Docs MCP server (consistent live info): https://gemini-api-docs-mcp.dev
 > - Coding agent skills & setup guide: https://aistudio.google.com/docs/coding-agents.md
+> - Step-by-step agent setup instructions: https://aistudio.google.com/docs/agent-setup-prompt.md
 # Release notes
 This page documents updates to the Gemini API.
-## November 19, 2026 {% id="11-19-2026" %}
+## December 18, 2026 {#12-18-2026}
+* **Gemini Helium (`gemini-helium`) generally available (GA)**: Released
+[Gemini Helium](/docs/models/gemini-helium) (`gemini-helium`) on both
+the free and paid tiers in Google AI Studio and the Gemini API (across both
+the Interactions API and `generateContent`). Succeeding `gemini-4-hydrogen`,
+Helium delivers best-in-class intelligence with speed and efficiency for
+high-volume workloads, parallel subagents, computer use, coding, and complex
+everyday tasks. It provides a unified 1M-token context window (with a 64K-token per-request
+default), five configurable
+[thinking levels](/docs/thinking) (`minimal` for near-off thinking, `low`,
+`medium`, `high` default, and `xhigh`), default `"auto"` video processing,
+and streamlined default PDF page-image extraction (`page_image` only by
+default; set `content_layers` to `["page_image", "page_text"]` to include
+extracted text alongside page images—passing `["page_text"]` alone omits
+rendered page images, and explicitly requesting `page_text` bills extracted
+text tokens). See
+[What's new in Gemini Helium](/docs/whats-new-gemini-helium),
+[Pricing](/docs/pricing#gemini-helium), and
+[Batch API rate limits](/docs/rate-limits#batch-api).
+* **Automatic (`AUTO`) video processing mode**: Added `"auto"`
+(`media_processing="AUTO"` on `generateContent`) video processing so the
+server routes short clips through static processing and long videos through
+agentic processing without client-side duration checks. Supported Google
+GenAI SDK versions default to `"auto"` on `gemini-helium`, and you can opt
+in explicitly on earlier agentic-capable models. See
+[Agentic video understanding](/docs/video-understanding#agentic-video-understanding)
+and [Tokens](/docs/tokens#video).
+## December 16, 2026 {#12-16-2026}
+* **Gemini Live 1 (`gemini-live-1`) generally available (GA)**: Released
+[Gemini Live 1](/docs/models/gemini-live-1), our production real-time
+conversational audio and video model on both the Free and Paid tiers. Serves
+on both the [Live Interactions API](/docs/live-api/live-interactions)
+(WebRTC and WebSocket) and `BidiGenerateContent` (WebSocket). Delivers
+stronger multi-step tool completion, smoother spoken narration during
+background reasoning, consistent voice stability across long multi-turn
+sessions, 70+ languages, and over 2,000 preset voices. See
+[Choosing a Live model](/docs/live-api#choose-a-model),
+[Pricing](/docs/pricing#gemini-live-1), and
+[Rate limits](/docs/rate-limits#gemini-live-1).
+[`gemini-4-live`](/docs/models/gemini-4-live) remains active with no
+announced shutdown date for existing `BidiGenerateContent` integrations.
+* **Gemini Live Duplex 1 (`gemini-live-duplex-1`)**: Released
+[Gemini Live Duplex 1](/docs/models/gemini-live-duplex-1) on `v1beta` via
+the [Live Interactions API](/docs/live-api/live-interactions)
+(WebRTC and WebSocket only; available on both the Free and Paid tiers with
+tiered concurrent-session caps, not for always-on
+applications). Listens, sees live 1 FPS camera or
+screen video, thinks asynchronously, and speaks on one continuous
+full-duplex timeline with natural backchannels and smooth barge-in. Read the
+[Full-duplex guide](/docs/live-api/duplex),
+[Pricing](/docs/pricing#gemini-live-duplex-1), and
+[Rate limits](/docs/rate-limits#gemini-live-duplex-1).
+* **Live Interactions API (WebRTC and WebSocket)**: Added real-time WebRTC
+(`/v1beta/interactions/{id}:webrtc`) and WebSocket
+(`wss://generativelanguage.googleapis.com/v1beta/interactions/live`)
+streaming with interaction-scoped ephemeral
+[`auth_tokens`](/docs/live-api/live-interactions#auth-tokens) and
+`InteractionWebRTCTransport` in `@google/genai`. See the
+[Live Interactions API guide](/docs/live-api/live-interactions).
+## December 15, 2026 {#12-15-2026}
+* **Gemini 4 Argon deprecation**: `gemini-4-argon` is
+[deprecated](/docs/deprecations#gemini-4-models) and is no longer available
+to select in Google AI Studio. Effective December 15, 2026, API requests to
+`gemini-4-argon` from existing projects automatically route to
+[`gemini-4-carbon`](/docs/models/gemini-4-carbon) at
+[Gemini Carbon rates](/docs/pricing#gemini-4-carbon). New projects cannot
+call `gemini-4-argon`. Update your model string to `gemini-4-carbon`, or use
+[`gemini-4-neon`](/docs/models/gemini-4-neon) for faster responses. Review
+the
+[Gemini Carbon migration guide](/docs/whats-new-gemini-4-carbon#migrate-from-gemini-4-argon).
+* **Gemini Decision 2 (`gemini-decision-2`)**: Released
+[Gemini Decision 2](/docs/models/gemini-decision-2) alongside
+[Gemini Decision 1](/docs/models/gemini-decision-1) on the
+[Decisions API](/docs/decisions-api) (`v1beta`). Gemini Decision 2
+evaluates text, images, video, audio, and PDFs with zero output tokens,
+returning yes/no (`noul`) probabilities across [0, 1] and `score` confidence
+that reflects how tightly predictions cluster around `score`. See
+[Model calibration and migration](/docs/decisions-api#calibration-migration),
+[Pricing](/docs/pricing#gemini-decision-2), and
+[Rate limits](/docs/rate-limits#gemini-decision-2).
+* **Lyria 4 (`lyria-4`) generally available (GA)**: Released
+[Lyria 4](/docs/models/lyria-4) (`lyria-4`) on the
+[paid tier](/docs/billing) (no free tier) at $0.10 per request, including
+each edit turn. Lyria 4
+generates 48 kHz stereo full-length songs (roughly 45 seconds to 5 minutes)
+with default MP3 output and opt-in uncompressed 48 kHz WAV output, and adds:
+* **[Instrumental audio references](/docs/music-generation#audio-reference)**:
+Condition new songs on a purely instrumental WAV or MP3 clip (3 seconds
+minimum, up to ~5 minutes uploaded, ~30-second style window), or edit an
+uploaded instrumental track directly.
+* **[Iterative song and stem editing](/docs/music-generation#edit-a-song)**:
+Extend tracks, inpaint specific time windows, restyle or cover songs,
+edit or translate lyrics, and isolate, add, remove, or swap single stems
+across turns by using `previous_interaction_id` on the Interactions API or
+`Part.thought_signature` on `generateContent`.
+* **Automatic provenance**: Every output embeds SynthID audio watermarking
+and C2PA provenance metadata.
+`lyria-3.5` and `lyria-3-clip-preview` remain available (including for
+image-to-music and 30-second clips). See the
+[Music generation guide](/docs/music-generation),
+[Lyria prompt guide](/docs/lyria-prompt-guide),
+[Pricing](/docs/pricing#lyria-4), and
+[Rate limits](/docs/rate-limits#lyria-4).
+* **Lyria RealTime shutdown**: As announced on
+[December 8, 2026](/docs/changelog#12-08-2026),
+[`lyria-realtime-exp`](/docs/models/lyria-realtime-exp) and the
+[Live Music API](/api-reference/live-music) (`BidiGenerateMusic` endpoint)
+were [shut down](/docs/deprecations#lyria-deprecated-models). The
+`lyria-realtime-exp` model is no longer available in the Gemini API or
+Google AI Studio, and the API doesn't automatically reroute requests. Live
+Music API sessions fail with WebSocket close errors, REST calls to
+`lyria-realtime-exp` return HTTP `4xx` errors, and the Google GenAI SDK
+`live.music.connect` methods no longer work.
+Remove or disable calls to `lyria-realtime-exp`, the Live Music API, and
+`live.music.connect`. For non-real-time music generation, use
+[`lyria-4`](/docs/models/lyria-4), [`lyria-3.5`](/docs/models/lyria-3.5), or
+[`lyria-3-clip-preview`](/docs/models/lyria-3-clip-preview). See
+[Generate and edit music with Lyria](/docs/music-generation).
+## December 11, 2026 {#12-11-2026}
+* **Upcoming Gemini 4 prompt caching updates and pricing changes (effective
+January 12, 2027)**: Starting January 12, 2027, cache writes on all Gemini
+4 models cost 1.25x your service tier's base input rate. In exchange,
+prompt caching becomes more predictable with a default minimum 5-minute TTL
+for the 95% read discount (0.05x). See
+[Upcoming Gemini 4 caching and pricing changes](/docs/caching#gemini-4-caching-pricing-changes)
+for details and how to opt out ahead of time.
+## December 10, 2026 {#12-10-2026}
+* **Gemini Transcribe 1 (`gemini-transcribe-1`)**: Released
+[Gemini Transcribe 1](/docs/models/gemini-transcribe-1) on the
+[Interactions API](/docs/transcribe) and
+[`generateContent`](/docs/transcribe?generate-content=true) API as a drop-in
+upgrade from `gemini-3.5-transcribe`. Supports up to 8 hours of audio and
+word-level timestamps, 8-speaker diarization (up to 15 minutes), 1,000-term
+custom vocabulary, up to 93 languages, and Smart transcription with voice
+editing (`source_text`). Paid-tier pricing is 37% lower than
+`gemini-3.5-transcribe` ($1.25 audio input / $7.50 text output per 1M
+tokens, ~$0.0032/min). See the [Audio transcription guide](/docs/transcribe),
+[Pricing](/docs/pricing#gemini-transcribe-1), and
+[rate limits](/docs/rate-limits#gemini-transcribe-1).
+* **Gemini Transcribe Live 1 (`gemini-transcribe-live-1`)**: Released
+[Gemini Transcribe Live 1](/docs/models/gemini-transcribe-live-1) on the
+[Gemini Live API](/docs/live-api/live-transcribe) as a drop-in upgrade from
+`gemini-3.5-transcribe-live`. Delivers lower turn-taking latency, improved
+8 kHz (`audio/pcm;rate=8000`) and 16 kHz (`audio/pcm;rate=16000`) telephony
+and noisy-environment accuracy, 1,000-term custom vocabulary, 88 languages,
+and Smart transcription with multi-turn voice editing across sessions up to
+10 minutes. See the
+[Live transcription guide](/docs/live-api/live-transcribe),
+[Pricing](/docs/pricing#gemini-transcribe-live-1), and
+[rate limits](/docs/rate-limits#gemini-transcribe-live-1).
+* **Gemini Omni 1.1 Flash deprecation**: `gemini-omni-1.1-flash` is
+[deprecated](/docs/deprecations#gemini-omni-flash-deprecated-models) and is
+no longer available to select in Google AI Studio. Effective December 10,
+2026, API requests to `gemini-omni-1.1-flash` route to
+[`gemini-omni-1.2-flash`](/docs/models/gemini-omni-flash) at
+[Gemini Omni 1.2 Flash rates](/docs/pricing#gemini-omni-1.2-flash). Update
+your model string to `gemini-omni-1.2-flash` and review the
+[Gemini Omni Flash guide](/docs/omni).
+## December 8, 2026 {#12-08-2026}
+* **Managed Agents Dashboard in Google AI Studio**: Launched the
+[Managed Agents Dashboard](https://aistudio.google.com/agent-dashboard)
+(**Observe > Agents**) to observe, configure, trigger, and debug
+API-deployed Gemini Managed Agents per Google Cloud project. Inspect
+multi-turn **Interactions** (including tool calls and token usage), edit
+**Configuration** inline, manage Cron and Webhook **Triggers** (and run
+scheduled triggers on demand), browse `/workspace` files in **Files &
+environment**, and verify outbound allowlists and bound credentials in
+**Network & credentials**. See the
+[Agents in Google AI Studio guide](/docs/aistudio-agents#managed-agents-dashboard).
+* **Gemini Nano Banana 3 (`gemini-nano-banana-3`) generally available (GA)**:
+Released [Gemini Nano Banana 3](/docs/models/gemini-nano-banana-3)
+(`gemini-nano-banana-3`) on the [paid tier](/docs/billing) (no Free tier)
+for image generation and editing with the
+[Interactions API](/docs/interactions-overview) and `generateContent`. Key
+additions include:
+* **[Native alpha transparency](/docs/image-generation#native-alpha-transparency)**:
+Generate and edit transparent RGBA PNGs.
+* **[Layer decomposition](/docs/image-generation#layer-decomposition)**:
+Split an image into 3 to 6 full-canvas raster PNG layers in one call.
+* **[Object segmentation](/docs/image-generation#object-segmentation)**:
+Extract single or multiple objects onto transparent PNGs, with optional
+visual markup.
+* **[Promptable dense visual perception](/docs/image-generation#promptable-dense-visual-perception)**:
+Generate pixel-aligned maps for dense instance segmentation, metric
+depth, and 3D surface normals.
+* **[Direct upsampling](/docs/image-generation#direct-upsampling)**:
+Upscale existing images to `2K`, `4K`, or `8K` while preserving
+composition.
+* **[Layered SVG generation](/docs/image-generation#svg-layering)**:
+Generate self-contained, editable `image/svg+xml` files (with `<text>`
+and `<g>` groups) alongside a flattened PNG preview.
+* **[Hard mask-based editing](/docs/image-generation#hard-mask-editing)**:
+Constrain edits to white regions of a binary PNG mask while keeping
+unmasked pixels unchanged.
+* **Up to `8K` output and configurable thinking**: Generate `1K`
+(default), `2K`, `4K`, or `8K` images with Google Web and Image Search
+grounding and
+[thinking levels](/docs/thinking#understanding-thinking-levels)
+(`minimal`, default `medium`, and `high`).
+See the [Image generation guide](/docs/image-generation),
+[pricing](/docs/pricing#gemini-nano-banana-3), and
+[rate limits](/docs/rate-limits#gemini-nano-banana-3).
+[`gemini-nano-banana-2.1`](/docs/models/gemini-nano-banana-2.1) remains
+available with no announced shutdown date.
+* **Lyria RealTime deprecation**:
+[`lyria-realtime-exp`](/docs/models/lyria-realtime-exp) is
+[deprecated](/docs/deprecations#lyria-deprecated-models) and will shut down on
+December 15, 2026. Starting on that date, Lyria RealTime will no longer be
+available in the Gemini API or Google AI Studio. API requests won't
+automatically reroute. Live Music sessions will fail with WebSocket close
+errors, and REST calls to `lyria-realtime-exp` will return HTTP `4xx`
+errors.
+`lyria-realtime-exp` is the only model on the
+[Live Music API](/api-reference/live-music) (`BidiGenerateMusic` endpoint).
+Real-time streaming music generation and the Google GenAI SDK
+`live.music.connect` methods will retire on the same date. Remove or
+disable Live Music API and `live.music.connect` calls before December 15,
+2026.
+There is no drop-in real-time streaming replacement. For non-real-time music
+generation, use the [`lyria-3.5`](/docs/models/lyria-3.5) or
+[`lyria-3-clip-preview`](/docs/models/lyria-3-clip-preview) models. See
+[Generate music with Lyria 3.5](/docs/music-generation).
+## December 4, 2026 {#12-04-2026}
+* **Durable implicit caching (SSD) for Gemini 4 models**: Gemini 4 models can
+now store evicted implicit cache prefixes in encrypted durable storage (SSD)
+for up to 12 hours to increase cache hit rates, at no extra storage fee.
+Projects with an approved zero data retention (ZDR) exception remain on
+in-memory caching. See [Implicit caching](/docs/caching#implicit-caching)
+and
+[Zero data retention](/docs/zdr#customer-data-retention-and-achieving-zero-data-retention)
+for details.
+## December 3, 2026 {#12-03-2026}
+* **Mid-conversation system instructions (Public Preview)**: The Interactions
+API now supports `system_input` steps (`v1beta`). Send new system
+instructions or update function tools (`added_tools` and `removed_tools`)
+mid-conversation without invalidating the prompt cache.
+Mid-conversation system instructions work with Gemini 4 models
+(`gemini-4-carbon`, `gemini-4-neon`, and `gemini-4-hydrogen`) in the
+Interactions API. See the
+[Mid-conversation system instructions](/docs/mid-conversation-instructions)
+guide.
+## December 2, 2026 {#12-02-2026}
+* **Gemini 4 Live (`gemini-4-live`)**: Released
+[Gemini 4 Live](/docs/models/gemini-4-live) (`gemini-4-live`) on the
+[Gemini Live API](/docs/live-api). It unifies fast default dialogue and
+deeper background reasoning on one endpoint. Omit `thinking_level` (or set
+`MINIMAL`) for over 3x faster Time to First Audio than Gemini 3.8 Live. Set
+`thinking_level` to `LOW`, `MEDIUM`, or `HIGH` for multi-step reasoning and
+asynchronous tool use.
+New capabilities include the extended voice library (over 2,000 preset
+voices), custom [voice replication](/docs/voice-replication) for Tier 3
+projects (designed voices are not supported),
+[Proactive Video](/docs/live-api/capabilities#proactive-video),
+mid-session instruction and tool updates via
+[`send_context_update`](/docs/live-api/session-management#context-updates),
+and upgraded telephony VAD. Token
+[pricing](/docs/pricing#gemini-4-live) matches Gemini 3.8 Live, with higher
+paid-tier [rate limits](/docs/rate-limits#gemini-4-live). See
+[Live API capabilities](/docs/live-api/capabilities) and
+[Thinking in the Live API](/docs/live-api/thinking).
+* **Gemini 4 Live Translate (`gemini-4-live-translate`)**: Released
+[Gemini 4 Live Translate](/docs/models/gemini-4-live-translate)
+(`gemini-4-live-translate`) on the [Gemini Live API](/docs/live-api) for
+real-time speech-to-speech translation across more than 70 languages
+(4,900+ language pairs). Initial wait time drops roughly in half compared
+to Gemini 3.5 Live Translate, starting in under two seconds.
+This release improves accuracy and everyday phrasing across complex
+language pairs, improves speaker echo handling, and adds optional support
+for the extended voice library (over 2,000 preset voices) via
+`speechConfig` while keeping instant voice replication (speaker voice
+matching) as the default. Voices created via the Voices API are not
+supported. Token [pricing](/docs/pricing#gemini-4-live-translate) matches
+Gemini 3.5 Live Translate, with higher Tier 2 and Tier 3
+[rate limits](/docs/rate-limits#gemini-4-live-translate). See the
+[Live translation guide](/docs/live-api/live-translate).
+## December 1, 2026 {#12-01-2026}
+* **Gemini 4 Argon deprecation**:
+[`gemini-4-argon`](/docs/models/gemini-4-argon) is
+[deprecated](/docs/deprecations#gemini-4-models). Effective December 15,
+2026, Gemini 4 Argon will no longer be available to select in Google AI
+Studio. All API requests to `gemini-4-argon` will automatically route to
+[`gemini-4-carbon`](/docs/models/gemini-4-carbon) at
+[Gemini Carbon rates](/docs/pricing#gemini-4-carbon). Both models share
+the same API schema and rate limits, so existing integrations keep working.
+Standard, Batch, Flex, and Priority rates also match ($4.00 per 1M input
+tokens and $20.00 per 1M output tokens on Standard). `gemini-4-carbon` can
+spend more thinking tokens on complex tasks, which can raise your output
+token spend and latency per request. Review your `thinking_level`,
+`max_output_tokens`, and client timeouts before December 15, 2026. See the
+[Gemini Carbon migration guide](/docs/whats-new-gemini-4-carbon#migrate-from-gemini-4-argon).
+For faster responses and lower per-turn token spend, see the
+[Gemini Neon migration guide](/docs/whats-new-gemini-4-neon#migrate-from-gemini-4)
+(`gemini-4-neon`).
+* **Gemini 2.5 Pro deprecation and automatic routing**:
+[`gemini-2.5-pro`](/docs/models/gemini-2.5-pro) is
+[deprecated](/docs/deprecations#gemini-2.5-pro-models). Effective December 1,
+2026, API requests to `gemini-2.5-pro` automatically route to
+[`gemini-3.8-flash`](/docs/models/gemini-3.8-flash) at
+[Gemini 3.8 Flash rates](/docs/pricing#gemini-3.8-flash). Update your model
+string to `gemini-3.8-flash` and review the
+[Gemini 3.8 Flash migration guide](/docs/whats-new-gemini-3.8#migrate-to-gemini-3-8-flash)
+for breaking API changes.
+* **Gemini 2.5 Flash deprecation and automatic routing**:
+[`gemini-2.5-flash`](/docs/models/gemini-2.5-flash) is
+[deprecated](/docs/deprecations#gemini-2.5-flash-models). Effective December
+1, 2026, API requests to `gemini-2.5-flash` automatically route to
+[`gemini-3.5-flash-lite`](/docs/models/gemini-3.5-flash-lite) at
+[Gemini 3.5 Flash-Lite rates](/docs/pricing#gemini-3.5-flash-lite). Update
+your model string to `gemini-3.5-flash-lite` and review the
+[Gemini 3.5 Flash-Lite migration guide](/docs/whats-new-gemini-3.6#migrate-to-gemini-3-5-flash-lite)
+for breaking API changes.
+[`gemini-2.5-flash-lite`](/docs/models/gemini-2.5-flash-lite) is not
+deprecated and remains available through the API.
+* **Gemini Carbon and Gemini 4 Argon standard pricing**: The introductory
+pricing period for [Gemini Carbon](/docs/models/gemini-4-carbon)
+(`gemini-4-carbon`) and [Gemini 4 Argon](/docs/models/gemini-4-argon)
+(`gemini-4-argon`) ended on November 30, 2026. Standard paid-tier rates are
+now $4.00 per 1M input tokens, $20.00 per 1M output tokens (including
+thinking tokens), and $0.20 per 1M cached input tokens, with corresponding
+Batch, Flex, and Priority rates. See
+[Gemini Carbon pricing](/docs/pricing#gemini-4-carbon) and
+[Gemini 4 Argon](/docs/models/gemini-4-argon).
+## November 19, 2026 {#11-19-2026}
 * **Genie 4 (`genie-4`) generally available (GA)**: Released
 [Genie 4](/docs/models/genie-4) (`genie-4`) on the
 [Interactions API](/docs/genie) (`v1beta`) for real-time interactive world
@@ -27,9 +350,9 @@ logic. Remote MCP servers support `defer_loading` as well.
 Tool Retrieval works with Gemini 3.6 and later models, including all Gemini
 4 models, in the Interactions API. See the
 [Tool retrieval](/docs/tool-retrieval) guide.
-## November 18, 2026 {% id="11-18-2026" %}
-* **Gemini 4 Neon (`gemini-4-neon`) generally available (GA)**: Released
-[Gemini 4 Neon](/docs/models/gemini-4-neon) (`gemini-4-neon`), bringing
+## November 18, 2026 {#11-18-2026}
+* **Gemini Neon (`gemini-4-neon`) generally available (GA)**: Released
+[Gemini Neon](/docs/models/gemini-4-neon) (`gemini-4-neon`), bringing
 frontier-level intelligence with fast end-to-end task completion across
 complex software engineering, knowledge work, and science workflows.
 Available on the paid tier at [pricing](/docs/pricing#gemini-4-neon) of
@@ -37,7 +360,7 @@ $3.00 per 1M input tokens and $15.00 per 1M output tokens, `gemini-4-neon`
 supports four [thinking levels](/docs/thinking#understanding-thinking-levels)
 (`low`, `medium`, default `high`, and `xhigh`), a unified 1M-token context
 window, and long decode up to 1M tokens. See
-[What's new in Gemini 4 Neon](/docs/whats-new-gemini-4-neon) to get started.
+[What's new in Gemini Neon](/docs/whats-new-gemini-4-neon) to get started.
 * **Multimodal file processing and slicing**: You can now pass Microsoft
 Office and OpenDocument files (Word, PowerPoint, and Excel) directly to the
 Gemini API, and slice documents, spreadsheets, videos, and audio in user
@@ -48,16 +371,16 @@ transcripts) so you only process and pay for the content you need.
 To get started, see [Document understanding](/docs/document-processing#customize-document-processing),
 [Video understanding](/docs/video-understanding#customize-video-processing),
 and [Audio understanding](/docs/audio#clipping-intervals).
-## November 17, 2026 {% id="11-17-2026" %}
+## November 17, 2026 {#11-17-2026}
 * **Voice editing in Gemini 3.5 Transcribe**:
 [`gemini-3.5-transcribe`](/docs/models/gemini-3.5-transcribe) and
 `gemini-3.5-transcribe-live` now support voice-driven editing, rewriting,
 and formatting of dictated speech or pre-existing text (`source_text`). See
 the [Audio transcription](/docs/transcribe#voice-editing) and
 [Live transcription](/docs/live-api/live-transcribe#voice-editing) guides.
-## November 12, 2026 {% id="11-12-2026" %}
-* **Gemini 4 Hydrogen (`gemini-4-hydrogen`) generally available (GA)**: Released
-[Gemini 4 Hydrogen](/docs/models/gemini-4-hydrogen) (`gemini-4-hydrogen`),
+## November 12, 2026 {#11-12-2026}
+* **Gemini Hydrogen (`gemini-4-hydrogen`) generally available (GA)**: Released
+[Gemini Hydrogen](/docs/models/gemini-4-hydrogen) (`gemini-4-hydrogen`),
 bringing cutting-edge intelligence to everyone, with speed and efficiency
 for everyday coding and agentic workflows.
 Available on the free tier and at paid-tier
@@ -66,9 +389,9 @@ $7.50 per 1M output tokens, `gemini-4-hydrogen` introduces a fourth
 [`xhigh`](/docs/thinking#understanding-thinking-levels) thinking level alongside `low`,
 `medium`, and default `high`, and is now the default model for the
 [Antigravity agent](/docs/antigravity-agent) in Gemini Managed Agents. See
-[What's new in Gemini 4 Hydrogen](/docs/whats-new-gemini-4-hydrogen) for API
+[What's new in Gemini Hydrogen](/docs/whats-new-gemini-4-hydrogen) for API
 changes and migration guidance from Gemini 3.8 Flash.
-## November 11, 2026 {% id="11-11-2026" %}
+## November 11, 2026 {#11-11-2026}
 * **Gemini Decision 1 and the Decisions API**: Released
 [Gemini Decision 1](/docs/models/gemini-decision-1) (`gemini-decision-1`) and
 the [Decisions API](/docs/decisions-api) for fast, calibrated binary,
@@ -76,15 +399,15 @@ categorical, and rubric decisions across text, images, audio, video, and
 PDFs with zero output tokens. View [pricing](/docs/pricing#gemini-decision)
 and [rate limits](/docs/rate-limits#gemini-decision), or see the
 [Decisions API guide](/docs/decisions-api) to get started.
-## November 10, 2026 {% id="11-10-2026" %}
-* **Gemini 4 Carbon (`gemini-4-carbon`) generally available (GA)**: Released
-[Gemini 4 Carbon](/docs/models/gemini-4-carbon) (`gemini-4-carbon`), our
+## November 10, 2026 {#11-10-2026}
+* **Gemini Carbon (`gemini-4-carbon`) generally available (GA)**: Released
+[Gemini Carbon](/docs/models/gemini-4-carbon) (`gemini-4-carbon`), our
 most capable reasoning model built for sustained agentic coding, multimodal
 knowledge work, scientific reasoning, and cybersecurity defense, available
 at introductory [pricing](/docs/pricing#gemini-4-carbon) of $2.00 per 1M
 input tokens and $10.00 per 1M output tokens through November 30, 2026. See
-[What's new in Gemini 4 Carbon](/docs/whats-new-gemini-4-carbon) to get started.
-## November 6, 2026 {% id="11-06-2026" %}
+[What's new in Gemini Carbon](/docs/whats-new-gemini-4-carbon) to get started.
+## November 6, 2026 {#11-06-2026}
 * **Gemini Embedding 2 Preview deprecation**:
 [`gemini-embedding-2-preview`](/docs/models/gemini-embedding-2-preview) is
 [deprecated](/docs/deprecations#embedding-deprecated-models). Effective
@@ -94,7 +417,7 @@ November 6, 2026, API requests to `gemini-embedding-2-preview` route to
 model string to `gemini-embedding-2`. `gemini-embedding-2` uses the same API
 schema, pricing, and embedding space, so no other code changes or vector
 re-indexing are needed.
-## November 5, 2026 {% id="11-05-2026" %}
+## November 5, 2026 {#11-05-2026}
 * **Gemini Omni 1.2 Flash generally available (GA)**: Released
 [Gemini Omni 1.2 Flash](/docs/models/gemini-omni-flash)
 (`gemini-omni-1.2-flash`), featuring up to 15-second video generation and
@@ -105,8 +428,8 @@ reference images, 30% lower video output
 [pricing](/docs/pricing#gemini-omni-1.2-flash) ($12.00 per 1M tokens), and
 doubled paid-tier [rate limits](/docs/rate-limits#gemini-omni-flash-rate-limits).
 See the [Gemini Omni Flash guide](/docs/omni) to get started.
-* **Gemini Omni 1.1 Flash automatic routing notice**: Effective **December 3,
-2026**, API requests to `gemini-omni-1.1-flash` will automatically route to
+* **Gemini Omni 1.1 Flash automatic routing notice**: Effective **December 10,
+2026**, API requests to `gemini-omni-1.1-flash` route to
 `gemini-omni-1.2-flash` at
 [Gemini Omni 1.2 Flash rates](/docs/pricing#gemini-omni-1.2-flash).
 * **Expanded Office and OpenDocument file support**: The Gemini API now
@@ -132,7 +455,7 @@ by inline `data` or `uri`. Video blocks are available in `v1beta` and
 `v1alpha` and accept `processing`.
 See [Multimodal function responses](/docs/function-calling#multimodal)
 for details.
-## November 4, 2026 {% id="11-04-2026" %}
+## November 4, 2026 {#11-04-2026}
 * **Voice remixing for Gemini 3.8 TTS**: Released
 [Voice remixing](/docs/voice-remixing), which lets you modify an existing
 prebuilt or [designed](/docs/voice-design) voice using natural-language
@@ -143,7 +466,7 @@ a `voice_...` ID, then synthesize speech with
 [Gemini 3.8 Flash TTS](/docs/models/gemini-3.8-flash-tts) or
 [Gemini 3.8 Flash-Lite TTS](/docs/models/gemini-3.8-flash-lite-tts). See the
 [Voice remixing guide](/docs/voice-remixing) to get started.
-## November 2, 2026 {% id="11-02-2026" %}
+## November 2, 2026 {#11-02-2026}
 * **Gemini 2.5 Pro deprecation**:
 [`gemini-2.5-pro`](/docs/models/gemini-2.5-pro) is
 [deprecated](/docs/deprecations#gemini-2.5-pro-models) and is no longer
@@ -169,18 +492,18 @@ and review the
 Breaking API changes include function calling and `thought_signature`
 validation, `thinking_level` replacing `thinking_budget`, and removed
 sampling parameters and prefilled model turns.
-## October 30, 2026 {% id="10-30-2026" %}
+## October 30, 2026 {#10-30-2026}
 * **Computer Use generally available (GA)**: Released the
 [Computer Use](/docs/computer-use) tool to general availability (GA) across
 the Interactions and GenerateContent APIs.
-## October 27, 2026 {% id="10-27-2026" %}
+## October 27, 2026 {#10-27-2026}
 * **Gemini API CLI (`gemini-api`) beta**: Released the [Gemini API
 CLI](/docs/cli) (`gemini-api`), a stateless, zero-dependency command-line
 client for AI coding agents, scripts, and CI pipelines. Use `gemini-api` on
 the [Interactions API](/docs/interactions-overview) to generate text and
 media, analyze files, and run [Gemini managed agents](/docs/agents). See the
 [Gemini API CLI guide](/docs/cli) to get started.
-## October 26, 2026 {% id="10-26-2026" %}
+## October 26, 2026 {#10-26-2026}
 * **Generate Content API storage on by default**: New projects using the
 Generate Content API (`generateContent`, `streamGenerateContent`, and
 `batchGenerateContent`) on the paid tier now store requests by default
@@ -189,13 +512,13 @@ keep their current setting. To opt out, set `store=false` on individual
 requests or turn off Generate Content API logging in the **Settings** panel
 of the [Logs and Datasets](/logs) dashboard. See
 [Logs and datasets](/docs/logs-datasets#configure-logging) for details.
-## October 13, 2026 {% id="10-13-2026" %}
+## October 13, 2026 {#10-13-2026}
 * **Gemini 4 Argon (`gemini-4-argon`) generally available (GA)**: Released
 [Gemini 4 Argon](/docs/models/gemini-4-argon) (`gemini-4-argon`), our most
 capable model built for complex coding, agentic, math, and science tasks.
 For API changes, pricing, and migration guidance, see
 [What's new in Gemini 4 Argon](/docs/whats-new-gemini-4-argon).
-## October 8, 2026 {% id="10-08-2026" %}
+## October 8, 2026 {#10-08-2026}
 * **Gemini 3.7 Flash deprecation**:
 [`gemini-3.7-flash`](/docs/whats-new-gemini-3.7) is deprecated and has been
 replaced by [`gemini-3.8-flash`](/docs/whats-new-gemini-3.8). It is no longer
@@ -224,7 +547,7 @@ Maximum comprehensiveness for automated context gathering and synthesis.
 To migrate, update the `agent` parameter in your `interactions.create`
 requests from `deep-research-pro-preview-12-2025` to
 `deep-research-preview-04-2026` (or `deep-research-max-preview-04-2026`).
-## October 6, 2026 {% id="10-06-2026" %}
+## October 6, 2026 {#10-06-2026}
 * **Gemini Nano Banana 2.1 generally available (GA)**: Released
 [Gemini Nano Banana 2.1](/docs/models/gemini-nano-banana-2.1)
 (`gemini-nano-banana-2.1`), the latest high-efficiency image generation and
@@ -238,7 +561,7 @@ See the [Image generation guide](/docs/image-generation) to get started.
 * **Deprecation announcement**: The `gemini-3.1-flash-image` model is
 deprecated (no shutdown date announced). Migrate to
 [`gemini-nano-banana-2.1`](/docs/models/gemini-nano-banana-2.1).
-## September 22, 2026 {% id="09-22-2026" %}
+## September 22, 2026 {#09-22-2026}
 * **Gemini 3.8 Flash TTS and Gemini 3.8 Flash-Lite TTS generally available
 (GA)**: Released our next-generation text-to-speech (TTS) audio models and
 the Gemini API Voices endpoint (`/v1beta/voices`):
@@ -257,7 +580,7 @@ Create persistent custom vocal personas from text prompts, replicate
 voices with consent verification, and query 150+ prebuilt and custom
 voices.
 See the [Text-to-speech guide](/docs/speech-generation) to get started.
-## September 18, 2026 {% id="09-18-2026" %}
+## September 18, 2026 {#09-18-2026}
 * **Gemini 2.5 models access update**: To ensure reliable performance for
 everyone, we are limiting access to the 2.5 models to users who have
 actively used them in the past. These models are not deprecated and will
@@ -265,7 +588,7 @@ continue to be served until further notice through the API. For any new
 projects, use our latest models: 3.5 Flash-Lite or 3.8 Flash. This
 helps us maintain sufficient capacity for both ongoing legacy workflows and
 new applications.
-## September 17, 2026 {% id="09-17-2026" %}
+## September 17, 2026 {#09-17-2026}
 * **Antigravity Agent 09-2026**: Released `antigravity-preview-09-2026`,
 which replaces and deprecates `antigravity-preview-05-2026`.
 If you run on a remote sandbox (`environment: "remote"`) and read only
@@ -287,7 +610,7 @@ rewrites.
 See the [Antigravity Agent](/docs/antigravity-agent) guide.
 `antigravity-preview-05-2026` shuts down on October 5, 2026, tracked on the
 [deprecations](/docs/deprecations#managed-agents) page.
-## September 15, 2026 {% id="09-15-2026" %}
+## September 15, 2026 {#09-15-2026}
 * **Gemini 3.8 Live and Gemini 3.8 Live Extended Thinking generally available
 (GA)**: Released our next-generation Live API models for real-time
 multimodal dialogue and agentic tool use:
@@ -303,7 +626,7 @@ asynchronous function calling.
 To get started, see the
 [Thinking in the Live API guide](/docs/live-api/thinking) and the
 [Live API overview](/docs/live-api).
-## September 3, 2026 {% id="09-03-2026" %}
+## September 3, 2026 {#09-03-2026}
 * **Lyria 3.5 generally available (GA)**: Released the next generation of
 Google's music generation model:
 * [`lyria-3.5`](/docs/models/lyria-3.5):
@@ -312,13 +635,13 @@ vocals, and fine-grained duration and structural control.
 The model supports text and image inputs and generates high-fidelity 44.1
 kHz stereo audio. See the [Music generation](/docs/music-generation)
 guide for details and code samples.
-## September 2, 2026 {% id="09-02-2026" %}
+## September 2, 2026 {#09-02-2026}
 * **Gemini 3.8 Flash generally available (GA)**: Released `gemini-3.8-flash`,
 our most intelligent Flash model, engineered for long-horizon software
 engineering, autonomous agents, and complex enterprise workflows.
 To get started, see the [Gemini 3.8 Flash](/docs/models/gemini-3.8-flash)
 model page and the [Gemini 3.8 Flash guide](/docs/whats-new-gemini-3.8).
-## September 1, 2026 {% id="09-01-2026" %}
+## September 1, 2026 {#09-01-2026}
 * **Agentic video understanding**: Released agentic video understanding for
 Gemini 3.7 Flash, 3.6 Flash, and 3.5 Flash-Lite across the Interactions and
 GenerateContent APIs. The model dynamically navigates video timelines,
@@ -327,7 +650,7 @@ uses up to 88% fewer tokens for long-form content compared to static
 processing.
 To get started, see the [Agentic video
 understanding](/docs/video-understanding#agentic-video-understanding) guide.
-## August 27, 2026 {% id="08-27-2026" %}
+## August 27, 2026 {#08-27-2026}
 * **Gemini Omni Flash generally available (GA)**: Released
 `gemini-omni-1.1-flash`, the GA version of our fast, conversational video
 generation and editing model. This release includes significant new
@@ -344,7 +667,7 @@ The existing `gemini-omni-flash-preview` endpoint will be deprecated on
 September 30, 2026.
 To get started, see the [Gemini Omni Flash](/docs/models/gemini-omni-flash)
 model page and the [omni guide](/docs/omni).
-## August 26, 2026 {% id="08-26-2026" %}
+## August 26, 2026 {#08-26-2026}
 * **Gemini 3.5 Transcribe generally available (GA)**: Released two dedicated
 speech-to-text models based on Gemini's audio understanding:
 * **Gemini 3.5 Transcribe** (`gemini-3.5-transcribe`): High-accuracy,
@@ -359,7 +682,7 @@ events, Smart transcription mode, and multiple Voice Activity Detection
 To get started, see the [Audio transcription guide](/docs/transcribe), the
 [Live transcription guide](/docs/live-api/live-transcribe), and the
 [Gemini 3.5 Transcribe model page](/docs/models/gemini-3.5-transcribe).
-## August 13, 2026 {% id="08-13-2026" %}
+## August 13, 2026 {#08-13-2026}
 * **Gemini 3.7 Flash generally available (GA)**: Released our most intelligent
 workhorse model yet for coding and agents:
 * **Gemini 3.7 Flash** (`gemini-3.7-flash`): Substantial improvements
@@ -367,7 +690,7 @@ across software engineering, web development, and agentic workflows,
 available at an introductory price through December 31, 2026.
 To get started, see the [Gemini 3.7 Flash](/docs/models/gemini-3.7-flash)
 model page and the [Latest model guide](/docs/latest-model).
-## July 30, 2026 {% id="07-30-2026" %}
+## July 30, 2026 {#07-30-2026}
 * **Gemini Robotics ER 2 in public preview**: Released two new embodied
 reasoning model endpoints for robotics:
 * `gemini-robotics-er-2-preview`: Advanced spatial reasoning, agentic code
@@ -383,7 +706,7 @@ For real-time streaming use cases, see [Robotics with
 streaming](/docs/robotics-streaming).
 * **Deprecation announcement**: The `gemini-robotics-er-1.6-preview` model
 will be [shut down](/docs/deprecations) on August 31, 2026.
-## July 21, 2026 {% id="07-21-2026" %}
+## July 21, 2026 {#07-21-2026}
 * **Gemini 3.6 Flash and Gemini 3.5 Flash-Lite generally available (GA)**:
 Released stable, production-ready versions of our latest 3.x Flash models:
 * **Gemini 3.6 Flash** (`gemini-3.6-flash`): Features improved token
@@ -397,11 +720,11 @@ To learn more, see the [Gemini 3.6 Flash guide](/docs/whats-new-gemini-3.6).
 and `top_k` are now deprecated. See the [Gemini 3.6 Flash
 guide](/docs/whats-new-gemini-3.6#sampling-parameter-deprecation) for
 details.
-## July 6, 2026 {% id="07-06-2026" %}
+## July 6, 2026 {#07-06-2026}
 * [Developer logs](/docs/logs-datasets) support for the Interactions API: logs
 for supported Interactions API calls are now viewable in the [AI Studio
 dashboard](https://aistudio.google.com/logs).
-## June 30, 2026 {% id="06-30-2026" %}
+## June 30, 2026 {#06-30-2026}
 * **Gemini Omni Flash in public preview**: Released
 `gemini-omni-flash-preview`, a high-performance multimodal model designed
 for high-speed video generation and conversational video editing. Using the
@@ -415,18 +738,18 @@ availability (GA), our built-in multimodal model optimized for ultra-low
 latency and cost-effective image generation and editing. See the [Gemini 3.1
 Flash Lite Image](/docs/models/gemini-3.1-flash-lite-image) model card and
 the [Image generation](/docs/image-generation) guide.
-## June 24, 2026 {% id="06-24-2026" %}
+## June 24, 2026 {#06-24-2026}
 * **Computer Use**: Launched public preview support for the [Computer
 Use](/docs/computer-use) tool in Gemini 3.5 Flash. This release includes
 simplified actions with intents, built-in support for browser, mobile, and
 desktop environments, configurable safety policies, and advanced prompt
 injection detection.
-## June 17, 2026 {% id="06-17-2026" %}
+## June 17, 2026 {#06-17-2026}
 * **Streaming support for speech generation**: Streaming via
 `streamGenerateContent` (and `stream: true` in the Interactions API) is now
 supported for the `gemini-3.1-flash-tts-preview` model. To learn more, see
 the [Text-to-Speech](/docs/speech-generation#streaming) guide.
-## June 15, 2026 {% id="06-15-2026" %}
+## June 15, 2026 {#06-15-2026}
 * **Deprecation announcement**: The following image generation models are
 being deprecated and will be [shut down](/docs/deprecations) on
 **August 17, 2026**:
@@ -450,7 +773,7 @@ to avoid service interruptions.
 * **Deprecation announcement**: The experimental GMP Contextual View tool (a
 fixed interface for Grounding with Google Maps outputs) will [shut
 down](/docs/deprecations) on **June 15, 2026**:
-## June 1, 2026 {% id="06-01-2026" %}
+## June 1, 2026 {#06-01-2026}
 * The following Gemini 2.0 models are now [shut down](/docs/deprecations):
 * `gemini-2.0-flash`
 * `gemini-2.0-flash-001`
@@ -458,7 +781,7 @@ down](/docs/deprecations) on **June 15, 2026**:
 * `gemini-2.0-flash-lite-001`
 Use [`gemini-3.5-flash`](/docs/models/gemini-3.5-flash) or
 [`gemini-3.1-flash-lite`](/docs/models/gemini-3.1-flash-lite) instead.
-## May 28, 2026 {% id="05-28-2026" %}
+## May 28, 2026 {#05-28-2026}
 * Released `gemini-3.1-flash-image` (Nano Banana 2) and `gemini-3-pro-image`
 (Nano Banana Pro), the generally available (GA) versions of our native
 visual models, [Gemini 3.1 Flash Image](/docs/models/gemini-3.1-flash-image)
@@ -472,11 +795,11 @@ generation](/docs/image-generation#video-to-image) guide.
 * Deprecation announcement: The `gemini-3.1-flash-image-preview` and
 `gemini-3-pro-image-preview` models are deprecated and will be [shut
 down](/docs/deprecations) on June 25, 2026.
-## May 25, 2026 {% id="05-25-2026" %}
+## May 25, 2026 {#05-25-2026}
 * The `gemini-3.1-flash-lite-preview` model has been [shut
 down](/docs/deprecations). Use
 [`gemini-3.1-flash-lite`](/docs/models/gemini-3.1-flash-lite) instead.
-## May 19, 2026 {% id="05-19-2026" %}
+## May 19, 2026 {#05-19-2026}
 * Released `gemini-3.5-flash`, the generally available (GA) version of [Gemini
 3.5 Flash](/docs/models/gemini-3.5-flash), our most intelligent model for
 sustained frontier performance on agentic and coding tasks.
@@ -491,38 +814,38 @@ in public preview. The Antigravity agent can autonomously plan, reason,
 write and execute code, manage files, and browse the web inside its sandbox
 container. See the [Antigravity Agent](/docs/antigravity-agent) guide for
 code samples and specifications.
-## May 7, 2026 {% id="05-07-2026" %}
+## May 7, 2026 {#05-07-2026}
 * Released `gemini-3.1-flash-lite`, the generally available (GA) version of
 [Gemini 3.1 Flash-Lite](/docs/models/gemini-3.1-flash-lite), optimized for
 speed, scale, and cost efficiency.
 * Deprecation announcement: The `gemini-3.1-flash-lite-preview` model is
 deprecating on 5/11/26 and will be [shut down](/docs/deprecations) on May
 25, 2026.
-## May 6, 2026 {% id="05-06-2026" %}
+## May 6, 2026 {#05-06-2026}
 * **Upcoming breaking change**: The [Interactions API](/docs/interactions-overview)
 request and response schema (`outputs` → `steps`) and output format
 configuration (`response_format`) are changing. The new schema becomes the
 default on **May 26** and the legacy schema will be removed on **June 8**.
 See the [migration guide](/docs/interactions-breaking-changes-may-2026) for
 details.
-## May 5, 2026 {% id="05-05-2026" %}
+## May 5, 2026 {#05-05-2026}
 * Updated **File Search** to support multimodal search. You can now natively
 embed and search through images using the `gemini-embedding-2` model.
 Grounding metadata now includes `media_id` for visual citations and
 `page_numbers` that indicate where information is found. To learn more, see
 the [File Search](/docs/file-search) guide.
-## May 4, 2026 {% id="05-04-2026" %}
+## May 4, 2026 {#05-04-2026}
 * Launched event-driven [Webhooks](/docs/webhooks) support in the Gemini API
 to replace polling workflows for the Batch API and long-running operations.
-## April 30, 2026 {% id="04-30-2026" %}
+## April 30, 2026 {#04-30-2026}
 * The `gemini-robotics-er-1.5-preview` model has been [shut
 down](/docs/deprecations). Use
 [`gemini-robotics-er-1.6-preview`](/docs/models/gemini-robotics-er-1.6-preview)
 instead.
-## April 22, 2026 {% id="04-22-2026" %}
+## April 22, 2026 {#04-22-2026}
 * Released `gemini-embedding-2` as generally available (GA). To learn more,
 see the [Embeddings](/docs/embeddings) page.
-## April 21, 2026 {% id="04-21-2026" %}
+## April 21, 2026 {#04-21-2026}
 * Released new versions of the [Deep Research](/docs/deep-research) agent with
 collaborative planning, visualization support, MCP server integration, and
 File Search:
@@ -531,12 +854,12 @@ Designed for speed and efficiency, ideal to be streamed back to a client
 UI.
 * [`deep-research-max-preview-04-2026`](/docs/models/deep-research-max-preview-04-2026):
 Maximum comprehensiveness for automated context gathering and synthesis.
-## April 15, 2026 {% id="04-15-2026" %}
+## April 15, 2026 {#04-15-2026}
 * Launched [Gemini 3.1 Flash TTS
 Preview](/docs/models/gemini-3.1-flash-tts-preview), our cost-efficient,
 expressive, and steerable text to speech model. Read the
 [Text-to-Speech](/docs/speech-generation) docs to learn more.
-## April 14, 2026 {% id="04-14-2026" %}
+## April 14, 2026 {#04-14-2026}
 * Released `gemini-robotics-er-1.6-preview`, our updated robotics model. It
 now has new capabilities like instrument reading, improved spatial and
 physical reasoning capabilities. To learn more, see [Gemini
@@ -544,15 +867,15 @@ Robotics-ER](/docs/robotics-overview) page and the
 [blog](https://deepmind.google/blog/gemini-robotics-er-1-6).
 * Deprecation announcement: The `gemini-robotics-er-1.5-preview` model will be
 [shut down](/docs/deprecations) on April 30, 2026 at 9AM PST.
-## April 2, 2026 {% id="04-02-2026" %}
+## April 2, 2026 {#04-02-2026}
 * Released `gemma-4-26b-a4b-it` and `gemma-4-31b-it`, available on [AI
 Studio](https://aistudio.google.com) and through the Gemini API, as part of
 the [Gemma 4](https://gemma.ai/models/gemma-4/) launch.
-## April 1, 2026 {% id="04-01-2026" %}
+## April 1, 2026 {#04-01-2026}
 * Introduced the new [Flex](/docs/flex-inference) and
 [Priority](/docs/priority-inference) inference tiers, offering more options
 for optimizing cost or latency.
-## March 31, 2026 {% id="03-31-2026" %}
+## March 31, 2026 {#03-31-2026}
 * Launched Veo 3.1 Lite Preview,
 [`veo-3.1-lite-generate-preview`](/docs/models/veo-3.1-lite-generate-preview),
 our most cost-efficient [video generation](/docs/video) model, designed for
@@ -560,153 +883,153 @@ rapid iteration and building high-volume applications.
 * The `gemini-2.5-flash-lite-preview-09-2025` model has been shut down. Use
 [`gemini-3.1-flash-lite-preview`](/docs/models/gemini-3.1-flash-lite-preview)
 instead.
-## March 26, 2026 {% id="03-26-2026" %}
+## March 26, 2026 {#03-26-2026}
 * Released
 [`gemini-3.1-flash-live-preview`](/docs/models/gemini-3.1-flash-live-preview),
 the latest audio-to-audio (A2A) model designed for real-time dialogue and
 voice-first AI applications. Read the [Live API](/docs/live-api) docs to get
 started.
-## March 25, 2026 {% id="03-25-2026" %}
+## March 25, 2026 {#03-25-2026}
 * Launched [Lyria 3](/docs/music-generation) music generation models:
 [`lyria-3-clip-preview`](/docs/models/lyria-3-clip-preview) (30-second
 clips) and [`lyria-3-pro-preview`](/docs/models/lyria-3-pro-preview)
 (full-length songs). Both models accept text and image inputs and generate
 high-quality, 48kHz stereo audio. See the [Music
 generation](/docs/music-generation) guide for details and code samples.
-## March 23, 2026 {% id="03-23-2026" %}
+## March 23, 2026 {#03-23-2026}
 * Rolled out [Prepay and Postpay billing plans](/docs/billing) in AI Studio.
 Existing accounts may be affected; read the [Billing](/docs/billing)
 documentation for more information.
-## March 18, 2026 {% id="03-18-2026" %}
+## March 18, 2026 {#03-18-2026}
 * Released the new [Built-in Tools and Function Calling
 Combination](/docs/tool-combination) feature, making it possible to use
 Gemini's built-in tools alongside custom function calling tools in a single
 API call.
 * [Grounding with Google Maps](/docs/maps-grounding#supported-models) is now
 supported for Gemini 3 models going forward.
-## March 16, 2026 {% id="03-16-2026" %}
+## March 16, 2026 {#03-16-2026}
 * Introduced revamped [Usage Tiers](/docs/billing#about-billing) and [Billing
 Account spend caps](/docs/billing#tier-spend-caps) for a better user billing
 experience.
-## March 12, 2026 {% id="03-12-2026" %}
+## March 12, 2026 {#03-12-2026}
 * Introduced [project-level spend caps](/docs/billing#project-spend-caps) to
 billing in AI Studio.
-## March 10, 2026 {% id="03-10-2026" %}
+## March 10, 2026 {#03-10-2026}
 * Released `gemini-embedding-2-preview`, our first multimodal embedding model.
 It supports text, image, video, audio, and PDF inputs, mapping all
 modalities into a unified embedding space. To learn more, see
 [Embeddings](/docs/embeddings).
 * Deprecation announcement: The `gemini-2.5-flash-lite-preview-09-2025` model
 will be [shut down](/docs/deprecations) on March 31, 2026.
-## March 9, 2026 {% id="03-09-2026" %}
+## March 9, 2026 {#03-09-2026}
 * The Gemini 3 Pro Preview model has been [shut down](/docs/deprecations). The
 `gemini-3-pro-preview` now points to
 [`gemini-3.1-pro-preview`](/docs/models/gemini-3.1-pro-preview).
-## March 3, 2026 {% id="03-03-2026" %}
+## March 3, 2026 {#03-03-2026}
 * Launched Gemini 3.1 Flash-Lite Preview, the first Flash-Lite model in the
 Gemini 3 series. Read the [model
 page](/docs/models/gemini-3.1-flash-lite-preview) for specs, specific
 updates, and developer guidance.
-## February 26, 2026 {% id="02-26-2026" %}
+## February 26, 2026 {#02-26-2026}
 * Launched Nano Banana 2, [Gemini 3.1 Flash Image
 Preview](/docs/models/gemini-3.1-flash-image), a high-efficiency
 model optimized for speed and high-volume use cases.
 * Deprecation announcement: Gemini 3 Pro Preview (`gemini-3-pro-preview`) will
 be [shut down](/docs/deprecations) March 9, 2026.
-## February 19, 2026 {% id="02-19-2026" %}
+## February 19, 2026 {#02-19-2026}
 * Released [Gemini 3.1 Pro Preview](/docs/models/gemini-3.1-pro-preview), our
 latest iteration in the new Gemini 3 series family.
 * Launched a separate endpoint `gemini-3.1-pro-preview-customtools`, which is
 better at prioritizing custom tools, for users building with a mix of bash
 and tools.
-## February 18, 2026 {% id="02-18-2026" %}
+## February 18, 2026 {#02-18-2026}
 * Deprecation announcement: The following models will be [shut
 down](/docs/deprecations) June 1, 2026:
 * `gemini-2.0-flash`
 * `gemini-2.0-flash-001`
 * `gemini-2.0-flash-lite`
 * `gemini-2.0-flash-lite-001`
-## February 17, 2026 {% id="02-17-2026" %}
+## February 17, 2026 {#02-17-2026}
 * The following models are [shut down](/docs/deprecations):
 * `gemini-2.5-flash-preview-09-25`
 * `imagen-4.0-generate-preview-06-06`
 * `imagen-4.0-ultra-generate-preview-06-06`
-## January 29, 2026 {% id="01-29-2026" %}
+## January 29, 2026 {#01-29-2026}
 * Launched support for the Computer Use tool in `gemini-3-pro-preview` and
 `gemini-3-flash-preview`.
-## January 21, 2026 {% id="01-21-2026" %}
+## January 21, 2026 {#01-21-2026}
 * Changed the `latest` aliases:
 * `gemini-pro-latest` switched to `gemini-3-pro-preview`
 * `gemini-flash-latest` switched to `gemini-3-flash-preview`
-## January 15, 2026 {% id="01-15-2026" %}
+## January 15, 2026 {#01-15-2026}
 * Deprecation announcement: The following models will be [shut
 down](/docs/deprecations) February 17, 2026:
 * `gemini-2.5-flash-preview-09-25`
 * `imagen-4.0-generate-preview-06-06`
 * `imagen-4.0-ultra-generate-preview-06-06`
 * The `gemini-2.5-flash-image-preview` model has been shut down.
-## January 14, 2026 {% id="01-14-2026" %}
+## January 14, 2026 {#01-14-2026}
 * The `text-embedding-004` model has been [shut down](/docs/deprecations).
-## January 13, 2026 {% id="01-13-2026" %}
+## January 13, 2026 {#01-13-2026}
 * Added 4k output resolutions for [Veo](/docs/video) and more support for
 portrait videos in all resolutions.
-## January 12, 2026 {% id="01-12-2026" %}
+## January 12, 2026 {#01-12-2026}
 * Launched model lifecycle feature. Some models will now specify the lifecycle
 stage and deprecation timeline. See the following documentation for more
 information:
 * [Model stages](/api-reference/generate-content)
-## January 8, 2026 {% id="01-08-2026" %}
+## January 8, 2026 {#01-08-2026}
 * Launched support for Cloud Storage buckets and any public and private DB
 pre-signed URL as data input source for the Gemini API. The file size limit
 has also increased from 20MB to 100MB. For details, see [File input methods
 guide](/docs/file-input-methods).
-## December 19, 2025 {% id="12-19-2025" %}
+## December 19, 2025 {#12-19-2025}
 * Introduced a breaking change to the Interactions API in v1beta. The
 `total_reasoning_tokens` field has been renamed to `total_thought_tokens` to
 better align with the concept of "thoughts" in thinking models.
-## December 17, 2025 {% id="12-17-2025" %}
+## December 17, 2025 {#12-17-2025}
 * Launched Gemini 3 Flash Preview, `gemini-3-flash-preview`, delivering fast
 frontier-class performance that rivals larger models at a fraction of the
 cost. With upgraded visual and spatial reasoning, and agentic coding
 capabilities. Read the documentation on some new features, including:
 * [Multimodal function responses](/docs/function-calling#multimodal)
 * [Code execution with images](/docs/code-execution#images)
-## December 12, 2025 {% id="12-12-2025" %}
+## December 12, 2025 {#12-12-2025}
 * Released `gemini-2.5-flash-native-audio-preview-12-2025`, a new native audio
 model for the Live API. This update improves the model's ability to handle
 complex workflows. To learn more, see the [Live API
 guide](/docs/live-api/capabilities) and [Gemini 2.5 Flash Native
 Audio](/docs/models/gemini-2.5-flash-native-audio-preview-12-2025).
-## December 11, 2025 {% id="12-11-2025" %}
+## December 11, 2025 {#12-11-2025}
 * Launched the Interactions API. This API provides a unified interface for
 interacting with Gemini models and agents. To learn more, see the
 [Interactions API](/docs/interactions-overview) guide.
 * Launched the Gemini Deep Research agent in preview. It can autonomously
 plan, execute, and synthesize results for multi-step research tasks. See the
 [Deep Research](/docs/deep-research) guide for details.
-## December 10, 2025 {% id="12-10-2025" %}
+## December 10, 2025 {#12-10-2025}
 * Launched enhancements to our [text-to-speech
 models](/docs/speech-generation), Gemini 2.5 Flash TTS preview (optimized
 for low latency) and Gemini 2.5 Pro TTS preview (optimized for quality),
 including enhanced expressivity, precision pacing, and seamless dialogue.
-## December 9, 2025 {% id="12-09-2025" %}
+## December 9, 2025 {#12-09-2025}
 * The following Gemini Live API models are now shut down:
 - `gemini-2.0-flash-live-001`
 - `gemini-live-2.5-flash-preview`
-## December 5, 2025 {% id="12-05-2025" %}
+## December 5, 2025 {#12-05-2025}
 * Gemini 3 billing for [Grounding with Google Search](/docs/google-search)
 will begin on January 5, 2026.
-## December 4, 2025 {% id="12-04-2025" %}
+## December 4, 2025 {#12-04-2025}
 * Deprecation announcement: The `gemini-2.5-flash-image-preview` model will be
 shut down January 15, 2026.
-## December 3, 2025 {% id="12-03-2025" %}
+## December 3, 2025 {#12-03-2025}
 * Deprecation announcement: The `text-embedding-004` model will be shut down
 January 14, 2026.
-## November 20, 2025 {% id="11-20-2025" %}
+## November 20, 2025 {#11-20-2025}
 * Released Gemini 3 Pro Image Preview, `gemini-3-pro-image-preview`, the next
 iteration to the Nano Banana model. Read the [Image
 generation](/docs/image-generation) page for more details.
-## November 18, 2025 {% id="11-18-2025" %}
+## November 18, 2025 {#11-18-2025}
 * Launched the first Gemini 3 series model, `gemini-3-pro-preview`, our
 state-of-the-art reasoning and multimodal understanding model with powerful
 agentic and coding capabilities.
@@ -716,7 +1039,7 @@ Preview introduces new behavior around:
 * [Thought signatures](/docs/thinking#signatures)
 * [Thinking levels](/docs/thinking#thinking-levels)
 Read the Gemini 3 Developer Guide for migration, new features, and specs.
-## November 11, 2025 {% id="11-11-2025" %}
+## November 11, 2025 {#11-11-2025}
 * Deprecation announcement: The following models will be shut down:
 * November 12:
 - `veo-3.0-fast-generate-preview`
@@ -724,16 +1047,16 @@ Read the Gemini 3 Developer Guide for migration, new features, and specs.
 * November 14:
 - `gemini-2.0-flash-exp-image-generation`
 - `gemini-2.0-flash-preview-image-generation`
-## November 10, 2025 {% id="11-10-2025" %}
+## November 10, 2025 {#11-10-2025}
 * The following model is shut down:
 - `imagen-3.0-generate-002`
 Use [Imagen 4](/docs/image-generation) instead. Refer to the
 [Gemini deprecations table](/docs/deprecations) for more details.
-## November 6, 2025 {% id="11-06-2025" %}
+## November 6, 2025 {#11-06-2025}
 * Launched the File Search API to public preview, enabling developers to
 ground responses in their own data. Read the new [File
 Search](/docs/file-search) page for more info.
-## November 4, 2025 {% id="11-04-2025" %}
+## November 4, 2025 {#11-04-2025}
 * For [Gemini 2.5 Flash Image](/docs/image-generation), the input token count
 for images has been reduced from 1290 to 258, lowering the cost of image
 editing.
@@ -754,21 +1077,21 @@ editing.
 - `gemini-2.0-flash-exp`
 - `gemini-2.0-pro-exp`
 - `gemini-2.0-pro-exp-02-05`
-## October 29, 2025 {% id="10-29-2025" %}
+## October 29, 2025 {#10-29-2025}
 * Launched the new [logging and datasets](/docs/logs-datasets) tool for the
 Gemini API.
-## October 20, 2025 {% id="10-20-2025" %}
+## October 20, 2025 {#10-20-2025}
 * The following Gemini Live API models are now shut down:
 - `gemini-2.5-flash-preview-native-audio-dialog`
 - `gemini-2.5-flash-exp-native-audio-thinking-dialog`
 You can use `gemini-2.5-flash-native-audio-preview-09-2025` instead.
 * Deprecation announcement: Shut down for `gemini-2.0-flash-live-001` and
 `gemini-live-2.5-flash-preview` coming December 09, 2025.
-## October 17, 2025 {% id="10-17-2025" %}
+## October 17, 2025 {#10-17-2025}
 * **Grounding with Google Maps** is now generally available. For more
 information, see [Grounding with Google Maps](/docs/maps-grounding)
 documentation.
-## October 15, 2025 {% id="10-15-2025" %}
+## October 15, 2025 {#10-15-2025}
 * Released [Veo 3.1 and 3.1 Fast](/docs/video) models in public
 preview, with new features including:
 - Extending Veo-created videos.
@@ -778,16 +1101,16 @@ This launch also added more options for Veo 3 output video durations: 4, 6,
 and 8 seconds.
 * Deprecation announcement: Shut down for `veo-3.0-generate-preview` and
 `veo-3.0-fast-generate-preview` coming November 12, 2025.
-## October 7, 2025 {% id="10-07-2025" %}
+## October 7, 2025 {#10-07-2025}
 * Launched [Gemini 2.5 Computer Use Preview](/docs/computer-use)
-## October 2, 2025 {% id="10-02-2025" %}
+## October 2, 2025 {#10-02-2025}
 * Launched Gemini 2.5 Flash Image GA: [Image Generation with Gemini](/docs/image-generation)
-## September 29, 2025 {% id="09-29-2025" %}
+## September 29, 2025 {#09-29-2025}
 * The following Gemini 1.5 models are now shut down:
 - `gemini-1.5-pro`
 - `gemini-1.5-flash-8b`
 - `gemini-1.5-flash`
-## September 25, 2025 {% id="09-25-2025" %}
+## September 25, 2025 {#09-25-2025}
 * Released Gemini Robotics-ER 1.5 model in preview. See the [Robotics
 overview](/docs/robotics-overview) to learn about how to use the model for
 your robotics application.
@@ -795,13 +1118,13 @@ your robotics application.
 - `gemini-2.5-flash-preview-09-2025`
 - `gemini-2.5-flash-lite-preview-09-2025`
 See the [Models](/docs/models) page for details.
-## September 23, 2025 {% id="09-23-2025" %}
+## September 23, 2025 {#09-23-2025}
 * Released `gemini-2.5-flash-native-audio-preview-09-2025`, a new native audio
 model for the Live API with improved function calling and speech cut off
 handling. To learn more, see the [Live API
 guide](/docs/live-api/capabilities) and [Gemini 2.5 Flash Native
 Audio](/docs/models).
-## September 16, 2025 {% id="09-16-2025" %}
+## September 16, 2025 {#09-16-2025}
 * Deprecation announcement: The following models will be shut down in October
 2025:
 - `embedding-001`
@@ -809,62 +1132,62 @@ Audio](/docs/models).
 - `gemini-embedding-exp-03-07` (`gemini-embedding-exp`)
 See the [Embeddings](/docs/embeddings) page for details on the latest embeddings
 model.
-## September 10, 2025 {% id="09-10-2025" %}
+## September 10, 2025 {#09-10-2025}
 * Released support for the [Embeddings model in Batch
 API](/docs/batch-api#batch-embedding), and added Batch API to the [OpenAI
 compatibility library](/docs/openai#batch) for even easier ways to get
 started with batch queries.
-## September 9, 2025 {% id="09-09-2025" %}
+## September 9, 2025 {#09-09-2025}
 * Launched Veo 3 and Veo 3 Fast GA, with lower pricing and new options for
 aspect ratios, resolution, and seeding. Read the [Veo
 documentation](/docs/video) for more information.
-## August 26, 2025 {% id="08-26-2025" %}
+## August 26, 2025 {#08-26-2025}
 * Launched [Gemini 2.5 Image
 Preview](/docs/models), our latest native
 image generation model.
-## August 18, 2025 {% id="08-18-2025" %}
+## August 18, 2025 {#08-18-2025}
 * Released [URL context tool](/docs/url-context) to general availability (GA),
 a tool for providing URLs as additional context to prompts. Support for
 using URL context with the `gemini-2.0-flash` model (available during
 experimental release) will be discontinued in one week.
-## August 14, 2025 {% id="08-14-2025" %}
+## August 14, 2025 {#08-14-2025}
 * Released Imagen 4 Ultra, Standard and Fast models as generally available
 (GA). To learn more, see the [Imagen](/docs/image-generation) page.
-## August 7, 2025 {% id="08-07-2025" %}
+## August 7, 2025 {#08-07-2025}
 * `allow_adult` setting in Image to Video generation are now available in
 restricted regions. See the
 [Veo](/docs/video?example=dialogue) page for details.
-## July 31, 2025 {% id="07-31-2025" %}
+## July 31, 2025 {#07-31-2025}
 * Launched image-to-video generation for the Veo 3 Preview model.
 * Released Veo 3 Fast Preview model.
 * To learn more about Veo 3, visit the [Veo](/docs/video) page.
-## July 22, 2025 {% id="07-22-2025" %}
+## July 22, 2025 {#07-22-2025}
 * Released `gemini-2.5-flash-lite`, our fast, low-cost, high-performance
 Gemini
 2.5 model. To learn more, see [Gemini 2.5
 Flash-Lite](/docs/models#gemini-25-flash-lite).
-## July 17, 2025 {% id="07-17-2025" %}
+## July 17, 2025 {#07-17-2025}
 * Launched `veo-3.0-generate-preview`, the latest update to Veo introducing
 video with audio generation. To learn more about Veo 3, visit the
 [Veo](/docs/video) page.
 * Increased rate limits for Imagen 4 Standard and Ultra. Visit the [Rate
 limits](/docs/rate-limits) page for more details.
-## July 14, 2025 {% id="07-14-2025" %}
+## July 14, 2025 {#07-14-2025}
 * Released `gemini-embedding-001`, the stable version of our text embedding
 model. To learn more, see [embeddings](/docs/embeddings). The
 `gemini-embedding-exp-03-07` model will be deprecated on August 14, 2025.
-## July 7, 2025 {% id="07-07-2025" %}
+## July 7, 2025 {#07-07-2025}
 * Launched Gemini API Batch Mode. Batch up requests and send them to process
 asynchronously. To learn more, see [Batch Mode](/docs/batch-api).
-## June 26, 2025 {% id="06-26-2025" %}
+## June 26, 2025 {#06-26-2025}
 * The preview models `gemini-2.5-pro-preview-05-06` and
 `gemini-2.5-pro-preview-03-25` are now redirecting to the latest stable
 version `gemini-2.5-pro`.
 * `gemini-2.5-pro-exp-03-25` is shut down.
-## June 24, 2025 {% id="06-24-2025" %}
+## June 24, 2025 {#06-24-2025}
 * Released Imagen 4 Ultra and Standard Preview models. To learn more, see the
 [Image generation](/docs/image-generation) page.
-## June 17, 2025 {% id="06-17-2025" %}
+## June 17, 2025 {#06-17-2025}
 * Released `gemini-2.5-pro`, the stable version of our most powerful model,
 now with adaptive thinking. To learn more, see [Gemini 2.5
 Pro](/docs/models#gemini-25-pro) and [Thinking](/docs/thinking).
@@ -876,17 +1199,17 @@ more, see [Gemini 2.5 Flash](/docs/models#gemini-25-flash).
 * Released `gemini-2.5-flash-lite-preview-06-17`, a low-cost, high-performance
 Gemini 2.5 model. To learn more, see [Gemini 2.5 Flash-Lite
 Preview](/docs/models#gemini-25-flash-lite).
-## June 05, 2025 {% id="06-05-2025" %}
+## June 05, 2025 {#06-05-2025}
 * Released `gemini-2.5-pro-preview-06-05`, a new version of our most powerful
 model, now with adaptive thinking. To learn more, see [Gemini 2.5 Pro
 Preview](/docs/models) and
 [Thinking](/docs/thinking). `gemini-2.5-pro-preview-05-06` will be
 redirected to `gemini-2.5-pro` on June 26, 2025.
-## May 27, 2025 {% id="05-27-2025" %}
+## May 27, 2025 {#05-27-2025}
 * The last available tuning model, Gemini 1.5 Flash 001, has been shut down.
 Tuning is no longer supported on any models. See [Fine tuning with the
 Gemini API](/docs/model-tuning).
-## May 20, 2025 {% id="05-20-2025" %}
+## May 20, 2025 {#05-20-2025}
 **API updates:**
 * Launched support for [custom video preprocessing](/docs/video-understanding#customize-video-processing)
 using clipping intervals and configurable frame rate sampling.
@@ -918,27 +1241,27 @@ the Live API with native audio output capabilities. To learn more, see the
 * Released `gemma-3n-e4b-it` preview, available on [AI
 Studio](https://aistudio.google.com) and through the Gemini API, as part of
 the [Gemma 3n](https://gemma.ai/models/gemma-3n/) launch.
-## May 7, 2025 {% id="05-07-2025" %}
+## May 7, 2025 {#05-07-2025}
 * Released `gemini-2.0-flash-preview-image-generation`, a preview model for
 generating and editing images. To learn more, see [Image
 generation](/docs/image-generation) and [Gemini 2.0
 Flash Preview Image
 Generation](/docs/models).
-## May 6, 2025 {% id="05-06-2025" %}
+## May 6, 2025 {#05-06-2025}
 * Released `gemini-2.5-pro-preview-05-06`, a new version of our most powerful
 model, with improvements on code and function calling.
 `gemini-2.5-pro-preview-03-25` will automatically point to the new version
 of the model.
-## April 17, 2025 {% id="04-17-2025" %}
+## April 17, 2025 {#04-17-2025}
 * Released `gemini-2.5-flash-preview-04-17`, a Gemini
 [preview](/docs/models#model-versions) model optimized for price-performance
 and adaptive thinking. To learn more, see [Gemini 2.5 Flash
 Preview](/docs/models) and
 [Thinking](/docs/thinking).
-## April 16, 2025 {% id="04-16-2025" %}
+## April 16, 2025 {#04-16-2025}
 * Launched context caching for [Gemini 2.0
 Flash](/docs/models).
-## April 9, 2025 {% id="04-09-2025" %}
+## April 9, 2025 {#04-09-2025}
 **Model updates:**
 * Released `veo-2.0-generate-001`, a generally available (GA) text- and
 image-to-video model, capable of generating detailed and artistically
@@ -977,15 +1300,15 @@ generated, enabling faster display to the user.
 * **Token Usage Reporting:** Gain insights into usage with detailed token
 counts provided in the `usageMetadata` field of server messages, broken
 down by modality and prompt or response phases.
-## April 4, 2025 {% id="04-04-2025" %}
+## April 4, 2025 {#04-04-2025}
 * Released `gemini-2.5-pro-preview-03-25`, a public preview Gemini 2.5 Pro
 version with billing enabled. You can continue to use
 `gemini-2.5-pro-exp-03-25` on sthe free tier.
-## March 25, 2025 {% id="03-25-2025" %}
+## March 25, 2025 {#03-25-2025}
 * Released `gemini-2.5-pro-exp-03-25`, a public experimental Gemini model with
 thinking mode always on by default. To learn more, see [Gemini 2.5 Pro
 Experimental](/docs/models).
-## March 12, 2025 {% id="03-12-2025" %}
+## March 12, 2025 {#03-12-2025}
 **Model updates:**
 * Launched an experimental [Gemini 2.0 Flash](/docs/image-generation)
 model capable of image generation and editing.
@@ -997,46 +1320,46 @@ the [Gemma 3](https://gemma.ai/models/gemma-3/) launch.
 media source.
 * Added support for including an [inline
 video](/docs/image-understanding) of less than 20MB.
-## March 11, 2025 {% id="03-11-2025" %}
+## March 11, 2025 {#03-11-2025}
 **SDK updates:**
 * Released the [Google Gen AI SDK for TypeScript and JavaScript](https://googleapis.github.io/js-genai)
 to public preview.
-## March 7, 2025 {% id="03-07-2025" %}
+## March 7, 2025 {#03-07-2025}
 **Model updates:**
 * Released `gemini-embedding-exp-03-07`, an [experimental](/docs/models)
 Gemini-based embeddings model in public preview.
-## February 28, 2025 {% id="02-28-2025" %}
+## February 28, 2025 {#02-28-2025}
 **API updates:**
 * Support for [Search as a tool](/docs/google-search) added to
 `gemini-2.0-pro-exp-02-05`, an experimental model based on Gemini 2.0 Pro.
-## February 25, 2025 {% id="02-25-2025" %}
+## February 25, 2025 {#02-25-2025}
 **Model updates:**
 * Released `gemini-2.0-flash-lite`, a generally available (GA) version of
 [Gemini 2.0 Flash-Lite](/docs/models), which is
 optimized for speed, scale, and cost efficiency.
-## February 19, 2025 {% id="02-19-2025" %}
+## February 19, 2025 {#02-19-2025}
 **AI Studio updates:**
 * Support for [additional regions](/docs/available-regions)
 (Kosovo, Greenland and Faroe Islands).
 **API updates:**
 * Support for [additional regions](/docs/available-regions)
 (Kosovo, Greenland and Faroe Islands).
-## February 18, 2025 {% id="02-18-2025" %}
+## February 18, 2025 {#02-18-2025}
 **Model updates:**
 * Gemini 1.0 Pro is no longer supported. For the list of supported models, see
 [Gemini models](/docs/models).
-## February 11, 2025 {% id="02-11-2025" %}
+## February 11, 2025 {#02-11-2025}
 **API updates:**
 * Updates on the [OpenAI libraries
 compatibility](/docs/openai).
-## February 6, 2025 {% id="02-06-2025" %}
+## February 6, 2025 {#02-06-2025}
 **Model updates:**
 * Released `imagen-3.0-generate-002`, a generally available (GA) version of
 [Imagen 3 in the Gemini API](/docs/image-generation).
 **SDK updates:**
 * Released the [Google Gen AI SDK for Java](https://github.com/googleapis/java-genai)
 for public preview.
-## February 5, 2025 {% id="02-05-2025" %}
+## February 5, 2025 {#02-05-2025}
 **Model updates:**
 * Released `gemini-2.0-flash-001`, a generally available (GA) version of
 [Gemini 2.0 Flash](/docs/models) that supports text-only
@@ -1052,11 +1375,11 @@ support to code execution.
 **SDK updates:**
 * Released the [Google Gen AI SDK for Python](https://googleapis.github.io/python-genai/)
 to general availability (GA).
-## January 21, 2025 {% id="01-21-2025" %}
+## January 21, 2025 {#01-21-2025}
 **Model updates:**
 * Released `gemini-2.0-flash-thinking-exp-01-21`, the latest preview version
 of the model behind the [Gemini 2.0 Flash Thinking Model](/docs/thinking).
-## December 19, 2024 {% id="12-19-2024" %}
+## December 19, 2024 {#12-19-2024}
 **Model updates:**
 * Released Gemini 2.0 Flash Thinking Mode for public preview. Thinking Mode is
 a test-time compute model that lets you see the model's thought process
@@ -1064,7 +1387,7 @@ while it generates a response, and produces responses with stronger
 reasoning capabilities.
 Read more about Gemini 2.0 Flash Thinking Mode in our [overview
 page](/docs/thinking).
-## December 11, 2024 {% id="12-11-2024" %}
+## December 11, 2024 {#12-11-2024}
 **Model updates:**
 * Released [Gemini 2.0 Flash Experimental](/docs/models) for
 public preview. Gemini 2.0 Flash Experimental's partial list of features
@@ -1075,7 +1398,7 @@ includes:
 * Built-in tool use with multi-turn reasoning to use features like code
 execution, Search, function calling, and more
 Read more about Gemini 2.0 Flash in our [overview page](/docs/models).
-## November 21, 2024 {% id="11-21-24" %}
+## November 21, 2024 {#11-21-24}
 **Model updates:**
 * Released `gemini-exp-1121`, an even more powerful experimental Gemini API
 model.
@@ -1085,20 +1408,20 @@ to use `gemini-1.5-flash-002`.
 * Change to `top_k` parameter: The `gemini-1.5-flash-002` model supports
 `top_k` values between 1 and 41 (exclusive). Values greater than 40 will
 be changed to 40.
-## November 14, 2024 {% id="11-14-24" %}
+## November 14, 2024 {#11-14-24}
 **Model updates:**
 * Released `gemini-exp-1114`, a powerful experimental Gemini API model.
-## November 8, 2024 {% id="11-08-24" %}
+## November 8, 2024 {#11-08-24}
 **API updates:**
 * Added [support for Gemini](/docs/openai) in the OpenAI libraries / REST API.
-## October 31, 2024 {% id="10-31-24" %}
+## October 31, 2024 {#10-31-24}
 **API updates:**
 * Added [support for Grounding with Google Search](/docs/google-search).
-## October 3, 2024 {% id="10-03-24" %}
+## October 3, 2024 {#10-03-24}
 **Model updates:**
 * Released `gemini-1.5-flash-8b-001`, a stable version of our smallest Gemini
 API model.
-## September 24, 2024 {% id="09-24-24" %}
+## September 24, 2024 {#09-24-24}
 **Model updates:**
 * Released `gemini-1.5-pro-002` and `gemini-1.5-flash-002`, two new stable
 versions of Gemini 1.5 Pro and 1.5 Flash, for general availability.
@@ -1113,63 +1436,63 @@ Python and NodeJS:
 [`frequencyPenalty`](/api-reference/generate-content/generate-content#request-body)
 and
 [`presencePenalty`](/api-reference/generate-content/generate-content#request-body).
-## September 19, 2024 {% id="09-19-24" %}
+## September 19, 2024 {#09-19-24}
 **AI Studio updates:**
 * Added thumb-up and thumb-down buttons to model responses, to enable users to
 provide feedback on the quality of a response.
 **API updates:**
 * Added support for Google Cloud credits, which can now be used towards Gemini
 API usage.
-## September 17, 2024 {% id="09-17-24" %}
+## September 17, 2024 {#09-17-24}
 **AI Studio updates:**
 * Added an **Open in Colab** button that exports a prompt – and the code
 to run it – to a Colab notebook. The feature doesn't yet support
 prompting with tools (JSON mode, function calling, or code execution).
-## September 13, 2024 {% id="09-13-24" %}
+## September 13, 2024 {#09-13-24}
 **AI Studio updates:**
 * Added support for compare mode, which lets you compare responses across
 models and prompts to find the best fit for your use case.
-## August 30, 2024 {% id="08-30-24" %}
+## August 30, 2024 {#08-30-24}
 **Model updates:**
 * Gemini 1.5 Flash supports [supplying JSON schema through model
 configuration](/docs/structured-output).
-## August 27, 2024 {% id="08-27-24" %}
+## August 27, 2024 {#08-27-24}
 **Model updates:**
 * Released the following [experimental models](/docs/models):
 * `gemini-1.5-pro-exp-0827`
 * `gemini-1.5-flash-exp-0827`
 * `gemini-1.5-flash-8b-exp-0827`
-## August 9, 2024 {% id="08-09-24" %}
+## August 9, 2024 {#08-09-24}
 **API updates:**
 * Added support for [PDF processing](/docs/document-processing).
-## August 5, 2024 {% id="08-05-24" %}
+## August 5, 2024 {#08-05-24}
 **Model updates:**
 * Fine-tuning support released for Gemini 1.5 Flash.
-## August 1, 2024 {% id="08-01-24" %}
+## August 1, 2024 {#08-01-24}
 **Model updates:**
 * Released `gemini-1.5-pro-exp-0801`, a new experimental version of [Gemini
 1.5 Pro](/docs/models).
-## July 12, 2024 {% id="07-12-24" %}
+## July 12, 2024 {#07-12-24}
 **Model updates:**
 * Support for Gemini 1.0 Pro Vision removed from Google AI services and tools.
-## June 27, 2024 {% id="06-27-24" %}
+## June 27, 2024 {#06-27-24}
 **Model updates:**
 * General availability release for Gemini 1.5 Pro's 2M context window.
 **API updates:**
 * Added support for [code execution](/docs/code-execution).
-## June 18, 2024 {% id="06-18-24" %}
+## June 18, 2024 {#06-18-24}
 **API updates:**
 * Added support for [context caching](/docs/caching).
-## June 12, 2024 {% id="06-12-204" %}
+## June 12, 2024 {#06-12-204}
 **Model updates:**
 * Gemini 1.0 Pro Vision deprecated.
-## May 23, 2024 {% id="05-23-24" %}
+## May 23, 2024 {#05-23-24}
 **Model updates:**
 * [Gemini 1.5 Pro](/docs/models) (`gemini-1.5-pro-001`) is
 generally available (GA).
 * [Gemini 1.5 Flash](/docs/models) (`gemini-1.5-flash-001`)
 is generally available (GA).
-## May 14, 2024 {% id="05-14-24" %}
+## May 14, 2024 {#05-14-24}
 **API updates:**
 * Introduced a 2M context window for Gemini 1.5 Pro (waitlist).
 * Introduced pay-as-you-go [billing](/docs/billing) for Gemini 1.0 Pro, with
@@ -1182,11 +1505,11 @@ API](/api-reference/files).
 API](/api-reference/files).
 * Added support for parallel function calling, which returns more than one
 call at a time.
-## May 10, 2024 {% id="05-10-24" %}
+## May 10, 2024 {#05-10-24}
 **Model updates:**
 * Released [Gemini 1.5 Flash](/docs/models)
 (`gemini-1.5-flash-latest`) in preview.
-## April 9, 2024 {% id="04-09-24" %}
+## April 9, 2024 {#04-09-24}
 **Model updates:**
 * Released [Gemini 1.5 Pro](/docs/models)
 (`gemini-1.5-pro-latest`) in preview.
@@ -1203,11 +1526,11 @@ media](/docs/files#prompt-guide).
 which defines the execution behavior for function calling.
 * Added support for the `response_mime_type` configuration option, which lets
 you request responses in [JSON format](/api-reference/generate-content/generate-content#request-body).
-## March 19, 2024 {% id="03-09-24" %}
+## March 19, 2024 {#03-09-24}
 **Model updates:**
 * Added support for [tuning Gemini 1.0 Pro](https://developers.googleblog.com/en/tune-gemini-pro-in-google-ai-studio-or-with-the-gemini-api/)
 in Google AI Studio or with the Gemini API.
-## December 13 2023 {% id="12-13-23" %}
+## December 13 2023 {#12-13-23}
 **Model updates:**
 * gemini-pro: New text model for a wide variety of tasks. Balances capability
 and efficiency.

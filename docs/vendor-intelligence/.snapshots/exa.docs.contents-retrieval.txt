@@ -1,3 +1,10 @@
+---
+agent:
+instructions: Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.
+endpoint: https://exa.ai/docs/.well-known/search?q={query}
+method: GET
+documentation: https://developers.cloudflare.com/ai-search/how-to/search-for-agents/
+---
 > ## Documentation Index
 > Fetch the complete documentation index at: https://exa.ai/docs/llms.txt
 > Use this file to discover all available pages before exploring further.
@@ -9,13 +16,12 @@
 # Contents API
 > Extract text, highlights, and summaries from any URL.
 Exa Contents is a content extraction API that returns clean page content from URLs, handling JavaScript-rendered pages, PDFs, and complex layouts automatically.
-All contents features are also available in [Exa Search](https://exa.ai/docs/search/quickstart.md) for returned URLs, at no extra charge up to 10 results per search (\$1/1000 pages afterwards). We recommend using Search in this way instead of Contents for web search tool use cases.
+[Exa Search](https://exa.ai/docs/search/quickstart.md) includes contents for up to 10 results per request. Extra results cost \$1 per 1,000 results. Summaries cost \$1 per 1,000 pages on search types that support them, including within the first 10 results.
 > [!TIP]
 >
 > For search results feeding AI context, request `contents: { highlights: true }` on `/search` —
 > Exa sizes each result's excerpts to its relevance. See [Highlights](https://exa.ai/docs/search/highlights.md).
 ## Make your first request
-Pass one or more URLs or document IDs and request highlights for the parts relevant to your task. In HTTP requests, provide them in `ids`:
 ```python Python theme={null}
 from exa_py import Exa
 exa = Exa()
@@ -43,7 +49,7 @@ curl -s -X POST "https://api.exa.ai/contents" \
 -H "Content-Type: application/json" \
 -H "Authorization: Bearer $EXA_API_KEY" \
 -d '{
-"ids": ["https://exa.ai/blog/dynamic-highlights"],
+"urls": ["https://exa.ai/blog/dynamic-highlights"],
 "highlights": {
 "query": "token efficiency and quality results"
 }
@@ -108,15 +114,14 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/research-paper"],
+> "urls": ["https://example.com/research-paper"],
 > "highlights": {
 > "query": "methodology and results"
 > }
 > }'
 > ```
 >
-> See [Highlights](https://exa.ai/docs/search/highlights.md) for Dynamic Highlights and guidance on allocating context
-> across several pages.
+> See [Highlights](https://exa.ai/docs/search/highlights.md) for guidance on sizing excerpts.
 > [tab] Full text
 >
 > Full text returns the clean page body as markdown. Use it when the task depends on broad context,
@@ -147,7 +152,7 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/technical-report"],
+> "urls": ["https://example.com/technical-report"],
 > "text": {
 > "maxCharacters": 10000
 > }
@@ -181,19 +186,20 @@ Each item in `results` includes page metadata and the content view you requested
 > -H "Content-Type: application/json" \
 > -H "Authorization: Bearer $EXA_API_KEY" \
 > -d '{
-> "ids": ["https://example.com/company"],
+> "urls": ["https://example.com/company"],
 > "summary": {
 > "query": "Summarize the product, customers, and pricing"
 > }
 > }'
 > ```
 >
-> To extract fields instead of prose, pass a JSON schema in `summary.schema`. The summary comes
-> back as a JSON string matching the schema; parse it to read the fields:
+> To extract fields instead of prose, pass a JSON schema in `summary.schema`. If a result has
+> a nonempty `summary` string, parse it as JSON. Fields you leave out of `required` can come
+> back as `null`. If you validate the result, allow `null` with `anyOf` as shown below.
 >
 > ```json theme={null}
 > {
-> "ids": ["https://example.com/company"],
+> "urls": ["https://example.com/company"],
 > "summary": {
 > "schema": {
 > "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -201,8 +207,14 @@ Each item in `results` includes page metadata and the content view you requested
 > "type": "object",
 > "properties": {
 > "name": { "type": "string", "description": "The company name" },
-> "industry": { "type": "string", "description": "Primary industry" },
-> "foundedYear": { "type": "number", "description": "Year the company was founded" }
+> "industry": {
+> "anyOf": [{ "type": "string" }, { "type": "null" }],
+> "description": "Primary industry"
+> },
+> "foundedYear": {
+> "anyOf": [{ "type": "number" }, { "type": "null" }],
+> "description": "Year the company was founded"
+> }
 > },
 > "required": ["name"]
 > }
@@ -210,29 +222,50 @@ Each item in `results` includes page metadata and the content view you requested
 > }
 > ```
 Pick one content view per request. Requesting highlights, text, and summary together returns and bills each view separately.
+## PDFs
+Pass a PDF URL the same way as a web page. Exa returns the document text as markdown. Scanned PDFs are read with OCR on up to 50 pages per document. Text from a long PDF can stop before the last page. Highlights and summaries work on PDFs, and a summary with a JSON schema in `summary.schema` pulls fields such as prices or specifications out of a PDF. PDF results from `/search` return contents the same way.
+```python Python theme={null}
+result = exa.get_contents(
+["https://arxiv.org/pdf/1706.03762"],
+text={"max_characters": 2000},
+)
+print(result.results[0].text)
+```
+```javascript JavaScript theme={null}
+const result = await exa.getContents(
+["https://arxiv.org/pdf/1706.03762"],
+{
+text: {
+maxCharacters: 2000
+}
+}
+);
+console.log(result.results[0].text);
+```
+```bash cURL theme={null}
+curl -s -X POST "https://api.exa.ai/contents" \
+-H "Content-Type: application/json" \
+-H "Authorization: Bearer $EXA_API_KEY" \
+-d '{
+"urls": ["https://arxiv.org/pdf/1706.03762"],
+"text": {
+"maxCharacters": 2000
+}
+}'
+```
 ## Content freshness
 `maxAgeHours` controls how fresh the extracted page content must be.
 | Value | Behavior |
 | - | - |
-| Omit | Use cached content when available and fetch the page when needed |
-| Positive integer | Use cached content if it is newer than this many hours, otherwise fetch fresh content. A failed fetch may return the latest cached copy instead |
+| Omit | Use a cached copy of any age when one exists, and fetch pages that have none |
+| Positive integer | Use cached content if it is newer than this many hours, otherwise fetch fresh content. If the fetch fails, Exa can return an older cached copy |
 | `0` | Return live content, fetched within the last 60 seconds |
 | `-1` | Only use cached content |
-Most requests should omit this field. Set it when stale page content would be unusable, such as for prices, availability, or frequently updated pages. Pair a low `maxAgeHours` with `livecrawlTimeout` (milliseconds) to cap how long a fresh fetch may take.
+Most requests should omit this field. When stale page content would be unusable, such as for prices or availability, set `maxAgeHours: 0` and handle the pages whose fetch fails. Pair it with `livecrawlTimeout` (milliseconds) to cap how long a fresh fetch may take. Exa reads pages on some domains from its cache only, whatever `maxAgeHours` says, so treat only pages whose status `source` is `crawled` as live.
 > [!NOTE]
 >
-> Repeated `maxAgeHours: 0` requests for the same page within 60 seconds can return the same copy of the page.
-> [accordion] Migrate from the deprecated livecrawl parameter
->
-> The `livecrawl` string parameter (`"always"`, `"preferred"`, `"fallback"`, `"never"`) is
-> [deprecated](https://exa.ai/docs/reference/deprecations.md#livecrawl) in favor of `maxAgeHours`. Do not send both.
->
-> | Old `livecrawl` value | Equivalent |
-> | - | - |
-> | `"always"` | `maxAgeHours: 0` |
-> | `"never"` | `maxAgeHours: -1` |
-> | `"fallback"` | Omit `maxAgeHours` |
-> | `"preferred"` | No direct equivalent; use a low value such as `maxAgeHours: 1` |
+> Repeated `maxAgeHours: 0` requests for the same page within 60 seconds can return the same copy of the page from cache, with `statuses[].source` set to `"cached"`.
+If you use `livecrawl`, see [how to switch to `maxAgeHours`](https://exa.ai/docs/reference/deprecations#livecrawl).
 ## Crawl subpages
 `contents.subpages` and `contents.subpageTarget` are [deprecated on Search](https://exa.ai/docs/reference/deprecations.md#search-subpages). Pass the Search result URLs to `/contents` to crawl their subpages.
 Set `subpages` to follow links from each starting URL. Add `subpageTarget` when you want Exa to prioritize particular site sections:
@@ -259,7 +292,7 @@ curl -s -X POST "https://api.exa.ai/contents" \
 -H "Content-Type: application/json" \
 -H "Authorization: Bearer $EXA_API_KEY" \
 -d '{
-"ids": ["https://docs.example.com"],
+"urls": ["https://docs.example.com"],
 "subpages": 10,
 "subpageTarget": ["api", "reference", "guides"],
 "highlights": true
@@ -283,7 +316,7 @@ sits at `contents.extras.imageLinks`.
 | `context: true` | [Deprecated](https://exa.ai/docs/reference/deprecations.md#combined-context). Request `highlights` or `text` and assemble the context from `results[]`. |
 A few behaviors that are easy to miss:
 * `urls` and `ids` are interchangeable. Pass either the page URLs or the `id` values from a search response.
-* A fresh fetch (`maxAgeHours: 0` or a low value) waits up to `livecrawlTimeout` milliseconds (default 10000). Raise it to 12000–15000 for slow sites, or lower it when latency matters more than freshness.
+* A fresh fetch (`maxAgeHours: 0` or a low value) waits up to `livecrawlTimeout` milliseconds (default 10000) for the page fetch, not the whole request. Raise it to 12000–15000 for slow sites, or lower it when latency matters more than freshness.
 * The Python SDK uses snake\_case for every key: `exa.get_contents(urls, highlights=True, max_age_hours=24)`.
 * To attribute a request to one of your end users, send `userIdentifier` at the top level, as on `/search`. See [Attribute requests to your end users](https://exa.ai/docs/search/best-practices.md#user-identifier).
 ## Next steps
@@ -292,7 +325,7 @@ A few behaviors that are easy to miss:
 > See every request parameter and response field.
 > [card] [Highlights](https://exa.ai/docs/search/highlights.md)
 >
-> Compare regular and Dynamic Highlights for agent and RAG context.
+> Use query-relevant excerpts for agent and RAG context.
 > [card] [Search API](https://exa.ai/docs/search/quickstart.md)
 >
 > Find relevant pages before extracting their content.
