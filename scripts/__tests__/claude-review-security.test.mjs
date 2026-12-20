@@ -733,3 +733,74 @@ test('every reachable Claude step grants exactly the permitted tools', () => {
     )
   }
 })
+
+/**
+ * Does every branch of the mention gate refuse a bot-sent event?
+ *
+ * UNI-4174: on 19/12/2026 CodeRabbit quoted "@claude" from the diff of PR 1518 in
+ * its review and review comments. Each of those events satisfied the mention
+ * gate, the job started, and claude-code-action refused the bot actor
+ * ("Workflow initiated by non-human actor: coderabbitai (type: Bot)"), so three
+ * red `claude` checks sat on the PR head. A bot quoting text is not a person
+ * asking for Claude; the job must be skipped, not run and fail.
+ *
+ * The refusal has to sit in EVERY top-level branch, for the same reason the
+ * mention must: with `||`, one branch without it lets a bot through.
+ */
+const BOT_REFUSAL = /^github\.event\.sender\.type\s*!=\s*'Bot'$/
+
+export function botRefusedInEveryBranch(condition) {
+  const branches = splitTopLevel(String(condition ?? ''), '||')
+  if (branches.length === 0) return false
+  return branches.every((branch) => {
+    let text = branch.trim()
+    while (/^\((.*)\)$/s.test(text) && balanced(text.slice(1, -1))) {
+      text = text.slice(1, -1).trim()
+    }
+    return splitTopLevel(text, '&&').some((c) => BOT_REFUSAL.test(c.trim()))
+  })
+}
+
+test('bot refusal: the claude.yml mention job skips events sent by a bot', () => {
+  // Negative control: the condition as it stood when CodeRabbit turned PR 1518 red.
+  assert.equal(
+    botRefusedInEveryBranch(
+      "(github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||\n" +
+      "(github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))",
+    ),
+    false,
+  )
+  // One branch without the refusal is still a way in.
+  assert.equal(
+    botRefusedInEveryBranch(
+      "(github.event_name == 'issue_comment' && github.event.sender.type != 'Bot' && contains(github.event.comment.body, '@claude')) ||\n" +
+      "(github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude'))",
+    ),
+    false,
+  )
+  // A refusal hidden inside an inner `||` does not hold.
+  assert.equal(
+    botRefusedInEveryBranch(
+      "(github.event_name == 'issue_comment' && (github.event.sender.type != 'Bot' || true) && contains(github.event.comment.body, '@claude'))",
+    ),
+    false,
+  )
+  // Positive control.
+  assert.equal(
+    botRefusedInEveryBranch(
+      "(github.event_name == 'issue_comment' && github.event.sender.type != 'Bot' && contains(github.event.comment.body, '@claude'))",
+    ),
+    true,
+  )
+
+  const doc = parseYaml(join(WORKFLOWS, 'claude.yml'))
+  const condition = doc?.jobs?.claude?.if
+  assert.ok(condition, 'claude.yml has no jobs.claude.if condition')
+  assert.equal(
+    botRefusedInEveryBranch(condition),
+    true,
+    "every branch of jobs.claude.if in claude.yml must include github.event.sender.type != 'Bot'",
+  )
+  // The refusal must not cost the mention gate.
+  assert.equal(mentionGate(condition).gated, true, mentionGate(condition).reason)
+})
