@@ -1,0 +1,5541 @@
+{
+ "schema": "full-journey-audit/inventory/1",
+ "repo": "Unite-Group",
+ "apps": [
+  {
+   "app": "apps/empire",
+   "counts": {
+    "pages": 55,
+    "api_routes": 121,
+    "form_files": 12,
+    "placeholder_leads": 23,
+    "orphan_page_leads": 5,
+    "roles": 0,
+    "integrations": 8
+   },
+   "roles": [],
+   "role_enums": {},
+   "role_check_leads": [
+    "admin",
+    "super_admin"
+   ],
+   "integrations": {
+    "stripe": [
+     "apps/empire/src/app/api/billing/receipt/route.ts",
+     "apps/empire/src/app/api/billing/subscribe/route.ts",
+     "apps/empire/src/app/api/billing/cancel/route.ts",
+     "apps/empire/src/app/api/billing/portal/route.ts",
+     "apps/empire/src/app/api/webhooks/stripe/route.ts",
+     "apps/empire/src/app/api/webhooks/stripe/receipt-handler.ts",
+     "apps/empire/src/app/api/onboarding/create-checkout-session/route.ts",
+     "apps/empire/src/lib/integrations/stripe/sync.ts"
+    ],
+    "email": [
+     "apps/empire/src/lib/email/sendEmail.ts"
+    ],
+    "supabase": [
+     "apps/empire/src/middleware.ts",
+     "apps/empire/src/components/Navigation.tsx",
+     "apps/empire/src/app/[locale]/account/privacy/page.tsx",
+     "apps/empire/src/app/[locale]/account/security/page.tsx",
+     "apps/empire/src/app/api/crm/opportunities/route.ts",
+     "apps/empire/src/app/api/crm/daily-digest/route.ts",
+     "apps/empire/src/app/api/crm/leads/route.ts",
+     "apps/empire/src/app/api/crm/leads/[id]/convert/route.ts",
+     "apps/empire/src/app/api/crm/contacts/route.ts",
+     "apps/empire/src/app/api/wiki/route.ts",
+     "apps/empire/src/app/api/pi-ceo/history/route.ts",
+     "apps/empire/src/app/api/pi-ceo/margot-voice/task/route.ts",
+     "apps/empire/src/app/api/search/nexus/route.ts",
+     "apps/empire/src/app/api/telegram/feed/route.ts",
+     "apps/empire/src/app/api/telegram/send/route.ts",
+     "apps/empire/src/app/api/events/route.ts",
+     "apps/empire/src/app/api/integrations/dr-nrpg/crm/leads/route.ts",
+     "apps/empire/src/app/api/sources/route.ts",
+     "apps/empire/src/app/api/marketing/leads/route.ts",
+     "apps/empire/src/app/api/clients/featured-opt-in/route.ts",
+     "apps/empire/src/app/api/empire/clients/_record-action.ts",
+     "apps/empire/src/app/api/webhooks/video-published/route.ts",
+     "apps/empire/src/app/api/mandates/route.ts",
+     "apps/empire/src/app/api/internal/sync-post-performance/route.ts",
+     "apps/empire/src/lib/ai/personalization-engine.ts",
+     "apps/empire/src/lib/database/query-optimizer.ts",
+     "apps/empire/src/lib/database/optimized-client.ts",
+     "apps/empire/src/lib/crm/read-daily-digest.ts",
+     "apps/empire/src/lib/videos/getClientVideos.ts",
+     "apps/empire/src/lib/supabase/admin.ts",
+     "apps/empire/src/lib/supabase/server.ts",
+     "apps/empire/src/lib/supabase/client.ts",
+     "apps/empire/src/lib/pipelines/track-cost.ts",
+     "apps/empire/src/lib/publish/safetyChecks.ts",
+     "apps/empire/src/lib/publish/publishQueue.ts",
+     "apps/empire/src/lib/digest/getEeatSection.ts",
+     "apps/empire/src/lib/notifications/saveFirstWinNotification.ts",
+     "apps/empire/src/lib/data-room/record-cron-action.ts",
+     "apps/empire/src/lib/data-room/run-all-generators.ts",
+     "apps/empire/src/lib/rbac/service.ts"
+    ],
+    "ai_llm": [
+     "apps/empire/src/app/api/search/nexus/route.ts",
+     "apps/empire/scripts/repair-wave3-chunks.ts",
+     "apps/empire/scripts/backfill-nexus-embeddings.sandbox.ts",
+     "apps/empire/scripts/backfill-nexus-embeddings.main.ts",
+     "apps/empire/scripts/backfill-nexus-embeddings.ts",
+     "apps/empire/scripts/backfill-wave3-final.ts",
+     "apps/empire/scripts/run-wave3-backfill.ts"
+    ],
+    "pdf": [
+     "apps/empire/src/app/api/seo/audit/pdf/route.ts",
+     "apps/empire/src/lib/pdf-styling.ts",
+     "apps/empire/scripts/generate-bulcs-pro-audit.mjs",
+     "apps/empire/scripts/generate-bulcs-audit.mjs",
+     "apps/empire/lib/pdf-styling.ts"
+    ],
+    "monitoring": [
+     "apps/empire/sentry.client.config.ts",
+     "apps/empire/instrumentation.ts",
+     "apps/empire/sentry.edge.config.ts",
+     "apps/empire/sentry.server.config.ts",
+     "apps/empire/src/app/error.tsx",
+     "apps/empire/src/app/global-error.tsx",
+     "apps/empire/src/lib/sentry.ts"
+    ],
+    "accounting": [
+     "apps/empire/types/supabase.ts",
+     "apps/empire/src/app/[locale]/services/[slug]/page.tsx",
+     "apps/empire/src/app/api/empire/data-room/vendor-contracts/route.ts",
+     "apps/empire/src/lib/data-room/types.ts",
+     "apps/empire/src/lib/data-room/generators/pl-summary.ts",
+     "apps/empire/src/lib/data-room/generators/vendor-contracts.ts",
+     "apps/empire/src/lib/ecosystem/service.ts"
+    ],
+    "auth": [
+     "apps/empire/src/middleware.ts",
+     "apps/empire/src/lib/supabase/server.ts",
+     "apps/empire/src/lib/supabase/client.ts",
+     "apps/empire/lib/supabase/client.ts"
+    ]
+   },
+   "pages": [
+    {
+     "route": "/",
+     "file": "apps/empire/src/app/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/[locale]",
+     "file": "apps/empire/src/app/[locale]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/about",
+     "file": "apps/empire/src/app/[locale]/about/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/account/billing",
+     "file": "apps/empire/src/app/[locale]/account/billing/page.tsx",
+     "buttons": 5,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/account/privacy",
+     "file": "apps/empire/src/app/[locale]/account/privacy/page.tsx",
+     "buttons": 4,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/account/security",
+     "file": "apps/empire/src/app/[locale]/account/security/page.tsx",
+     "buttons": 3,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/ceo",
+     "file": "apps/empire/src/app/[locale]/ceo/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/client",
+     "file": "apps/empire/src/app/[locale]/client/page.tsx",
+     "buttons": 2,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/command-center",
+     "file": "apps/empire/src/app/[locale]/command-center/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/command-center/layered",
+     "file": "apps/empire/src/app/[locale]/command-center/layered/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/contact",
+     "file": "apps/empire/src/app/[locale]/contact/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/dashboard",
+     "file": "apps/empire/src/app/[locale]/dashboard/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/dashboard/analytics",
+     "file": "apps/empire/src/app/[locale]/dashboard/analytics/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/dashboard/ceo",
+     "file": "apps/empire/src/app/[locale]/dashboard/ceo/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire",
+     "file": "apps/empire/src/app/[locale]/empire/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/businesses",
+     "file": "apps/empire/src/app/[locale]/empire/businesses/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/businesses/[slug]",
+     "file": "apps/empire/src/app/[locale]/empire/businesses/[slug]/page.tsx",
+     "buttons": 2,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/clients",
+     "file": "apps/empire/src/app/[locale]/empire/clients/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/clients/[slug]/edit",
+     "file": "apps/empire/src/app/[locale]/empire/clients/[slug]/edit/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/clients/new",
+     "file": "apps/empire/src/app/[locale]/empire/clients/new/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/data-room",
+     "file": "apps/empire/src/app/[locale]/empire/data-room/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/developers",
+     "file": "apps/empire/src/app/[locale]/empire/developers/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/developers/[email]",
+     "file": "apps/empire/src/app/[locale]/empire/developers/[email]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/integrations",
+     "file": "apps/empire/src/app/[locale]/empire/integrations/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/empire/onboard-client",
+     "file": "apps/empire/src/app/[locale]/empire/onboard-client/page.tsx",
+     "buttons": 2,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/help",
+     "file": "apps/empire/src/app/[locale]/help/page.tsx",
+     "buttons": 4,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/login",
+     "file": "apps/empire/src/app/[locale]/login/page.tsx",
+     "buttons": 2,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/mission-control",
+     "file": "apps/empire/src/app/[locale]/mission-control/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/onboarding",
+     "file": "apps/empire/src/app/[locale]/onboarding/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/pricing",
+     "file": "apps/empire/src/app/[locale]/pricing/page.tsx",
+     "buttons": 3,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/projects",
+     "file": "apps/empire/src/app/[locale]/projects/page.tsx",
+     "buttons": 2,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/register",
+     "file": "apps/empire/src/app/[locale]/register/page.tsx",
+     "buttons": 2,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/reset-password",
+     "file": "apps/empire/src/app/[locale]/reset-password/page.tsx",
+     "buttons": 1,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/services",
+     "file": "apps/empire/src/app/[locale]/services/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/services/[slug]",
+     "file": "apps/empire/src/app/[locale]/services/[slug]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/[locale]/update-password",
+     "file": "apps/empire/src/app/[locale]/update-password/page.tsx",
+     "buttons": 4,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/approvals/[token]",
+     "file": "apps/empire/src/app/approvals/[token]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/businesses/[slug]/seo",
+     "file": "apps/empire/src/app/businesses/[slug]/seo/page.tsx",
+     "buttons": 1,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/client",
+     "file": "apps/empire/src/app/client/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/clients",
+     "file": "apps/empire/src/app/clients/page.tsx",
+     "buttons": 4,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/clients/[slug]",
+     "file": "apps/empire/src/app/clients/[slug]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/clients/bulcs-holdings",
+     "file": "apps/empire/src/app/clients/bulcs-holdings/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": false
+    },
+    {
+     "route": "/clients/ccw",
+     "file": "apps/empire/src/app/clients/ccw/page.tsx",
+     "buttons": 2,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/clients/dimitri-itr",
+     "file": "apps/empire/src/app/clients/dimitri-itr/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": false
+    },
+    {
+     "route": "/empire",
+     "file": "apps/empire/src/app/empire/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/nexus",
+     "file": "apps/empire/src/app/nexus/page.tsx",
+     "buttons": 4,
+     "dynamic": false,
+     "linked": false
+    },
+    {
+     "route": "/organizations",
+     "file": "apps/empire/src/app/organizations/page.tsx",
+     "buttons": 5,
+     "dynamic": false,
+     "linked": false
+    },
+    {
+     "route": "/pi-ceo/activity",
+     "file": "apps/empire/src/app/pi-ceo/activity/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/pi-ceo/health",
+     "file": "apps/empire/src/app/pi-ceo/health/page.tsx",
+     "buttons": 1,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/pi-ceo/reports",
+     "file": "apps/empire/src/app/pi-ceo/reports/page.tsx",
+     "buttons": 1,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/portal/[slug]",
+     "file": "apps/empire/src/app/portal/[slug]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/privacy",
+     "file": "apps/empire/src/app/privacy/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/sources",
+     "file": "apps/empire/src/app/sources/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/terms",
+     "file": "apps/empire/src/app/terms/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": false
+    },
+    {
+     "route": "/wiki",
+     "file": "apps/empire/src/app/wiki/page.tsx",
+     "buttons": 5,
+     "dynamic": false,
+     "linked": true
+    }
+   ],
+   "api_routes": [
+    {
+     "route": "/api/admin/approvals/create",
+     "file": "apps/empire/src/app/api/admin/approvals/create/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/admin/bots/provision",
+     "file": "apps/empire/src/app/api/admin/bots/provision/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/approvals/[token]",
+     "file": "apps/empire/src/app/api/approvals/[token]/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/auth/mfa",
+     "file": "apps/empire/src/app/api/auth/mfa/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/auth/register",
+     "file": "apps/empire/src/app/api/auth/register/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/billing/cancel",
+     "file": "apps/empire/src/app/api/billing/cancel/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/billing/portal",
+     "file": "apps/empire/src/app/api/billing/portal/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/billing/receipt",
+     "file": "apps/empire/src/app/api/billing/receipt/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/billing/subscribe",
+     "file": "apps/empire/src/app/api/billing/subscribe/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/billing/webhook",
+     "file": "apps/empire/src/app/api/billing/webhook/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/brand-iq/[clientId]",
+     "file": "apps/empire/src/app/api/brand-iq/[clientId]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/calendar/mode",
+     "file": "apps/empire/src/app/api/calendar/mode/route.ts",
+     "methods": [
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/calendar/posts/[id]/approve",
+     "file": "apps/empire/src/app/api/calendar/posts/[id]/approve/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/calendar/posts/[id]/reject",
+     "file": "apps/empire/src/app/api/calendar/posts/[id]/reject/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/clients/[slug]/brand-vote",
+     "file": "apps/empire/src/app/api/clients/[slug]/brand-vote/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/clients/ccw/health",
+     "file": "apps/empire/src/app/api/clients/ccw/health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/clients/featured-opt-in",
+     "file": "apps/empire/src/app/api/clients/featured-opt-in/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/command-center/autonomous-loop-readiness",
+     "file": "apps/empire/src/app/api/command-center/autonomous-loop-readiness/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-center/control-panel",
+     "file": "apps/empire/src/app/api/command-center/control-panel/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-center/control-panel/add-ons",
+     "file": "apps/empire/src/app/api/command-center/control-panel/add-ons/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-center/control-panel/capability-intake",
+     "file": "apps/empire/src/app/api/command-center/control-panel/capability-intake/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-center/control-panel/kanban-sync",
+     "file": "apps/empire/src/app/api/command-center/control-panel/kanban-sync/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-center/hermes-dashboard",
+     "file": "apps/empire/src/app/api/command-center/hermes-dashboard/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-center/provider-usage",
+     "file": "apps/empire/src/app/api/command-center/provider-usage/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/compliance-automation",
+     "file": "apps/empire/src/app/api/compliance-automation/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/compliance/cookie-consent",
+     "file": "apps/empire/src/app/api/compliance/cookie-consent/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/content-generation",
+     "file": "apps/empire/src/app/api/content-generation/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/crm/contacts",
+     "file": "apps/empire/src/app/api/crm/contacts/route.ts",
+     "methods": [
+      "PATCH",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/crm/daily-digest",
+     "file": "apps/empire/src/app/api/crm/daily-digest/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/crm/leads",
+     "file": "apps/empire/src/app/api/crm/leads/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/crm/leads/[id]/convert",
+     "file": "apps/empire/src/app/api/crm/leads/[id]/convert/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/crm/opportunities",
+     "file": "apps/empire/src/app/api/crm/opportunities/route.ts",
+     "methods": [
+      "PATCH",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/cron/data-room/regenerate",
+     "file": "apps/empire/src/app/api/cron/data-room/regenerate/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/cron/geo-citation-monitor",
+     "file": "apps/empire/src/app/api/cron/geo-citation-monitor/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/composio",
+     "file": "apps/empire/src/app/api/cron/integrations/composio/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/digitalocean",
+     "file": "apps/empire/src/app/api/cron/integrations/digitalocean/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/github",
+     "file": "apps/empire/src/app/api/cron/integrations/github/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/linear",
+     "file": "apps/empire/src/app/api/cron/integrations/linear/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/onepassword",
+     "file": "apps/empire/src/app/api/cron/integrations/onepassword/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/railway",
+     "file": "apps/empire/src/app/api/cron/integrations/railway/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/stripe",
+     "file": "apps/empire/src/app/api/cron/integrations/stripe/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/supabase",
+     "file": "apps/empire/src/app/api/cron/integrations/supabase/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/integrations/vercel",
+     "file": "apps/empire/src/app/api/cron/integrations/vercel/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/process-scan-requests",
+     "file": "apps/empire/src/app/api/cron/process-scan-requests/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/dashboard/videos",
+     "file": "apps/empire/src/app/api/dashboard/videos/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/appstore",
+     "file": "apps/empire/src/app/api/empire/appstore/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/board-minutes",
+     "file": "apps/empire/src/app/api/empire/board-minutes/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/businesses",
+     "file": "apps/empire/src/app/api/empire/businesses/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/clients",
+     "file": "apps/empire/src/app/api/empire/clients/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/clients/[slug]",
+     "file": "apps/empire/src/app/api/empire/clients/[slug]/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/empire/clients/[slug]/onboarding-packet",
+     "file": "apps/empire/src/app/api/empire/clients/[slug]/onboarding-packet/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room",
+     "file": "apps/empire/src/app/api/empire/data-room/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room/[id]",
+     "file": "apps/empire/src/app/api/empire/data-room/[id]/route.ts",
+     "methods": [
+      "GET",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room/cohort-metrics",
+     "file": "apps/empire/src/app/api/empire/data-room/cohort-metrics/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room/export",
+     "file": "apps/empire/src/app/api/empire/data-room/export/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room/incident-timeline",
+     "file": "apps/empire/src/app/api/empire/data-room/incident-timeline/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room/ip-audit",
+     "file": "apps/empire/src/app/api/empire/data-room/ip-audit/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room/pl-summary",
+     "file": "apps/empire/src/app/api/empire/data-room/pl-summary/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room/regenerate",
+     "file": "apps/empire/src/app/api/empire/data-room/regenerate/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/data-room/vendor-contracts",
+     "file": "apps/empire/src/app/api/empire/data-room/vendor-contracts/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/developers",
+     "file": "apps/empire/src/app/api/empire/developers/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/developers/[email]",
+     "file": "apps/empire/src/app/api/empire/developers/[email]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/health",
+     "file": "apps/empire/src/app/api/empire/health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/integrations",
+     "file": "apps/empire/src/app/api/empire/integrations/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/pipeline",
+     "file": "apps/empire/src/app/api/empire/pipeline/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/priorities",
+     "file": "apps/empire/src/app/api/empire/priorities/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/rescan/[slug]",
+     "file": "apps/empire/src/app/api/empire/rescan/[slug]/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/senior-agents",
+     "file": "apps/empire/src/app/api/empire/senior-agents/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/source-matrix",
+     "file": "apps/empire/src/app/api/empire/source-matrix/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/sources/github/[slug]",
+     "file": "apps/empire/src/app/api/empire/sources/github/[slug]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/sources/linear/[slug]",
+     "file": "apps/empire/src/app/api/empire/sources/linear/[slug]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/sources/railway/[slug]",
+     "file": "apps/empire/src/app/api/empire/sources/railway/[slug]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/sources/supabase/[slug]",
+     "file": "apps/empire/src/app/api/empire/sources/supabase/[slug]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/sources/vercel/[slug]",
+     "file": "apps/empire/src/app/api/empire/sources/vercel/[slug]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/empire/system-health",
+     "file": "apps/empire/src/app/api/empire/system-health/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/empire/tickets/[slug]",
+     "file": "apps/empire/src/app/api/empire/tickets/[slug]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/events",
+     "file": "apps/empire/src/app/api/events/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/health",
+     "file": "apps/empire/src/app/api/health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/chat",
+     "file": "apps/empire/src/app/api/hermes/chat/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/integrations/dr-nrpg/crm/leads",
+     "file": "apps/empire/src/app/api/integrations/dr-nrpg/crm/leads/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/intelligence/activity",
+     "file": "apps/empire/src/app/api/intelligence/activity/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/intelligence/health-snapshots",
+     "file": "apps/empire/src/app/api/intelligence/health-snapshots/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/intelligence/wiki-pages",
+     "file": "apps/empire/src/app/api/intelligence/wiki-pages/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/internal/process-publish-queue",
+     "file": "apps/empire/src/app/api/internal/process-publish-queue/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/internal/sync-post-performance",
+     "file": "apps/empire/src/app/api/internal/sync-post-performance/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/linear/issue",
+     "file": "apps/empire/src/app/api/linear/issue/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/logo-fetch",
+     "file": "apps/empire/src/app/api/logo-fetch/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/mandates",
+     "file": "apps/empire/src/app/api/mandates/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/marketing/leads",
+     "file": "apps/empire/src/app/api/marketing/leads/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/mesh/fleet",
+     "file": "apps/empire/src/app/api/mesh/fleet/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/nexus/action",
+     "file": "apps/empire/src/app/api/nexus/action/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/notifications",
+     "file": "apps/empire/src/app/api/notifications/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/notifications/[id]/read",
+     "file": "apps/empire/src/app/api/notifications/[id]/read/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/onboarding/create-checkout-session",
+     "file": "apps/empire/src/app/api/onboarding/create-checkout-session/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/organizations",
+     "file": "apps/empire/src/app/api/organizations/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/payment/create-intent",
+     "file": "apps/empire/src/app/api/payment/create-intent/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/pi-ceo/activity",
+     "file": "apps/empire/src/app/api/pi-ceo/activity/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/pi-ceo/health",
+     "file": "apps/empire/src/app/api/pi-ceo/health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/pi-ceo/history",
+     "file": "apps/empire/src/app/api/pi-ceo/history/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/pi-ceo/margot-voice/signed-url",
+     "file": "apps/empire/src/app/api/pi-ceo/margot-voice/signed-url/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/pi-ceo/margot-voice/task",
+     "file": "apps/empire/src/app/api/pi-ceo/margot-voice/task/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/portal/artefacts",
+     "file": "apps/empire/src/app/api/portal/artefacts/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/portal/request",
+     "file": "apps/empire/src/app/api/portal/request/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/portal/seo-refresh",
+     "file": "apps/empire/src/app/api/portal/seo-refresh/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/portal/summary",
+     "file": "apps/empire/src/app/api/portal/summary/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/projects",
+     "file": "apps/empire/src/app/api/projects/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/push/subscribe",
+     "file": "apps/empire/src/app/api/push/subscribe/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/search/nexus",
+     "file": "apps/empire/src/app/api/search/nexus/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/seo/audit",
+     "file": "apps/empire/src/app/api/seo/audit/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/seo/audit/pdf",
+     "file": "apps/empire/src/app/api/seo/audit/pdf/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/sources",
+     "file": "apps/empire/src/app/api/sources/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/telegram/approval-callback",
+     "file": "apps/empire/src/app/api/telegram/approval-callback/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/telegram/feed",
+     "file": "apps/empire/src/app/api/telegram/feed/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/telegram/send",
+     "file": "apps/empire/src/app/api/telegram/send/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/github",
+     "file": "apps/empire/src/app/api/webhooks/github/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/stripe",
+     "file": "apps/empire/src/app/api/webhooks/stripe/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/video-published",
+     "file": "apps/empire/src/app/api/webhooks/video-published/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/wiki",
+     "file": "apps/empire/src/app/api/wiki/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/wiki/context/[slug]",
+     "file": "apps/empire/src/app/api/wiki/context/[slug]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/wiki/exit-thesis",
+     "file": "apps/empire/src/app/api/wiki/exit-thesis/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/wiki/priorities",
+     "file": "apps/empire/src/app/api/wiki/priorities/route.ts",
+     "methods": [
+      "GET"
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "file": "apps/empire/src/components/OfflineForm.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/components/payment/StripePaymentForm.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/components/marketing/LeadGenerationForm.tsx",
+     "forms": 2,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/components/empire/clients-edit/EditClientForm.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/register/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/update-password/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/reset-password/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/login/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/empire/onboard-client/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/client/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/app/clients/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/empire/src/app/organizations/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    }
+   ],
+   "placeholder_leads": [
+    {
+     "file": "apps/empire/eslint.config.mjs",
+     "line": 20,
+     "text": "// TODO(margot-react19): re-elevate these to errors after the migration PR lands and the"
+    },
+    {
+     "file": "apps/empire/src/components/ceo/CeoDashboard.tsx",
+     "line": 778,
+     "text": "(see TODO(UNI-1991) below). Hidden until /api/empire/pipeline ships. */}"
+    },
+    {
+     "file": "apps/empire/src/components/ceo/CeoDashboard.tsx",
+     "line": 811,
+     "text": "{/* TODO(UNI-1991): wire per-business pipeline rows once"
+    },
+    {
+     "file": "apps/empire/src/components/ceo/CeoDashboard.tsx",
+     "line": 822,
+     "text": "TODO(UNI-1992): expose /api/empire/hermes-crons via Supabase"
+    },
+    {
+     "file": "apps/empire/src/components/dashboard/YouTubeEmbedWidget.tsx",
+     "line": 91,
+     "text": "<p className=\"text-sm font-medium text-neutral-700\">Your first Synthex video is coming soon</p>"
+    },
+    {
+     "file": "apps/empire/src/components/analytics/AnalyticsDashboard.tsx",
+     "line": 454,
+     "text": "<p className=\"text-muted-foreground\">Widget: {type} (Not implemented)</p>"
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/page.tsx",
+     "line": 69,
+     "text": "TODO: a real Unite-Group hero photograph belongs at"
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/projects/page.tsx",
+     "line": 26,
+     "text": "status: 'todo' | 'in-progress' | 'completed';"
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/account/billing/page.tsx",
+     "line": 227,
+     "text": "href=\"#\""
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/register/page.tsx",
+     "line": 333,
+     "text": "Sign up with Google (coming soon)"
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/empire/businesses/[slug]/page.tsx",
+     "line": 406,
+     "text": "const todo = tickets.filter(t => t.stateType === 'unstarted');"
+    },
+    {
+     "file": "apps/empire/src/app/[locale]/empire/businesses/[slug]/page.tsx",
+     "line": 419,
+     "text": "<KanbanColumn label=\"Todo\" tickets={todo} loading={loading} />"
+    },
+    {
+     "file": "apps/empire/src/app/api/crm/daily-digest/route.ts",
+     "line": 76,
+     "text": ".in('status', ['blocked', 'todo'])"
+    },
+    {
+     "file": "apps/empire/src/app/api/command-center/control-panel/route.ts",
+     "line": 84,
+     "text": "if (['todo', 'ready', 'running', 'in_progress', 'in-progress'].includes(status)) return 'building';"
+    },
+    {
+     "file": "apps/empire/src/app/api/pi-ceo/margot-voice/task/route.ts",
+     "line": 114,
+     "text": "const status = packet.approval_required ? 'blocked' : 'todo';"
+    },
+    {
+     "file": "apps/empire/src/app/api/marketing/leads/route.ts",
+     "line": 10,
+     "text": "// (when the TODO below lands) the Supabase leads table. 10/min/IP is"
+    },
+    {
+     "file": "apps/empire/src/app/api/empire/businesses/route.ts",
+     "line": 13,
+     "text": "// TODO(Pillar 3 / Task 3.2): replace this inline slug list with"
+    },
+    {
+     "file": "apps/empire/src/app/api/webhooks/github/route.ts",
+     "line": 127,
+     "text": "must_avoid: ['placeholder text', 'lorem ipsum'],"
+    },
+    {
+     "file": "apps/empire/src/app/clients/[slug]/page.tsx",
+     "line": 109,
+     "text": "<p style={{ fontWeight: 500, color: 'var(--ink-secondary)', fontSize: 14, margin: 0 }}>Coming soon</p>"
+    },
+    {
+     "file": "apps/empire/src/lib/ai/gateway/ai-gateway.ts",
+     "line": 423,
+     "text": "throw new Error('Batch status tracking not implemented yet');"
+    },
+    {
+     "file": "apps/empire/src/lib/crm/qualify-lead.ts",
+     "line": 226,
+     "text": "if (/([a-z])\\1{5,}/i.test(combinedText) || /\\b(?:asdf|qwer|lorem ipsum)\\b/i.test(combinedText)) {"
+    },
+    {
+     "file": "apps/empire/src/lib/crm/read-daily-digest.ts",
+     "line": 41,
+     "text": ".in('status', ['blocked', 'todo'])"
+    },
+    {
+     "file": "apps/empire/lib/geo-citation/run-weekly-monitor.ts",
+     "line": 182,
+     "text": "// TODO: integrate with nodemailer send in Sprint 4 full implementation"
+    }
+   ]
+  },
+  {
+   "app": "apps/spec-board",
+   "counts": {
+    "pages": 2,
+    "api_routes": 9,
+    "form_files": 0,
+    "placeholder_leads": 0,
+    "orphan_page_leads": 0,
+    "roles": 0,
+    "integrations": 2
+   },
+   "roles": [],
+   "role_enums": {},
+   "role_check_leads": [
+    "assistant"
+   ],
+   "integrations": {
+    "supabase": [
+     "apps/spec-board/scripts/max-worker.mjs",
+     "apps/spec-board/lib/supabase.ts",
+     "apps/spec-board/lib/board.ts"
+    ],
+    "ai_llm": [
+     "apps/spec-board/lib/research.ts",
+     "apps/spec-board/lib/llm.ts"
+    ]
+   },
+   "pages": [
+    {
+     "route": "/",
+     "file": "apps/spec-board/app/page.tsx",
+     "buttons": 12,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/playbook",
+     "file": "apps/spec-board/app/playbook/page.tsx",
+     "buttons": 4,
+     "dynamic": false,
+     "linked": true
+    }
+   ],
+   "api_routes": [
+    {
+     "route": "/api/approve",
+     "file": "apps/spec-board/app/api/approve/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/board",
+     "file": "apps/spec-board/app/api/board/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/clarify",
+     "file": "apps/spec-board/app/api/clarify/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/health",
+     "file": "apps/spec-board/app/api/health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/ingest",
+     "file": "apps/spec-board/app/api/ingest/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/playbook",
+     "file": "apps/spec-board/app/api/playbook/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/queue",
+     "file": "apps/spec-board/app/api/queue/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/run",
+     "file": "apps/spec-board/app/api/run/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/specs",
+     "file": "apps/spec-board/app/api/specs/route.ts",
+     "methods": [
+      "GET"
+     ]
+    }
+   ],
+   "forms": [],
+   "placeholder_leads": []
+  },
+  {
+   "app": "apps/web",
+   "counts": {
+    "pages": 104,
+    "api_routes": 336,
+    "form_files": 53,
+    "placeholder_leads": 28,
+    "orphan_page_leads": 3,
+    "roles": 0,
+    "integrations": 7
+   },
+   "roles": [],
+   "role_enums": {},
+   "role_check_leads": [
+    "agent",
+    "assistant",
+    "own_staff",
+    "owner",
+    "staff",
+    "user"
+   ],
+   "integrations": {
+    "stripe": [
+     "apps/web/src/app/api/command-centre/offers/route.ts",
+     "apps/web/src/app/api/webhooks/stripe-cards/route.ts",
+     "apps/web/src/app/api/webhooks/stripe/route.ts",
+     "apps/web/src/lib/revenue/stripe-account.ts",
+     "apps/web/src/lib/cards/paid-order.ts",
+     "apps/web/src/lib/cards/checkout.ts",
+     "apps/web/src/lib/integrations/stripe/webhook-events.ts",
+     "apps/web/src/lib/integrations/stripe/client.ts",
+     "apps/web/src/lib/command-centre/idea-lifecycle-observations.ts"
+    ],
+    "email": [
+     "apps/web/src/lib/integrations/sendgrid.ts"
+    ],
+    "supabase": [
+     "apps/web/src/components/founder/advisory/tabs/LiveDebateTab.tsx",
+     "apps/web/src/components/founder/xero/MFAGate.tsx",
+     "apps/web/src/app/api/auth/callback/route.ts",
+     "apps/web/src/app/api/health/route.ts",
+     "apps/web/src/app/api/founder/site-agent/route.ts",
+     "apps/web/src/app/api/founder/weekly-tasks/margot/review/route.ts",
+     "apps/web/src/app/api/founder/weekly-tasks/margot/media/route.ts",
+     "apps/web/src/app/(auth)/forgot-password/page.tsx",
+     "apps/web/src/app/(auth)/auth/confirm/page.tsx",
+     "apps/web/src/app/(auth)/auth/reset-password/page.tsx",
+     "apps/web/src/app/(auth)/auth/login/page.tsx",
+     "apps/web/src/lib/site-agent/rag-retrieve.d.ts",
+     "apps/web/src/lib/site-agent/site-keys.ts",
+     "apps/web/src/lib/site-agent/quota.ts",
+     "apps/web/src/lib/site-agent/grounding.ts",
+     "apps/web/src/lib/design-feedback/store.ts",
+     "apps/web/src/lib/rag/embed-on-write.ts",
+     "apps/web/src/lib/rag/retrieve.ts",
+     "apps/web/src/lib/supabase/middleware.ts",
+     "apps/web/src/lib/supabase/service.ts",
+     "apps/web/src/lib/supabase/server.ts",
+     "apps/web/src/lib/supabase/client.ts",
+     "apps/web/src/lib/channel-bots/persist.ts",
+     "apps/web/src/lib/wiki/ingest.ts",
+     "apps/web/src/lib/card/review-store.ts",
+     "apps/web/src/lib/card/published.ts",
+     "apps/web/src/lib/founder-os/run-queue-persistence.ts",
+     "apps/web/src/lib/operator-gateway/jobs.ts",
+     "apps/web/src/lib/weekly-tasks/margot-content-review.server.ts",
+     "apps/web/src/lib/weekly-tasks/margot-packet-reader.ts",
+     "apps/web/src/lib/weekly-tasks/margot-private-storage.ts",
+     "apps/web/src/lib/weekly-tasks/margot-packet-ingestion.operator.ts",
+     "apps/web/src/lib/bookkeeper/orchestrator.ts",
+     "apps/web/src/lib/bookkeeper/export.ts",
+     "apps/web/src/lib/bookkeeper/receipts.ts",
+     "apps/web/src/lib/bookkeeper/run-control.ts",
+     "apps/web/src/lib/campaigns/drip-processor.ts",
+     "apps/web/src/lib/portal/invites/founder.ts",
+     "apps/web/src/lib/portal/invites/join.ts",
+     "apps/web/scripts/nexus-semantic-backfill.ts"
+    ],
+    "ai_llm": [
+     "apps/web/src/app/api/bots/lead-chat/route.ts",
+     "apps/web/src/app/api/research/route.ts",
+     "apps/web/src/app/api/agent/route.ts",
+     "apps/web/src/app/api/kanban/generate-next/route.ts",
+     "apps/web/src/app/api/founder/chat/route.ts",
+     "apps/web/src/lib/ai/router.ts",
+     "apps/web/src/lib/ai/client.ts",
+     "apps/web/src/lib/ai/features/batch.ts",
+     "apps/web/src/lib/advisory/agents.ts",
+     "apps/web/src/lib/content/reply-generator.ts",
+     "apps/web/src/lib/frontdesk/runtime.ts",
+     "apps/web/src/lib/coaches/runner.ts",
+     "apps/web/src/lib/experiments/generator.ts",
+     "apps/web/src/lib/command-centre/classify-idea.ts",
+     "apps/web/src/lib/command-centre/intent.ts",
+     "apps/web/src/lib/command-centre/clarify.ts",
+     "apps/web/src/lib/command-centre/lanes/software-plan.ts",
+     "apps/web/src/lib/margot/providers.ts",
+     "apps/web/src/lib/strategy/daily-analysis.ts",
+     "apps/web/src/lib/campaigns/copy-generator.ts"
+    ],
+    "analytics": [
+     "apps/web/src/app/layout.tsx"
+    ],
+    "accounting": [
+     "apps/web/package.json",
+     "apps/web/src/instrumentation.ts",
+     "apps/web/src/types/database.ts",
+     "apps/web/src/components/layout/Topbar.tsx",
+     "apps/web/src/components/command-centre/activity/activity-data.ts",
+     "apps/web/src/components/founder/invoices/InvoicesClient.tsx",
+     "apps/web/src/components/founder/advisory/tabs/NewCaseTab.tsx",
+     "apps/web/src/components/founder/xero/MFAGate.tsx",
+     "apps/web/src/components/founder/xero/XeroConnectButton.tsx",
+     "apps/web/src/components/founder/dashboard/KPICard.tsx",
+     "apps/web/src/components/founder/dashboard/KPIGrid.tsx",
+     "apps/web/src/components/founder/dashboard/IntegrationStatus.tsx",
+     "apps/web/src/components/founder/bookkeeper/tabs/ReceivablesTab.tsx",
+     "apps/web/src/components/founder/bookkeeper/tabs/PayablesTab.tsx",
+     "apps/web/src/components/founder/bookkeeper/tabs/BASTab.tsx",
+     "apps/web/src/app/terms-of-service/page.tsx",
+     "apps/web/src/app/api/auth/google/authorize/route.ts",
+     "apps/web/src/app/api/auth/linkedin/authorize/route.ts",
+     "apps/web/src/app/api/cron/ceo-board-meeting/route.ts",
+     "apps/web/src/app/api/cron/import-contacts/route.ts",
+     "apps/web/src/app/api/cron/coaches/revenue/route.ts",
+     "apps/web/src/app/api/openapi/route.ts",
+     "apps/web/src/app/api/advisory/cases/[id]/execute/route.ts",
+     "apps/web/src/app/api/xero/revenue/route.ts",
+     "apps/web/src/app/api/xero/invoices/route.ts",
+     "apps/web/src/app/api/xero/invoices/[id]/approve/route.ts",
+     "apps/web/src/app/api/xero/eofy/route.ts",
+     "apps/web/src/app/api/xero/connect/route.ts",
+     "apps/web/src/app/api/xero/health/route.ts",
+     "apps/web/src/app/api/xero/callback/route.ts",
+     "apps/web/src/app/api/integrations/status/route.ts",
+     "apps/web/src/app/api/data/analyze/route.ts",
+     "apps/web/src/app/api/health/route.ts",
+     "apps/web/src/app/api/health/connectors/route.ts",
+     "apps/web/src/app/api/webhooks/xero/route.ts",
+     "apps/web/src/app/api/dashboard/kpi/route.ts",
+     "apps/web/src/app/api/bookkeeper/transactions/route.ts",
+     "apps/web/src/app/api/bookkeeper/transactions/[id]/reconcile/route.ts",
+     "apps/web/src/app/api/bookkeeper/trigger/route.ts",
+     "apps/web/src/app/api/bookkeeper/receipts/dry-run/route.ts"
+    ],
+    "auth": [
+     "apps/web/src/components/founder/advisory/tabs/LiveDebateTab.tsx",
+     "apps/web/src/components/founder/xero/MFAGate.tsx",
+     "apps/web/src/app/api/auth/callback/route.ts",
+     "apps/web/src/app/api/health/route.ts",
+     "apps/web/src/app/(auth)/forgot-password/page.tsx",
+     "apps/web/src/app/(auth)/auth/confirm/page.tsx",
+     "apps/web/src/app/(auth)/auth/reset-password/page.tsx",
+     "apps/web/src/app/(auth)/auth/login/page.tsx",
+     "apps/web/src/lib/supabase/middleware.ts",
+     "apps/web/src/lib/supabase/server.ts",
+     "apps/web/src/lib/supabase/client.ts"
+    ]
+   },
+   "pages": [
+    {
+     "route": "/",
+     "file": "apps/web/src/app/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/about",
+     "file": "apps/web/src/app/about/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/auth/confirm",
+     "file": "apps/web/src/app/(auth)/auth/confirm/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/auth/login",
+     "file": "apps/web/src/app/(auth)/auth/login/page.tsx",
+     "buttons": 5,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/auth/reset-password",
+     "file": "apps/web/src/app/(auth)/auth/reset-password/page.tsx",
+     "buttons": 1,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/bots",
+     "file": "apps/web/src/app/bots/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/brisbane",
+     "file": "apps/web/src/app/brisbane/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/c/[slug]",
+     "file": "apps/web/src/app/c/[slug]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/cards",
+     "file": "apps/web/src/app/cards/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/cards/manage",
+     "file": "apps/web/src/app/cards/manage/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/cards/order",
+     "file": "apps/web/src/app/cards/order/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/cards/terms",
+     "file": "apps/web/src/app/cards/terms/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/cards/thanks",
+     "file": "apps/web/src/app/cards/thanks/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/contact",
+     "file": "apps/web/src/app/contact/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/developers",
+     "file": "apps/web/src/app/developers/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/docs",
+     "file": "apps/web/src/app/docs/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/forgot-password",
+     "file": "apps/web/src/app/(auth)/forgot-password/page.tsx",
+     "buttons": 1,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/[businessKey]",
+     "file": "apps/web/src/app/(founder)/founder/[businessKey]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/[businessKey]/page/[id]",
+     "file": "apps/web/src/app/(founder)/founder/[businessKey]/page/[id]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/[businessKey]/page/new",
+     "file": "apps/web/src/app/(founder)/founder/[businessKey]/page/new/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/advisory",
+     "file": "apps/web/src/app/(founder)/founder/advisory/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/agents",
+     "file": "apps/web/src/app/(founder)/founder/agents/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/analytics",
+     "file": "apps/web/src/app/(founder)/founder/analytics/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/approvals",
+     "file": "apps/web/src/app/(founder)/founder/approvals/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/boardroom",
+     "file": "apps/web/src/app/(founder)/founder/boardroom/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/bookkeeper",
+     "file": "apps/web/src/app/(founder)/founder/bookkeeper/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/brand-video",
+     "file": "apps/web/src/app/(founder)/founder/brand-video/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/calendar",
+     "file": "apps/web/src/app/(founder)/founder/calendar/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/campaigns",
+     "file": "apps/web/src/app/(founder)/founder/campaigns/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/campaigns/[id]",
+     "file": "apps/web/src/app/(founder)/founder/campaigns/[id]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/campaigns/new",
+     "file": "apps/web/src/app/(founder)/founder/campaigns/new/page.tsx",
+     "buttons": 1,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/card-reviews",
+     "file": "apps/web/src/app/(founder)/founder/card-reviews/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": false
+    },
+    {
+     "route": "/founder/chat",
+     "file": "apps/web/src/app/(founder)/founder/chat/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/client-cycle",
+     "file": "apps/web/src/app/(founder)/founder/client-cycle/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": false
+    },
+    {
+     "route": "/founder/coaching",
+     "file": "apps/web/src/app/(founder)/founder/coaching/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/coaching/[engagementId]",
+     "file": "apps/web/src/app/(founder)/founder/coaching/[engagementId]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/coaching/[engagementId]/review",
+     "file": "apps/web/src/app/(founder)/founder/coaching/[engagementId]/review/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/hermes-control-panel",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/hermes-control-panel/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/knowledge",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/knowledge/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/operations",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/operations/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/operator-gateway",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/operator-gateway/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/portfolio",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/portfolio/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/providers",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/providers/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/six-zone",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/six-zone/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/studio",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/studio/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/command-centre/wiki-graph",
+     "file": "apps/web/src/app/(founder)/founder/command-centre/wiki-graph/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/contacts",
+     "file": "apps/web/src/app/(founder)/founder/contacts/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/contacts/[id]",
+     "file": "apps/web/src/app/(founder)/founder/contacts/[id]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/content",
+     "file": "apps/web/src/app/(founder)/founder/content/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/dashboard",
+     "file": "apps/web/src/app/(founder)/founder/dashboard/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/email",
+     "file": "apps/web/src/app/(founder)/founder/email/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/experiments",
+     "file": "apps/web/src/app/(founder)/founder/experiments/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/experiments/[id]",
+     "file": "apps/web/src/app/(founder)/founder/experiments/[id]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/inbox",
+     "file": "apps/web/src/app/(founder)/founder/inbox/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/invoices",
+     "file": "apps/web/src/app/(founder)/founder/invoices/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/kanban",
+     "file": "apps/web/src/app/(founder)/founder/kanban/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/kanban/own",
+     "file": "apps/web/src/app/(founder)/founder/kanban/own/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/knowledge-console",
+     "file": "apps/web/src/app/(founder)/founder/knowledge-console/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/leads/[id]",
+     "file": "apps/web/src/app/(founder)/founder/leads/[id]/page.tsx",
+     "buttons": 1,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/mission-control-next",
+     "file": "apps/web/src/app/(founder)/founder/mission-control-next/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/nexus",
+     "file": "apps/web/src/app/(founder)/founder/nexus/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/nexus-status",
+     "file": "apps/web/src/app/(founder)/founder/nexus-status/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/notes",
+     "file": "apps/web/src/app/(founder)/founder/notes/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/opportunities",
+     "file": "apps/web/src/app/(founder)/founder/opportunities/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/pi",
+     "file": "apps/web/src/app/(founder)/founder/pi/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/portal-invites",
+     "file": "apps/web/src/app/(founder)/founder/portal-invites/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/proposals",
+     "file": "apps/web/src/app/(founder)/founder/proposals/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/proposals/[id]",
+     "file": "apps/web/src/app/(founder)/founder/proposals/[id]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/proposals/[id]/preview",
+     "file": "apps/web/src/app/(founder)/founder/proposals/[id]/preview/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/schedule",
+     "file": "apps/web/src/app/(founder)/founder/schedule/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/settings",
+     "file": "apps/web/src/app/(founder)/founder/settings/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/site-agent",
+     "file": "apps/web/src/app/(founder)/founder/site-agent/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": false
+    },
+    {
+     "route": "/founder/site-analytics",
+     "file": "apps/web/src/app/(founder)/founder/site-analytics/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/skills",
+     "file": "apps/web/src/app/(founder)/founder/skills/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/social",
+     "file": "apps/web/src/app/(founder)/founder/social/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/strategy",
+     "file": "apps/web/src/app/(founder)/founder/strategy/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/vault",
+     "file": "apps/web/src/app/(founder)/founder/vault/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/weekly-tasks/margot",
+     "file": "apps/web/src/app/(founder)/founder/weekly-tasks/margot/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/wiki",
+     "file": "apps/web/src/app/(founder)/founder/wiki/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/wiki/[id]",
+     "file": "apps/web/src/app/(founder)/founder/wiki/[id]/page.tsx",
+     "buttons": 0,
+     "dynamic": true,
+     "linked": true
+    },
+    {
+     "route": "/founder/workspace",
+     "file": "apps/web/src/app/(founder)/founder/workspace/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/founder/xero",
+     "file": "apps/web/src/app/(founder)/founder/xero/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/get-a-website",
+     "file": "apps/web/src/app/get-a-website/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/get-a-website/thanks",
+     "file": "apps/web/src/app/get-a-website/thanks/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/grow",
+     "file": "apps/web/src/app/grow/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/portal",
+     "file": "apps/web/src/app/(portal)/portal/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/portal/changes",
+     "file": "apps/web/src/app/(portal)/portal/changes/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/portal/join",
+     "file": "apps/web/src/app/(portal)/portal/join/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/portal/project",
+     "file": "apps/web/src/app/(portal)/portal/project/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/portal/proposal",
+     "file": "apps/web/src/app/(portal)/portal/proposal/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/portal/setup",
+     "file": "apps/web/src/app/(portal)/portal/setup/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/portal/verify",
+     "file": "apps/web/src/app/(portal)/portal/verify/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/preview/knowledge-console",
+     "file": "apps/web/src/app/(preview)/preview/knowledge-console/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/pricing",
+     "file": "apps/web/src/app/pricing/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/privacy-policy",
+     "file": "apps/web/src/app/privacy-policy/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/proposal-preview",
+     "file": "apps/web/src/app/proposal-preview/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/signatures",
+     "file": "apps/web/src/app/signatures/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/solutions/conversion",
+     "file": "apps/web/src/app/solutions/conversion/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/solutions/experience",
+     "file": "apps/web/src/app/solutions/experience/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/solutions/intelligence",
+     "file": "apps/web/src/app/solutions/intelligence/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/solutions/visibility",
+     "file": "apps/web/src/app/solutions/visibility/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/terms-of-service",
+     "file": "apps/web/src/app/terms-of-service/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    },
+    {
+     "route": "/video/ten-clips",
+     "file": "apps/web/src/app/video/ten-clips/page.tsx",
+     "buttons": 0,
+     "dynamic": false,
+     "linked": true
+    }
+   ],
+   "api_routes": [
+    {
+     "route": "/.well-known/ai-catalog.json",
+     "file": "apps/web/src/app/.well-known/ai-catalog.json/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/.well-known/api-catalog",
+     "file": "apps/web/src/app/.well-known/api-catalog/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/.well-known/mcp.json",
+     "file": "apps/web/src/app/.well-known/mcp.json/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/.well-known/mcp/server-card.json",
+     "file": "apps/web/src/app/.well-known/mcp/server-card.json/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases",
+     "file": "apps/web/src/app/api/advisory/cases/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases/[id]",
+     "file": "apps/web/src/app/api/advisory/cases/[id]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases/[id]/evidence",
+     "file": "apps/web/src/app/api/advisory/cases/[id]/evidence/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases/[id]/execute",
+     "file": "apps/web/src/app/api/advisory/cases/[id]/execute/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases/[id]/proposals",
+     "file": "apps/web/src/app/api/advisory/cases/[id]/proposals/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases/[id]/re-judge",
+     "file": "apps/web/src/app/api/advisory/cases/[id]/re-judge/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases/[id]/review",
+     "file": "apps/web/src/app/api/advisory/cases/[id]/review/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases/[id]/scores",
+     "file": "apps/web/src/app/api/advisory/cases/[id]/scores/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/advisory/cases/[id]/start",
+     "file": "apps/web/src/app/api/advisory/cases/[id]/start/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/agent",
+     "file": "apps/web/src/app/api/agent/route.ts",
+     "methods": [
+      "OPTIONS",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/agent-markdown",
+     "file": "apps/web/src/app/api/agent-markdown/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/agent/voice/signed-url",
+     "file": "apps/web/src/app/api/agent/voice/signed-url/route.ts",
+     "methods": [
+      "OPTIONS",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/agents/events",
+     "file": "apps/web/src/app/api/agents/events/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/agents/runner/claim",
+     "file": "apps/web/src/app/api/agents/runner/claim/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/agents/runner/continuation",
+     "file": "apps/web/src/app/api/agents/runner/continuation/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/agents/runner/release",
+     "file": "apps/web/src/app/api/agents/runner/release/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/agents/runner/research",
+     "file": "apps/web/src/app/api/agents/runner/research/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/analytics",
+     "file": "apps/web/src/app/api/analytics/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/approvals/[id]/decision",
+     "file": "apps/web/src/app/api/approvals/[id]/decision/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/auth/callback",
+     "file": "apps/web/src/app/api/auth/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/google/authorize",
+     "file": "apps/web/src/app/api/auth/google/authorize/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/google/callback",
+     "file": "apps/web/src/app/api/auth/google/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/imap/connect",
+     "file": "apps/web/src/app/api/auth/imap/connect/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/auth/linkedin/authorize",
+     "file": "apps/web/src/app/api/auth/linkedin/authorize/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/linkedin/callback",
+     "file": "apps/web/src/app/api/auth/linkedin/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/meta/authorize",
+     "file": "apps/web/src/app/api/auth/meta/authorize/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/meta/callback",
+     "file": "apps/web/src/app/api/auth/meta/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/microsoft/authorize",
+     "file": "apps/web/src/app/api/auth/microsoft/authorize/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/microsoft/callback",
+     "file": "apps/web/src/app/api/auth/microsoft/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/tiktok/authorize",
+     "file": "apps/web/src/app/api/auth/tiktok/authorize/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/tiktok/callback",
+     "file": "apps/web/src/app/api/auth/tiktok/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/youtube/authorize",
+     "file": "apps/web/src/app/api/auth/youtube/authorize/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/auth/youtube/callback",
+     "file": "apps/web/src/app/api/auth/youtube/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/boardroom/decisions",
+     "file": "apps/web/src/app/api/boardroom/decisions/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/boardroom/decisions/[id]",
+     "file": "apps/web/src/app/api/boardroom/decisions/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/boardroom/gantt",
+     "file": "apps/web/src/app/api/boardroom/gantt/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/boardroom/meetings",
+     "file": "apps/web/src/app/api/boardroom/meetings/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/boardroom/meetings/[id]",
+     "file": "apps/web/src/app/api/boardroom/meetings/[id]/route.ts",
+     "methods": [
+      "GET",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/boardroom/meetings/[id]/notes",
+     "file": "apps/web/src/app/api/boardroom/meetings/[id]/notes/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/boardroom/team",
+     "file": "apps/web/src/app/api/boardroom/team/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/boardroom/team/[id]",
+     "file": "apps/web/src/app/api/boardroom/team/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/bas",
+     "file": "apps/web/src/app/api/bookkeeper/bas/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/dry-run",
+     "file": "apps/web/src/app/api/bookkeeper/dry-run/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/export/bas",
+     "file": "apps/web/src/app/api/bookkeeper/export/bas/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/export/invoices",
+     "file": "apps/web/src/app/api/bookkeeper/export/invoices/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/export/transactions",
+     "file": "apps/web/src/app/api/bookkeeper/export/transactions/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/overview",
+     "file": "apps/web/src/app/api/bookkeeper/overview/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/receipts/dry-run",
+     "file": "apps/web/src/app/api/bookkeeper/receipts/dry-run/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/runs",
+     "file": "apps/web/src/app/api/bookkeeper/runs/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/transactions",
+     "file": "apps/web/src/app/api/bookkeeper/transactions/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/transactions/[id]/approve",
+     "file": "apps/web/src/app/api/bookkeeper/transactions/[id]/approve/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/transactions/[id]/reconcile",
+     "file": "apps/web/src/app/api/bookkeeper/transactions/[id]/reconcile/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/bookkeeper/trigger",
+     "file": "apps/web/src/app/api/bookkeeper/trigger/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/bots/lead-chat",
+     "file": "apps/web/src/app/api/bots/lead-chat/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/brand-video/generate",
+     "file": "apps/web/src/app/api/brand-video/generate/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/calendar/events",
+     "file": "apps/web/src/app/api/calendar/events/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns",
+     "file": "apps/web/src/app/api/campaigns/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/[id]",
+     "file": "apps/web/src/app/api/campaigns/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/campaigns/[id]/approval",
+     "file": "apps/web/src/app/api/campaigns/[id]/approval/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/[id]/assets/[assetId]/approve",
+     "file": "apps/web/src/app/api/campaigns/[id]/assets/[assetId]/approve/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/[id]/assets/[assetId]/regenerate",
+     "file": "apps/web/src/app/api/campaigns/[id]/assets/[assetId]/regenerate/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/[id]/export",
+     "file": "apps/web/src/app/api/campaigns/[id]/export/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/campaigns/[id]/generate",
+     "file": "apps/web/src/app/api/campaigns/[id]/generate/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/[id]/publish",
+     "file": "apps/web/src/app/api/campaigns/[id]/publish/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/[id]/video",
+     "file": "apps/web/src/app/api/campaigns/[id]/video/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/drip",
+     "file": "apps/web/src/app/api/campaigns/drip/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/scan",
+     "file": "apps/web/src/app/api/campaigns/scan/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/campaigns/scan/[id]",
+     "file": "apps/web/src/app/api/campaigns/scan/[id]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cards/checkout",
+     "file": "apps/web/src/app/api/cards/checkout/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cards/intake",
+     "file": "apps/web/src/app/api/cards/intake/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/cards/manage",
+     "file": "apps/web/src/app/api/cards/manage/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/cloudinary/sign",
+     "file": "apps/web/src/app/api/cloudinary/sign/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/coaches/ask",
+     "file": "apps/web/src/app/api/coaches/ask/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/coaches/reports",
+     "file": "apps/web/src/app/api/coaches/reports/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/coaching/engagements",
+     "file": "apps/web/src/app/api/coaching/engagements/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/coaching/extractions/[id]",
+     "file": "apps/web/src/app/api/coaching/extractions/[id]/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/command-centre/activity-feed",
+     "file": "apps/web/src/app/api/command-centre/activity-feed/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/board",
+     "file": "apps/web/src/app/api/command-centre/board/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/clarify",
+     "file": "apps/web/src/app/api/command-centre/clarify/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/clarify/answers",
+     "file": "apps/web/src/app/api/command-centre/clarify/answers/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/classify",
+     "file": "apps/web/src/app/api/command-centre/classify/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/cleanup",
+     "file": "apps/web/src/app/api/command-centre/cleanup/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/control-panel",
+     "file": "apps/web/src/app/api/command-centre/control-panel/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/control-panel/add-ons",
+     "file": "apps/web/src/app/api/command-centre/control-panel/add-ons/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/control-panel/kanban-sync",
+     "file": "apps/web/src/app/api/command-centre/control-panel/kanban-sync/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/cost-allocation",
+     "file": "apps/web/src/app/api/command-centre/cost-allocation/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/crm/approvals/[id]/process",
+     "file": "apps/web/src/app/api/command-centre/crm/approvals/[id]/process/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/email-accounts",
+     "file": "apps/web/src/app/api/command-centre/email-accounts/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/ideas",
+     "file": "apps/web/src/app/api/command-centre/ideas/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/in-progress-prs",
+     "file": "apps/web/src/app/api/command-centre/in-progress-prs/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/intent",
+     "file": "apps/web/src/app/api/command-centre/intent/route.ts",
+     "methods": [
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/command-centre/interruptions",
+     "file": "apps/web/src/app/api/command-centre/interruptions/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/lanes/content/distribute",
+     "file": "apps/web/src/app/api/command-centre/lanes/content/distribute/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/lanes/software/handoff",
+     "file": "apps/web/src/app/api/command-centre/lanes/software/handoff/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/lanes/wiki/enhance",
+     "file": "apps/web/src/app/api/command-centre/lanes/wiki/enhance/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/live-agent-operations",
+     "file": "apps/web/src/app/api/command-centre/live-agent-operations/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/local-host-status",
+     "file": "apps/web/src/app/api/command-centre/local-host-status/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/margot-health",
+     "file": "apps/web/src/app/api/command-centre/margot-health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/mesh-fleet",
+     "file": "apps/web/src/app/api/command-centre/mesh-fleet/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/missions",
+     "file": "apps/web/src/app/api/command-centre/missions/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/missions/authority",
+     "file": "apps/web/src/app/api/command-centre/missions/authority/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/missions/lifecycle",
+     "file": "apps/web/src/app/api/command-centre/missions/lifecycle/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/missions/observations",
+     "file": "apps/web/src/app/api/command-centre/missions/observations/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/missions/repositories",
+     "file": "apps/web/src/app/api/command-centre/missions/repositories/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/missions/research",
+     "file": "apps/web/src/app/api/command-centre/missions/research/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/missions/synthex",
+     "file": "apps/web/src/app/api/command-centre/missions/synthex/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/offers",
+     "file": "apps/web/src/app/api/command-centre/offers/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/overnight-summary",
+     "file": "apps/web/src/app/api/command-centre/overnight-summary/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/portal-bridge",
+     "file": "apps/web/src/app/api/command-centre/portal-bridge/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/portfolio-control-plane-status",
+     "file": "apps/web/src/app/api/command-centre/portfolio-control-plane-status/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/portfolio-health",
+     "file": "apps/web/src/app/api/command-centre/portfolio-health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/project-integrations",
+     "file": "apps/web/src/app/api/command-centre/project-integrations/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/project-integrations/work-packets",
+     "file": "apps/web/src/app/api/command-centre/project-integrations/work-packets/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/projects",
+     "file": "apps/web/src/app/api/command-centre/projects/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/provider-accounts",
+     "file": "apps/web/src/app/api/command-centre/provider-accounts/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "PATCH",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/provider-test",
+     "file": "apps/web/src/app/api/command-centre/provider-test/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/provider-usage",
+     "file": "apps/web/src/app/api/command-centre/provider-usage/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/queue",
+     "file": "apps/web/src/app/api/command-centre/queue/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/queue/[id]",
+     "file": "apps/web/src/app/api/command-centre/queue/[id]/route.ts",
+     "methods": [
+      "GET",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/command-centre/queue/[id]/approve",
+     "file": "apps/web/src/app/api/command-centre/queue/[id]/approve/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/queue/[id]/validation",
+     "file": "apps/web/src/app/api/command-centre/queue/[id]/validation/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/registry/sync",
+     "file": "apps/web/src/app/api/command-centre/registry/sync/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/repo-campaigns",
+     "file": "apps/web/src/app/api/command-centre/repo-campaigns/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/revenue",
+     "file": "apps/web/src/app/api/command-centre/revenue/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/sessions",
+     "file": "apps/web/src/app/api/command-centre/sessions/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/sessions/[id]",
+     "file": "apps/web/src/app/api/command-centre/sessions/[id]/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/command-centre/signals",
+     "file": "apps/web/src/app/api/command-centre/signals/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/signals/ingest",
+     "file": "apps/web/src/app/api/command-centre/signals/ingest/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/team-activity",
+     "file": "apps/web/src/app/api/command-centre/team-activity/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/tools",
+     "file": "apps/web/src/app/api/command-centre/tools/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/wiki-graph",
+     "file": "apps/web/src/app/api/command-centre/wiki-graph/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/work-packet",
+     "file": "apps/web/src/app/api/command-centre/work-packet/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/command-centre/work-packet/[id]",
+     "file": "apps/web/src/app/api/command-centre/work-packet/[id]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/command-centre/work-packet/[id]/transition",
+     "file": "apps/web/src/app/api/command-centre/work-packet/[id]/transition/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/connected-projects",
+     "file": "apps/web/src/app/api/connected-projects/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/connected-projects/[id]",
+     "file": "apps/web/src/app/api/connected-projects/[id]/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/contacts",
+     "file": "apps/web/src/app/api/contacts/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/contacts/[id]",
+     "file": "apps/web/src/app/api/contacts/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/contacts/[id]/score",
+     "file": "apps/web/src/app/api/contacts/[id]/score/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/content/[id]",
+     "file": "apps/web/src/app/api/content/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/content/[id]/promote",
+     "file": "apps/web/src/app/api/content/[id]/promote/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/content/brand-identity",
+     "file": "apps/web/src/app/api/content/brand-identity/route.ts",
+     "methods": [
+      "GET",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/content/generate",
+     "file": "apps/web/src/app/api/content/generate/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/cron/analytics-sync",
+     "file": "apps/web/src/app/api/cron/analytics-sync/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/bookkeeper",
+     "file": "apps/web/src/app/api/cron/bookkeeper/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/brand-video-dispatch",
+     "file": "apps/web/src/app/api/cron/brand-video-dispatch/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/campaign-engine",
+     "file": "apps/web/src/app/api/cron/campaign-engine/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/card-follow-up",
+     "file": "apps/web/src/app/api/cron/card-follow-up/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/ceo-board-meeting",
+     "file": "apps/web/src/app/api/cron/ceo-board-meeting/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/channel-bots",
+     "file": "apps/web/src/app/api/cron/channel-bots/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/coaches/life",
+     "file": "apps/web/src/app/api/cron/coaches/life/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/coaches/marketing",
+     "file": "apps/web/src/app/api/cron/coaches/marketing/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/coaches/revenue",
+     "file": "apps/web/src/app/api/cron/coaches/revenue/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/content-engine",
+     "file": "apps/web/src/app/api/cron/content-engine/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/cost-ingest",
+     "file": "apps/web/src/app/api/cron/cost-ingest/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/design-lessons",
+     "file": "apps/web/src/app/api/cron/design-lessons/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/drip-process",
+     "file": "apps/web/src/app/api/cron/drip-process/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/email-draft",
+     "file": "apps/web/src/app/api/cron/email-draft/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/email-triage",
+     "file": "apps/web/src/app/api/cron/email-triage/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/engagement-monitor",
+     "file": "apps/web/src/app/api/cron/engagement-monitor/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/experiment-results-ingest",
+     "file": "apps/web/src/app/api/cron/experiment-results-ingest/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/hub-sweep",
+     "file": "apps/web/src/app/api/cron/hub-sweep/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/import-contacts",
+     "file": "apps/web/src/app/api/cron/import-contacts/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/linear-claim",
+     "file": "apps/web/src/app/api/cron/linear-claim/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/linear-handoff",
+     "file": "apps/web/src/app/api/cron/linear-handoff/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/linear-queue-health",
+     "file": "apps/web/src/app/api/cron/linear-queue-health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/mailbox-capture",
+     "file": "apps/web/src/app/api/cron/mailbox-capture/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/os-health-rollup",
+     "file": "apps/web/src/app/api/cron/os-health-rollup/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/overnight-digest",
+     "file": "apps/web/src/app/api/cron/overnight-digest/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/pi-ceo-weekly-review",
+     "file": "apps/web/src/app/api/cron/pi-ceo-weekly-review/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/social-publisher",
+     "file": "apps/web/src/app/api/cron/social-publisher/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/strategy-daily",
+     "file": "apps/web/src/app/api/cron/strategy-daily/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/synthex-monitor",
+     "file": "apps/web/src/app/api/cron/synthex-monitor/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/cron/video-status",
+     "file": "apps/web/src/app/api/cron/video-status/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/dashboard/kpi",
+     "file": "apps/web/src/app/api/dashboard/kpi/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/dashboard/stats",
+     "file": "apps/web/src/app/api/dashboard/stats/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/data/analyze",
+     "file": "apps/web/src/app/api/data/analyze/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/email/bulk",
+     "file": "apps/web/src/app/api/email/bulk/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/email/campaigns",
+     "file": "apps/web/src/app/api/email/campaigns/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/email/campaigns/[id]/send",
+     "file": "apps/web/src/app/api/email/campaigns/[id]/send/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/email/contacts/import",
+     "file": "apps/web/src/app/api/email/contacts/import/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/email/draft-reply",
+     "file": "apps/web/src/app/api/email/draft-reply/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/email/threads",
+     "file": "apps/web/src/app/api/email/threads/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/email/threads/[threadId]",
+     "file": "apps/web/src/app/api/email/threads/[threadId]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/email/threads/[threadId]/action",
+     "file": "apps/web/src/app/api/email/threads/[threadId]/action/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/email/triage",
+     "file": "apps/web/src/app/api/email/triage/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/events",
+     "file": "apps/web/src/app/api/events/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/experiments",
+     "file": "apps/web/src/app/api/experiments/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/experiments/[id]",
+     "file": "apps/web/src/app/api/experiments/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/experiments/[id]/activate",
+     "file": "apps/web/src/app/api/experiments/[id]/activate/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/experiments/[id]/complete",
+     "file": "apps/web/src/app/api/experiments/[id]/complete/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/experiments/[id]/results",
+     "file": "apps/web/src/app/api/experiments/[id]/results/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/experiments/[id]/variants",
+     "file": "apps/web/src/app/api/experiments/[id]/variants/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/experiments/generate",
+     "file": "apps/web/src/app/api/experiments/generate/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/files",
+     "file": "apps/web/src/app/api/files/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/files/transcribe",
+     "file": "apps/web/src/app/api/files/transcribe/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/founder/chat",
+     "file": "apps/web/src/app/api/founder/chat/route.ts",
+     "methods": [
+      "GET",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/founder/credentials/seed",
+     "file": "apps/web/src/app/api/founder/credentials/seed/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/founder/delete-account",
+     "file": "apps/web/src/app/api/founder/delete-account/route.ts",
+     "methods": [
+      "DELETE"
+     ]
+    },
+    {
+     "route": "/api/founder/design-events",
+     "file": "apps/web/src/app/api/founder/design-events/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/founder/leads/[id]/erase-alert-data",
+     "file": "apps/web/src/app/api/founder/leads/[id]/erase-alert-data/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/founder/opportunities",
+     "file": "apps/web/src/app/api/founder/opportunities/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/founder/site-agent",
+     "file": "apps/web/src/app/api/founder/site-agent/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/founder/weekly-tasks/margot/media",
+     "file": "apps/web/src/app/api/founder/weekly-tasks/margot/media/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/founder/weekly-tasks/margot/review",
+     "file": "apps/web/src/app/api/founder/weekly-tasks/margot/review/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/founder/wiki/ingest",
+     "file": "apps/web/src/app/api/founder/wiki/ingest/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/frontdesk/chat",
+     "file": "apps/web/src/app/api/frontdesk/chat/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/health",
+     "file": "apps/web/src/app/api/health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/health/alerts",
+     "file": "apps/web/src/app/api/health/alerts/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/health/cards",
+     "file": "apps/web/src/app/api/health/cards/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/health/connectors",
+     "file": "apps/web/src/app/api/health/connectors/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/health/google",
+     "file": "apps/web/src/app/api/health/google/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/health/social",
+     "file": "apps/web/src/app/api/health/social/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/kanban",
+     "file": "apps/web/src/app/api/hermes/kanban/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/command-centre",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/command-centre/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/compound-engineering",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/compound-engineering/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/compound-setup-packets",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/compound-setup-packets/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/control-panel",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/control-panel/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/jobs",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/jobs/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/jobs/dry-run",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/jobs/dry-run/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/jobs/local-execution",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/jobs/local-execution/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/lanes",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/lanes/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/mobile-voice-intake",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/mobile-voice-intake/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/project-coverage",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/project-coverage/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/runner-telemetry",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/runner-telemetry/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/runtime-topology",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/runtime-topology/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/skill-evolution",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/skill-evolution/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/skill-mesh",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/skill-mesh/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/hermes/operator-gateway/status",
+     "file": "apps/web/src/app/api/hermes/operator-gateway/status/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/ideas/capture",
+     "file": "apps/web/src/app/api/ideas/capture/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/ideas/create",
+     "file": "apps/web/src/app/api/ideas/create/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/integrations/idea-evidence",
+     "file": "apps/web/src/app/api/integrations/idea-evidence/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/integrations/onepassword/grant",
+     "file": "apps/web/src/app/api/integrations/onepassword/grant/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/integrations/status",
+     "file": "apps/web/src/app/api/integrations/status/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/kanban/cards",
+     "file": "apps/web/src/app/api/kanban/cards/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/kanban/cards/[id]/move",
+     "file": "apps/web/src/app/api/kanban/cards/[id]/move/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/kanban/generate-next",
+     "file": "apps/web/src/app/api/kanban/generate-next/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/knowledge/notes",
+     "file": "apps/web/src/app/api/knowledge/notes/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/knowledge/notes/[id]",
+     "file": "apps/web/src/app/api/knowledge/notes/[id]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/knowledge/projects",
+     "file": "apps/web/src/app/api/knowledge/projects/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/leads",
+     "file": "apps/web/src/app/api/leads/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/linear/issues",
+     "file": "apps/web/src/app/api/linear/issues/route.ts",
+     "methods": [
+      "GET",
+      "PATCH",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/linear/issues/[id]",
+     "file": "apps/web/src/app/api/linear/issues/[id]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/linear/kpi",
+     "file": "apps/web/src/app/api/linear/kpi/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/margot/drafts",
+     "file": "apps/web/src/app/api/margot/drafts/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/margot/drafts/[id]/approve",
+     "file": "apps/web/src/app/api/margot/drafts/[id]/approve/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/nexus/branches",
+     "file": "apps/web/src/app/api/nexus/branches/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/nexus/prs",
+     "file": "apps/web/src/app/api/nexus/prs/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/nexus/prs/approve",
+     "file": "apps/web/src/app/api/nexus/prs/approve/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/nexus/prs/reject",
+     "file": "apps/web/src/app/api/nexus/prs/reject/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/notes/content",
+     "file": "apps/web/src/app/api/notes/content/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/notifications",
+     "file": "apps/web/src/app/api/notifications/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/notifications/[id]/read",
+     "file": "apps/web/src/app/api/notifications/[id]/read/route.ts",
+     "methods": [
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/openapi",
+     "file": "apps/web/src/app/api/openapi/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/pi-ceo/activity",
+     "file": "apps/web/src/app/api/pi-ceo/activity/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/pi-ceo/margot-voice/signed-url",
+     "file": "apps/web/src/app/api/pi-ceo/margot-voice/signed-url/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/pi-ceo/margot-voice/task",
+     "file": "apps/web/src/app/api/pi-ceo/margot-voice/task/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/pi/route",
+     "file": "apps/web/src/app/api/pi/route/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/pi/run-queue",
+     "file": "apps/web/src/app/api/pi/run-queue/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/pi/run-queue/[id]/transition",
+     "file": "apps/web/src/app/api/pi/run-queue/[id]/transition/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/pi/workflows",
+     "file": "apps/web/src/app/api/pi/workflows/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/pipeline/run",
+     "file": "apps/web/src/app/api/pipeline/run/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/research",
+     "file": "apps/web/src/app/api/research/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/research/external-sources",
+     "file": "apps/web/src/app/api/research/external-sources/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/satellites/dispatch",
+     "file": "apps/web/src/app/api/satellites/dispatch/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/search",
+     "file": "apps/web/src/app/api/search/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/settings/integrations",
+     "file": "apps/web/src/app/api/settings/integrations/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/settings/integrations/disconnect",
+     "file": "apps/web/src/app/api/settings/integrations/disconnect/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/settings/integrations/signature",
+     "file": "apps/web/src/app/api/settings/integrations/signature/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/settings/integrations/voice",
+     "file": "apps/web/src/app/api/settings/integrations/voice/route.ts",
+     "methods": [
+      "GET",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/settings/update",
+     "file": "apps/web/src/app/api/settings/update/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/skills/health",
+     "file": "apps/web/src/app/api/skills/health/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/social/[platform]/callback",
+     "file": "apps/web/src/app/api/social/[platform]/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/social/[platform]/connect",
+     "file": "apps/web/src/app/api/social/[platform]/connect/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/social/channels",
+     "file": "apps/web/src/app/api/social/channels/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/social/channels/[id]",
+     "file": "apps/web/src/app/api/social/channels/[id]/route.ts",
+     "methods": [
+      "DELETE"
+     ]
+    },
+    {
+     "route": "/api/social/personas",
+     "file": "apps/web/src/app/api/social/personas/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/social/personas/[businessKey]",
+     "file": "apps/web/src/app/api/social/personas/[businessKey]/route.ts",
+     "methods": [
+      "GET",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/social/posts",
+     "file": "apps/web/src/app/api/social/posts/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/social/posts/[id]",
+     "file": "apps/web/src/app/api/social/posts/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/social/publish/[id]",
+     "file": "apps/web/src/app/api/social/publish/[id]/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/social/reddit/connect",
+     "file": "apps/web/src/app/api/social/reddit/connect/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/social/reddit/post",
+     "file": "apps/web/src/app/api/social/reddit/post/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/social/status",
+     "file": "apps/web/src/app/api/social/status/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/strategy/analyze",
+     "file": "apps/web/src/app/api/strategy/analyze/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/strategy/insights",
+     "file": "apps/web/src/app/api/strategy/insights/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/strategy/insights/[id]",
+     "file": "apps/web/src/app/api/strategy/insights/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/strategy/insights/[id]/comments",
+     "file": "apps/web/src/app/api/strategy/insights/[id]/comments/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/strategy/insights/[id]/create-issue",
+     "file": "apps/web/src/app/api/strategy/insights/[id]/create-issue/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/studio/turn",
+     "file": "apps/web/src/app/api/studio/turn/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/synthex/citation-check",
+     "file": "apps/web/src/app/api/synthex/citation-check/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/telegram/approval-callback",
+     "file": "apps/web/src/app/api/telegram/approval-callback/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/telegram/feed",
+     "file": "apps/web/src/app/api/telegram/feed/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/telegram/send",
+     "file": "apps/web/src/app/api/telegram/send/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/v1",
+     "file": "apps/web/src/app/api/v1/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/v1/[...path]",
+     "file": "apps/web/src/app/api/v1/[...path]/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/v1/pricing",
+     "file": "apps/web/src/app/api/v1/pricing/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/v1/services",
+     "file": "apps/web/src/app/api/v1/services/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/v1/start",
+     "file": "apps/web/src/app/api/v1/start/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/api/vault/entries",
+     "file": "apps/web/src/app/api/vault/entries/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/vault/entries/[id]",
+     "file": "apps/web/src/app/api/vault/entries/[id]/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "PATCH"
+     ]
+    },
+    {
+     "route": "/api/video/[id]/status",
+     "file": "apps/web/src/app/api/video/[id]/status/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/video/generate",
+     "file": "apps/web/src/app/api/video/generate/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/video/jobs",
+     "file": "apps/web/src/app/api/video/jobs/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/webhooks/coaching-plaud",
+     "file": "apps/web/src/app/api/webhooks/coaching-plaud/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/front-desk",
+     "file": "apps/web/src/app/api/webhooks/front-desk/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/github",
+     "file": "apps/web/src/app/api/webhooks/github/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/heygen",
+     "file": "apps/web/src/app/api/webhooks/heygen/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/stripe",
+     "file": "apps/web/src/app/api/webhooks/stripe/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/stripe-cards",
+     "file": "apps/web/src/app/api/webhooks/stripe-cards/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/synthex",
+     "file": "apps/web/src/app/api/webhooks/synthex/route.ts",
+     "methods": [
+      "GET",
+      "HEAD",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/whatsapp",
+     "file": "apps/web/src/app/api/webhooks/whatsapp/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/webhooks/xero",
+     "file": "apps/web/src/app/api/webhooks/xero/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/wiki",
+     "file": "apps/web/src/app/api/wiki/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/wiki/[id]",
+     "file": "apps/web/src/app/api/wiki/[id]/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/wiki/exit-thesis",
+     "file": "apps/web/src/app/api/wiki/exit-thesis/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/wiki/priorities",
+     "file": "apps/web/src/app/api/wiki/priorities/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/work",
+     "file": "apps/web/src/app/api/work/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/xero/callback",
+     "file": "apps/web/src/app/api/xero/callback/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/xero/connect",
+     "file": "apps/web/src/app/api/xero/connect/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/xero/eofy",
+     "file": "apps/web/src/app/api/xero/eofy/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/xero/health",
+     "file": "apps/web/src/app/api/xero/health/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/api/xero/invoices",
+     "file": "apps/web/src/app/api/xero/invoices/route.ts",
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/xero/invoices/[id]/approve",
+     "file": "apps/web/src/app/api/xero/invoices/[id]/approve/route.ts",
+     "methods": [
+      "POST"
+     ]
+    },
+    {
+     "route": "/api/xero/revenue",
+     "file": "apps/web/src/app/api/xero/revenue/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/c/[slug]/contact.vcf",
+     "file": "apps/web/src/app/c/[slug]/contact.vcf/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/c/[slug]/review",
+     "file": "apps/web/src/app/c/[slug]/review/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/mcp",
+     "file": "apps/web/src/app/mcp/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/mcp/server-card",
+     "file": "apps/web/src/app/mcp/server-card/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/openapi.json",
+     "file": "apps/web/src/app/openapi.json/route.ts",
+     "methods": [
+      "DELETE",
+      "GET",
+      "OPTIONS",
+      "PATCH",
+      "POST",
+      "PUT"
+     ]
+    },
+    {
+     "route": "/portal/board",
+     "file": "apps/web/src/app/(portal)/portal/board/route.ts",
+     "methods": [
+      "GET"
+     ]
+    },
+    {
+     "route": "/video-sitemap.xml",
+     "file": "apps/web/src/app/video-sitemap.xml/route.ts",
+     "methods": [
+      "GET"
+     ]
+    }
+   ],
+   "forms": [
+    {
+     "file": "apps/web/src/components/public/contact-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/site-agent/SiteAgentAdminClient.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/opportunities/OpportunitiesPageClient.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/advisory/tabs/NewCaseTab.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/vault/VaultAddEntry.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/vault/VaultLock.tsx",
+     "forms": 2,
+     "onSubmit": 2,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/vault/VaultChangePassword.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/contacts/ContactFormModal.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/email/ImapConnectForm.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/kanban/CreateIssueModal.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/components/founder/kanban/OwnBoard.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/bots/lead-demo.tsx",
+     "forms": 2,
+     "onSubmit": 2,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(auth)/forgot-password/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(auth)/auth/reset-password/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(auth)/auth/login/page.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/cards/thanks/intake-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/cards/order/enquiry-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/cards/manage/manage-view.tsx",
+     "forms": 2,
+     "onSubmit": 2,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/changes/request-list.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/changes/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/changes/change-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/project/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/project/request-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/proposal/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/proposal/accept-form.tsx",
+     "forms": 1,
+     "onSubmit": 0,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/setup/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/setup/setup-card.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/join/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/join/join-steps.tsx",
+     "forms": 2,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(portal)/portal/join/second-factor.tsx",
+     "forms": 2,
+     "onSubmit": 2,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/client-cycle/CycleScreen.tsx",
+     "forms": 5,
+     "onSubmit": 0,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/client-cycle/MonthlyOutline.tsx",
+     "forms": 2,
+     "onSubmit": 0,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/leads/[id]/page.tsx",
+     "forms": 1,
+     "onSubmit": 0,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/command-centre/MargotMissionConsole.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/command-centre/IdeaConsole.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/command-centre/MissionLifecycle.tsx",
+     "forms": 8,
+     "onSubmit": 8,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/command-centre/MissionResearch.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/command-centre/MissionDetail.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/command-centre/operator-gateway/OperatorGatewayView.tsx",
+     "forms": 3,
+     "onSubmit": 0,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/command-centre/studio/StudioClient.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/portal-invites/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/portal-invites/invite-panel.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/proposals/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/proposals/new-proposal-form.tsx",
+     "forms": 1,
+     "onSubmit": 0,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/proposals/[id]/editor.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/card-reviews/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/(founder)/founder/card-reviews/review-card-panel.tsx",
+     "forms": 3,
+     "onSubmit": 3,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/c/[slug]/actions.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    },
+    {
+     "file": "apps/web/src/app/c/[slug]/enquiry-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/grow/lead-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/get-a-website/intake-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/app/video/ten-clips/ten-clips-form.tsx",
+     "forms": 1,
+     "onSubmit": 1,
+     "server_actions": 0
+    },
+    {
+     "file": "apps/web/src/lib/portal/email-second-factor-action.ts",
+     "forms": 0,
+     "onSubmit": 0,
+     "server_actions": 1
+    }
+   ],
+   "placeholder_leads": [
+    {
+     "file": "apps/web/src/types/kanban.ts",
+     "line": 3,
+     "text": "export type TaskStatus = 'todo' | 'in-progress' | 'blocked' | 'done';"
+    },
+    {
+     "file": "apps/web/src/types/kanban.ts",
+     "line": 41,
+     "text": "{ id: 'todo', label: 'TO DO' },"
+    },
+    {
+     "file": "apps/web/src/components/founder/settings/NotificationPreferencesSection.tsx",
+     "line": 136,
+     "text": "Coming Soon"
+    },
+    {
+     "file": "apps/web/src/components/founder/integrations/ConnectCard.tsx",
+     "line": 28,
+     "text": "Coming Soon"
+    },
+    {
+     "file": "apps/web/src/components/founder/kanban/HermesKanbanStatus.tsx",
+     "line": 25,
+     "text": "const STATUS_ORDER = ['ready', 'running', 'blocked', 'todo', 'scheduled', 'done']"
+    },
+    {
+     "file": "apps/web/src/app/bots/page.tsx",
+     "line": 62,
+     "text": "<p className={live ? s.badgeLive : s.badgeSoon}>{live ? 'Live demo' : 'Demo coming soon'}</p>"
+    },
+    {
+     "file": "apps/web/src/app/bots/page.tsx",
+     "line": 76,
+     "text": "Demo coming soon"
+    },
+    {
+     "file": "apps/web/src/app/api/hermes/kanban/route.ts",
+     "line": 23,
+     "text": "\"\u25cb\": \"todo\","
+    },
+    {
+     "file": "apps/web/src/app/api/hermes/kanban/route.ts",
+     "line": 135,
+     "text": "return \"todo\";"
+    },
+    {
+     "file": "apps/web/src/app/api/telegram/feed/route.ts",
+     "line": 12,
+     "text": "//     TODO(convergence): migrate telegram_messages. See docs/convergence/migration-map.md."
+    },
+    {
+     "file": "apps/web/src/app/api/telegram/send/route.ts",
+     "line": 14,
+     "text": "//     table is absent. TODO(convergence): migrate telegram_messages."
+    },
+    {
+     "file": "apps/web/src/app/api/webhooks/github/route.ts",
+     "line": 19,
+     "text": "//     the final enqueue degrades honestly to 501 `not_connected` with a TODO,"
+    },
+    {
+     "file": "apps/web/src/app/api/webhooks/github/route.ts",
+     "line": 141,
+     "text": "must_avoid: ['placeholder text', 'lorem ipsum'],"
+    },
+    {
+     "file": "apps/web/src/app/api/webhooks/github/route.ts",
+     "line": 247,
+     "text": "// TODO(convergence): migrate video_production_queue (with a UNIQUE on"
+    },
+    {
+     "file": "apps/web/src/app/api/kanban/cards/route.ts",
+     "line": 76,
+     "text": "return NextResponse.json({ id, status: body.status ?? 'todo' }, { status: 201 });"
+    },
+    {
+     "file": "apps/web/src/lib/bots/catalogue.ts",
+     "line": 6,
+     "text": "//   every other card says \"Demo coming soon\"."
+    },
+    {
+     "file": "apps/web/src/lib/crm/crm-auto-executor.ts",
+     "line": 8,
+     "text": "//      CRM mutations are the Board-gated go-live work, not implemented here."
+    },
+    {
+     "file": "apps/web/src/lib/operating-brain/continuous-improvement.ts",
+     "line": 10,
+     "text": "status: 'todo' | 'in_progress' | 'blocked' | 'done'"
+    },
+    {
+     "file": "apps/web/src/lib/integrations/linear.ts",
+     "line": 65,
+     "text": "pipeline: 'Todo',"
+    },
+    {
+     "file": "apps/web/src/lib/coaches/prompts/life.ts",
+     "line": 39,
+     "text": "// Never let placeholder data masquerade as the founder's real day (UNI-2216)."
+    },
+    {
+     "file": "apps/web/src/lib/agent-surface/markdown.ts",
+     "line": 241,
+     "text": "`Status: ${bot.status === 'live' ? 'Live demo' : 'Demo coming soon'}.`,"
+    },
+    {
+     "file": "apps/web/src/lib/kanban/store.ts",
+     "line": 58,
+     "text": "const status = input.status ?? 'todo';"
+    },
+    {
+     "file": "apps/web/src/lib/synthex/citation-tracker.ts",
+     "line": 241,
+     "text": "// TODO: replace with real Google SGE / AIO API when available."
+    },
+    {
+     "file": "apps/web/packages/veritas-kanban-mcp/mcp/src/tools/tasks.ts",
+     "line": 8,
+     "text": "status: z.enum(['todo', 'in-progress', 'blocked', 'done']).optional(),"
+    },
+    {
+     "file": "apps/web/packages/veritas-kanban-mcp/mcp/src/tools/tasks.ts",
+     "line": 27,
+     "text": "status: z.enum(['todo', 'in-progress', 'blocked', 'done']).optional(),"
+    },
+    {
+     "file": "apps/web/packages/veritas-kanban-mcp/mcp/src/tools/tasks.ts",
+     "line": 47,
+     "text": "enum: ['todo', 'in-progress', 'blocked', 'done'],"
+    },
+    {
+     "file": "apps/web/packages/veritas-kanban-mcp/mcp/src/tools/tasks.ts",
+     "line": 136,
+     "text": "enum: ['todo', 'in-progress', 'blocked', 'done'],"
+    },
+    {
+     "file": "apps/web/scripts/validate-pi-dev-ops-workflow.mjs",
+     "line": 66,
+     "text": "const fakeGreenPhrases = ['TODO', 'TBD', 'fake pass', 'assume pass'];"
+    }
+   ]
+  },
+  {
+   "app": "packages/premium-visuals",
+   "counts": {
+    "pages": 0,
+    "api_routes": 0,
+    "form_files": 0,
+    "placeholder_leads": 0,
+    "orphan_page_leads": 0,
+    "roles": 0,
+    "integrations": 0
+   },
+   "roles": [],
+   "role_enums": {},
+   "role_check_leads": [],
+   "integrations": {},
+   "pages": [],
+   "api_routes": [],
+   "forms": [],
+   "placeholder_leads": []
+  }
+ ],
+ "note": "Leads only. Every page, API and form here must appear in a journey or be marked out-of-scope with a reason."
+}

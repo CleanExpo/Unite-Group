@@ -186,3 +186,9 @@ blob-report/
 
 # Wrapper checkout: clone nested inside a parent folder that also has .git
 /Unite-Group/
+
+# full-journey-audit run output (screenshots, raw lane rows)
+docs/journeys/evidence/
+docs/journeys/results/raw-*
+docs/journeys/run-journeys.spec.ts
+playwright.audit.config.ts
