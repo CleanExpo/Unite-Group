@@ -4,6 +4,7 @@ import '@/styles/public-tokens.css'
 
 import { useState, type FormEvent } from 'react'
 
+import { leadFailureMessage } from '@/lib/leads/lead-reply'
 import { CollectionNotice } from '@/public/collection-notice'
 
 import f from './grow-form.module.css'
@@ -46,8 +47,7 @@ export function LeadForm() {
         setStatus({ kind: 'sent' })
         return
       }
-      const data = (await res.json().catch(() => null)) as { error?: string } | null
-      setStatus({ kind: 'error', message: data?.error ?? 'Something went wrong. Please try again.' })
+      setStatus({ kind: 'error', message: await leadFailureMessage(res) })
     } catch {
       setStatus({ kind: 'error', message: 'Could not reach us. Check your connection and try again.' })
     }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, useSyncExternalStore, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react'
 
 import m from './manage.module.css'
 
@@ -129,6 +129,8 @@ export function ManageView() {
   const token = useSyncExternalStore(subscribeNothing, tokenFromFragment, () => undefined)
   const [view, setView] = useState<View | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [canRetry, setCanRetry] = useState(false)
+  const messageRef = useRef<HTMLParagraphElement>(null)
   const [saving, setSaving] = useState(false)
 
   const call = useCallback(async (key: string, action: string, extra: Record<string, unknown> = {}) => {
@@ -143,12 +145,15 @@ export function ManageView() {
       const data = (await res.json().catch(() => null)) as (View & { error?: string }) | null
       if (!res.ok || !data) {
         setMessage(data?.error ?? 'Something went wrong. Please try again.')
+        // Only a temporary failure: pressing again cannot help a link that is not valid.
+        setCanRetry(res.ok || res.status === 429 || res.status >= 500)
         return
       }
       setView(data)
       if (action !== 'load') setMessage('Saved.')
     } catch {
       setMessage('Could not reach us. Check your connection and try again.')
+      setCanRetry(true)
     } finally {
       setSaving(false)
     }
@@ -158,6 +163,14 @@ export function ManageView() {
     if (token) void call(token, 'load')
   }, [call, token])
 
+  // The buttons sit below the message, so on a phone the answer to a save would appear off screen. A new staff link is
+  // the exception: it appears beside its button and is shown only once, so the page stays there.
+  const answered = view !== null && message !== null
+  const showsNewLink = message === 'Saved.' && view?.role === 'owner' && Boolean(view.issued_link)
+  useEffect(() => {
+    if (answered && !showsNewLink) messageRef.current?.scrollIntoView({ block: 'center' })
+  }, [answered, showsNewLink])
+
   if (token === null) return <p className={m.note} role="alert">This page opens from your private link. Check your email, or ask the account owner for a new one.</p>
 
   const act = (action: string, extra: Record<string, unknown>) => {
@@ -165,7 +178,10 @@ export function ManageView() {
   }
   return (
     <div className={m.panel} aria-busy={saving}>
-      {message ? <p className={m.message} role="status">{message}</p> : null}
+      {message ? <p ref={messageRef} className={m.message} role="status">{message}</p> : null}
+      {!view && message && canRetry ? (
+        <button type="button" className={m.primary} disabled={saving} onClick={() => act('load', {})}>Try again</button>
+      ) : null}
       {view?.role === 'owner' ? <OwnerPanel key={JSON.stringify(view.business)} view={view} call={act} /> : null}
       {view?.role === 'staff' ? <StaffPanel key={JSON.stringify(view.card)} view={view} call={act} /> : null}
       {!view && !message ? <p className={m.note}>Opening your card&hellip;</p> : null}

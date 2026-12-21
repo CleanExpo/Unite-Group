@@ -64,4 +64,14 @@ describe('ManageView', () => {
     await waitFor(() => expect(scrolled).toHaveBeenCalled())
     expect(scrolled.mock.instances.at(-1)).toBe(message)
   })
+
+  it('stays beside a new staff link, which is shown only once', async () => {
+    const card = { id: 'c1', card_slug: 's-1', staff_name: null, photo_url: null, mobile: null, status: 'active', rounds_included: 1, has_link: false }
+    const before = { ...OWNER, staff: [card] }
+    fetchMock.mockReturnValueOnce(json(200, before)).mockReturnValueOnce(json(200, { ...before, issued_link: 'https://unite-group.in/cards/manage#k=new', issued_for: 'c1' }))
+    render(createElement(ManageView))
+    fireEvent.click(await screen.findByRole('button', { name: 'Make link' }))
+    await screen.findByText('https://unite-group.in/cards/manage#k=new')
+    expect(scrolled).not.toHaveBeenCalled()
+  })
 })

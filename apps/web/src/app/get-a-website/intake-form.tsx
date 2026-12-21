@@ -4,6 +4,7 @@ import '@/styles/public-tokens.css'
 
 import { useState, type FormEvent } from 'react'
 
+import { leadFailureMessage } from '@/lib/leads/lead-reply'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -85,9 +86,7 @@ export function IntakeForm() {
         window.location.assign(THANKS_PATH)
         return
       }
-      // A 400 explains what to fix. Anything else is our fault, so the visitor gets plain words, not a server message.
-      const data = res.status === 400 ? ((await res.json().catch(() => null)) as { error?: string } | null) : null
-      setStatus({ kind: 'error', message: data?.error ?? 'Something went wrong on our side and your answers were not saved. Please try again.' })
+      setStatus({ kind: 'error', message: await leadFailureMessage(res) })
     } catch {
       setStatus({ kind: 'error', message: 'Could not reach us. Check your connection and try again.' })
     }

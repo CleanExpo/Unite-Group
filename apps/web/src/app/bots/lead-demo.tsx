@@ -5,6 +5,7 @@ import '@/styles/public-tokens.css'
 import { useRef, useState, type FormEvent } from 'react'
 
 import { trackSiteEvent } from '@/components/analytics/site-tracker'
+import { leadFailureMessage } from '@/lib/leads/lead-reply'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -181,8 +182,7 @@ function DetailsForm({ initial, via, onSent }: { initial: Details; via: 'chat' |
         onSent()
         return
       }
-      const data = res.status === 400 ? ((await res.json().catch(() => null)) as { error?: string } | null) : null
-      setError(data?.error ?? 'Something went wrong on our side and your details were not saved. Please try again.')
+      setError(await leadFailureMessage(res))
     } catch {
       setError('Could not reach us. Check your connection and try again.')
     } finally {

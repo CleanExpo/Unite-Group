@@ -5,6 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { CollectionNotice } from '@/components/public/collection-notice'
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 import { formatAud } from '@/app/grow/packages'
+import { leadFailureMessage } from '@/lib/leads/lead-reply'
 import { STARTER_PLAN } from '@/lib/public-pricing'
 import { CONTACT_EMAIL } from '@/lib/public-site'
 
@@ -49,7 +50,6 @@ export function ContactForm({
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setStatus({ kind: 'sending' })
-    const fail = `Something went wrong. Please email ${CONTACT_EMAIL} instead.`
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
@@ -60,8 +60,7 @@ export function ContactForm({
         setStatus({ kind: 'sent' })
         return
       }
-      const data = (await res.json().catch(() => null)) as { error?: string } | null
-      setStatus({ kind: 'error', message: `${data?.error ?? fail} You can also email ${CONTACT_EMAIL}.` })
+      setStatus({ kind: 'error', message: `${await leadFailureMessage(res)} You can also email ${CONTACT_EMAIL}.` })
     } catch {
       setStatus({ kind: 'error', message: `Could not reach us. Check your connection, or email ${CONTACT_EMAIL}.` })
     }
