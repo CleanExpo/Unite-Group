@@ -8,6 +8,7 @@ import { formatAud } from '@/app/grow/packages'
 import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
 import { STARTER_PLAN } from '@/lib/public-pricing'
 import { CONTACT_EMAIL } from '@/lib/public-site'
+import { reveal } from '@/lib/ui/reveal'
 
 import s from './layout/public.module.css'
 
@@ -65,7 +66,7 @@ export function ContactForm({
 
   if (status.kind === 'sent') {
     return (
-      <div role="status" className={s.thanks}>
+      <div ref={reveal} role="status" className={s.thanks}>
         <p>Thanks, we have your details. We will reply by email.</p>
       </div>
     )
@@ -122,7 +123,7 @@ export function ContactForm({
           {status.kind === 'sending' ? 'Sending...' : 'Send your question'}
         </button>
         {status.kind === 'error' && (
-          <p role="alert" className={s.error}>
+          <p ref={reveal} role="alert" className={s.error}>
             {status.message}
           </p>
         )}

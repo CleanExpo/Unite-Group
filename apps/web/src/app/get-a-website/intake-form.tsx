@@ -5,6 +5,7 @@ import '@/styles/public-tokens.css'
 import { useState, type FormEvent } from 'react'
 
 import { readLeadReply } from '@/lib/leads/lead-reply'
+import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -157,7 +158,7 @@ export function IntakeForm() {
           {status.kind === 'sending' ? 'Sending…' : 'Send my answers'}
         </button>
         {status.kind === 'error' && (
-          <p role="alert" className={f.error}>{status.message}</p>
+          <p ref={reveal} role="alert" className={f.error}>{status.message}</p>
         )}
       </div>
     </form>

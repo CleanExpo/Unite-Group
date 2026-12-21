@@ -6,6 +6,7 @@ import { useRef, useState, type FormEvent } from 'react'
 
 import { trackSiteEvent } from '@/components/analytics/site-tracker'
 import { readLeadReply } from '@/lib/leads/lead-reply'
+import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -85,7 +86,7 @@ export function LeadDemo() {
 
   if (mode === 'sent') {
     return (
-      <div className={f.sent} role="status" data-bots-demo="sent">
+      <div className={f.sent} ref={reveal} role="status" data-bots-demo="sent">
         <p className={f.sentTitle}>Thanks, your details are with the Unite Group team.</p>
         <p className={f.sentBody}>That is the lead follow-up bot at work: your enquiry is now a lead in our inbox, ready for a call back.</p>
       </div>
@@ -120,7 +121,7 @@ export function LeadDemo() {
         ))}
         {busy ? <li className={s.fromBot}><span className={s.who}>Bot</span>Typing...</li> : null}
       </ol>
-      {error ? <p role="alert" className={f.error}>{error}</p> : null}
+      {error ? <p ref={reveal} role="alert" className={f.error}>{error}</p> : null}
       {limitReached ? (
         <p className={s.notice}>This demo chat has reached its limit. You can send your details with the form.</p>
       ) : (
@@ -222,7 +223,7 @@ function DetailsForm({ initial, via, onSent }: { initial: Details; via: 'chat' |
         <button type="submit" disabled={sending} className={f.submit}>
           {sending ? 'Sending...' : 'Send my details'}
         </button>
-        {error ? <p role="alert" className={f.error}>{error}</p> : null}
+        {error ? <p ref={reveal} role="alert" className={f.error}>{error}</p> : null}
       </div>
     </form>
   )

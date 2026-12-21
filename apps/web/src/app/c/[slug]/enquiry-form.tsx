@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
+import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 import { submitEnquiryAction } from './actions'
 import styles from './card.module.css'
@@ -53,7 +54,7 @@ export function EnquiryForm({
 
   if (view.kind === 'received') {
     return (
-      <div className={styles.receipt} role="status">
+      <div className={styles.receipt} ref={reveal} role="status">
         <p>Saved. Reference: {view.reference}</p>
         {view.ownerNotified ? (
           <p>
@@ -101,7 +102,7 @@ export function EnquiryForm({
       </label>
       {view.kind === 'sending' ? <p role="status">Sending…</p> : null}
       {view.kind === 'error' ? (
-        <div role="alert">
+        <div ref={reveal} role="alert">
           <p>{view.message}</p>
           {telHref || fallback?.email ? (
             <p>

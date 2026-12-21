@@ -5,6 +5,7 @@ import '@/styles/public-tokens.css'
 import { useState, type FormEvent } from 'react'
 
 import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
+import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -52,7 +53,7 @@ export function TenClipsForm() {
 
   if (status.kind === 'sent') {
     return (
-      <div role="status" className={f.sent}>
+      <div ref={reveal} role="status" className={f.sent}>
         <p className={f.sentTitle}>Thanks, we have your request.</p>
         <p className={f.sentBody}>We will email you to confirm your brief and how to pay. Nothing has been charged.</p>
       </div>
@@ -96,7 +97,7 @@ export function TenClipsForm() {
           {status.kind === 'sending' ? 'Sending…' : 'Send my request'}
         </button>
         {status.kind === 'error' && (
-          <p role="alert" className={f.error}>{status.message}</p>
+          <p ref={reveal} role="alert" className={f.error}>{status.message}</p>
         )}
       </div>
     </form>
