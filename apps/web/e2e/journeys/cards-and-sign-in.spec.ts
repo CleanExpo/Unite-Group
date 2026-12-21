@@ -214,19 +214,43 @@ test('J5 staff unexpected: an outage while saving keeps what was typed', async (
   await expect(page.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible()
 })
 
-test('J6 founder invalid: signed-out pages go to sign-in, APIs refuse, a wrong password is refused', async ({ page }, info) => {
-  await page.goto('/founder/command-centre')
-  await expect(page).toHaveURL(/\/auth\/login\?redirectTo=%2Ffounder%2Fcommand-centre$/)
-  const api = await page.request.get('/api/contacts')
-  expect(api.status()).toBe(401)
+// The site's security policy lets the browser call only the real sign-in host, so the local
+// stand-in needs it lifted. This journey only: every other one runs with the policy on.
+test.describe('sign-in against the stand-in', () => {
+  test.use({ bypassCSP: true })
+
+  test('J6 founder invalid: signed-out pages go to sign-in, APIs hand over no data, a wrong password is refused', async ({ page }, info) => {
+    await page.goto('/founder/command-centre')
+    await expect(page).toHaveURL(/\/auth\/login\?redirectTo=%2Ffounder%2Fcommand-centre$/)
+    // The proxy answers a signed-out API call with a redirect to sign-in, never with data.
+    const api = await page.request.get('/api/contacts', { maxRedirects: 0 })
+    expect(api.status()).toBe(307)
+    expect(api.headers()['location']).toMatch(/\/auth\/login\?redirectTo=%2Fapi%2Fcontacts$/)
+    await page.getByRole('button', { name: 'Use email instead' }).click()
+    await page.getByLabel('Email').fill('nobody@example.test')
+    await page.getByLabel('Password').fill('not the password')
+    await page.locator('button[type="submit"]').click()
+    await expect(page.getByText('Invalid login credentials')).toBeVisible()
+    await noSidewaysScroll(page)
+    await expect(page).toHaveURL(/\/auth\/login/)
+    await evidence(page, `J6-founder-${info.project.name}-invalid`)
+  })
+})
+
+test('J6 founder unexpected: when sign-in cannot be reached, the page says so in plain words', async ({ page }, info) => {
+  test.fail(true, 'UNI-4178: the page shows the browser text "Failed to fetch"')
+  await page.goto('/auth/login?redirectTo=%2Ffounder%2Fcommand-centre')
   await page.getByRole('button', { name: 'Use email instead' }).click()
   await page.getByLabel('Email').fill('nobody@example.test')
   await page.getByLabel('Password').fill('not the password')
+  // The security policy stays on here, so the browser cannot reach the sign-in service: an outage, as a person meets it.
+  const refused = page.waitForEvent('console', { predicate: (m) => /Content Security Policy/i.test(m.text()), timeout: 15_000 })
   await page.locator('button[type="submit"]').click()
-  await expect(page.getByText('Invalid login credentials')).toBeVisible()
-  await noSidewaysScroll(page)
-  await expect(page).toHaveURL(/\/auth\/login/)
-  await evidence(page, `J6-founder-${info.project.name}-invalid`)
+  await refused
+  await expect(page.locator('button[type="submit"]')).toBeEnabled()
+  await evidence(page, `J6-founder-${info.project.name}-unexpected`)
+  await expect(page.locator('form')).not.toContainText(SERVER_WORDS)
+  await expect(page.getByText('Failed to fetch')).toHaveCount(0)
 })
 
 test('J7 client invalid: a signed-out client is sent to a sign-in with no password box', async ({ page }, info) => {
