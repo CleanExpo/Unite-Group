@@ -10,7 +10,8 @@ export interface EnquiryInput {
 
 export type EnquiryResult =
   | { ok: true; receipt: { id: string; reference: string; status: 'received'; acceptedAt: string; ownerNotified: boolean } }
-  | { ok: false; status: 400 | 404 | 429 | 500 | 503; error: string }
+  /** unconfirmed: the enquiry may be stored although no receipt came back, so it is never told as "not saved". */
+  | { ok: false; status: 400 | 404 | 429 | 500 | 503; error: string; unconfirmed?: true }
 
 type DbError = { message: string } | null
 export interface EnquiryClient {
@@ -25,11 +26,20 @@ export interface EnquiryClient {
   }
 }
 
+/** What the visitor reads when our side failed before anything was sent to be stored. The form adds that nothing was saved. */
+export const ENQUIRY_FAILED = 'Something went wrong on our side. Please try again.'
+
+/** What the visitor reads when the enquiry was sent to be stored and no answer came back: it may be saved (UNI-4176). */
+export const ENQUIRY_UNCONFIRMED = 'Something went wrong on our side, so we cannot be sure your enquiry was saved. Please try again.'
+
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 // card_submit_enquiry hands back the row it already stored for a repeat (same card, email and message inside 10 minutes).
 // A row created before this request started, beyond clock skew between the app and the database, is that repeat.
 const FRESH_SKEW_MS = 5000
 const fail = (status: 400 | 404 | 429 | 500, error: string): EnquiryResult => ({ ok: false, status, error })
+
+/** A trimmed text box. undefined when the caller sent something that is not text. */
+const text = (value: unknown): string | undefined => (value == null ? '' : typeof value === 'string' ? value.trim() : undefined)
 
 /** The visitor-facing reference: LC- plus the first 12 hex characters of the stored row's id, so it can be looked up from the row. */
 export function cardReference(id: string): string {
@@ -47,19 +57,21 @@ export async function submitCardEnquiry(
   input: EnquiryInput,
   notify?: (alert: CardEnquiryAlert) => Promise<{ ownerNotified: boolean }>,
 ): Promise<EnquiryResult> {
-  if (!isValidSlug(slug)) return fail(400, 'invalid card')
-  const firstName = input.firstName?.trim() ?? ''
-  const ask = input.ask?.trim() ?? ''
-  const business = input.business?.trim() || null
-  const replyEmail = input.replyEmail?.trim() || null
-  if (!firstName || firstName.length > 60) return fail(400, 'invalid first name')
-  if (!ask || ask.length > 2000) return fail(400, 'invalid message')
-  if (business && business.length > 120) return fail(400, 'invalid business')
-  if (replyEmail && (replyEmail.length > 254 || !EMAIL_RE.test(replyEmail))) return fail(400, 'invalid email')
+  if (!isValidSlug(slug)) return fail(400, 'This card cannot take an enquiry.')
+  const firstName = text(input?.firstName)
+  const ask = text(input?.ask)
+  const givenBusiness = text(input?.business)
+  const givenEmail = text(input?.replyEmail)
+  if (!firstName || firstName.length > 60) return fail(400, 'Please enter your first name (60 characters at most).')
+  if (!ask || ask.length > 2000) return fail(400, 'Please tell us what you need (2,000 characters at most).')
+  if (givenBusiness === undefined || givenBusiness.length > 120) return fail(400, 'The business name is too long (120 characters at most).')
+  if (givenEmail === undefined || (givenEmail && (givenEmail.length > 254 || !EMAIL_RE.test(givenEmail)))) return fail(400, 'Please check your reply email address.')
+  const business = givenBusiness || null
+  const replyEmail = givenEmail || null
 
   const profile = await client.from('card_profiles').select('published_at, email').eq('card_slug', slug).maybeSingle()
-  if (profile.error) return fail(500, 'could not check the card')
-  if (!profile.data?.published_at) return fail(404, 'card not found')
+  if (profile.error) return fail(500, ENQUIRY_FAILED)
+  if (!profile.data?.published_at) return fail(404, 'This card is not taking enquiries.')
 
   // The ten-minute duplicate guard lives in the database function so two racing retries cannot both insert.
   const askedAt = Date.now()
@@ -69,8 +81,8 @@ export async function submitCardEnquiry(
     })
     .single()
   // card_submit_enquiry refuses the (n+1)th enquiry for one card inside an hour with this exact message
-  if (error?.message.includes('card_enquiry_rate_limited')) return fail(429, 'this card is receiving a lot of enquiries right now, please try again later')
-  if (error || !data?.id) return fail(500, 'could not store the enquiry')
+  if (error?.message.includes('card_enquiry_rate_limited')) return fail(429, 'This card is receiving a lot of enquiries right now. Please try again later.')
+  if (error || !data?.id) return { ok: false, status: 500, error: ENQUIRY_UNCONFIRMED, unconfirmed: true }
   const reference = cardReference(data.id)
   // UNI-3021: the row is stored; the owner email is best effort and can never turn a stored enquiry into an error.
   // A repeat gets the same receipt but no second email, so the message and reply email are not sent out twice.

@@ -2,6 +2,9 @@
 
 import { useState, type FormEvent } from 'react'
 
+import { LockedForm } from '@/components/public/locked-form'
+import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
+import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 
 import f from './enquiry-form.module.css'
@@ -34,20 +37,16 @@ export function CardEnquiryForm({ referrer }: { referrer: string | null }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    const body = JSON.stringify(buildCardEnquiryBody(new FormData(event.currentTarget), referrer))
     setStatus({ kind: 'sending' })
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildCardEnquiryBody(new FormData(event.currentTarget), referrer)),
+        body,
       })
-      if (res.ok) {
-        setStatus({ kind: 'sent' })
-        return
-      }
-      const data = (await res.json().catch(() => null)) as { error?: string } | null
-      setStatus({ kind: 'error', message: data?.error ?? 'Something went wrong. Please try again.' })
+      const reply = await readLeadReply(res)
+      setStatus(reply.saved ? { kind: 'sent' } : { kind: 'error', message: reply.message })
     } catch {
       setStatus({ kind: 'error', message: 'Could not reach us. Check your connection and try again.' })
     }
@@ -55,7 +54,7 @@ export function CardEnquiryForm({ referrer }: { referrer: string | null }) {
 
   if (status.kind === 'sent') {
     return (
-      <div role="status" className={f.sent}>
+      <div ref={reveal} role="status" className={f.sent}>
         <p className={f.sentTitle}>Thanks, we have your request.</p>
         <p className={f.sentBody}>We will email you to talk through your card. Nothing has been charged.</p>
       </div>
@@ -63,31 +62,31 @@ export function CardEnquiryForm({ referrer }: { referrer: string | null }) {
   }
 
   return (
-    <form id={ENQUIRY_FORM_ID} onSubmit={onSubmit} className={f.form}>
+    <LockedForm id={ENQUIRY_FORM_ID} busy={status.kind === 'sending'} onSubmit={onSubmit} className={f.form}>
       <div className={f.grid}>
         <div>
           <label htmlFor="first_name" className={f.label}>Your name</label>
-          <input id="first_name" name="first_name" required autoComplete="given-name" className={f.field} />
+          <input id="first_name" name="first_name" maxLength={256} required autoComplete="given-name" className={f.field} />
         </div>
         <div>
           <label htmlFor="company" className={f.label}>Business name</label>
-          <input id="company" name="company" autoComplete="organization" className={f.field} />
+          <input id="company" name="company" maxLength={256} autoComplete="organization" className={f.field} />
         </div>
         <div>
           <label htmlFor="email" className={f.label}>Email</label>
-          <input id="email" name="email" type="email" required autoComplete="email" className={f.field} />
+          <input id="email" name="email" maxLength={256} type="email" required autoComplete="email" className={f.field} />
         </div>
         <div>
           <label htmlFor="phone" className={f.label}>Phone</label>
-          <input id="phone" name="phone" type="tel" autoComplete="tel" className={f.field} />
+          <input id="phone" name="phone" maxLength={256} type="tel" autoComplete="tel" className={f.field} />
         </div>
         <div className={f.wide}>
           <label htmlFor="website" className={f.label}>Your website (if you have one)</label>
-          <input id="website" name="website" inputMode="url" placeholder="yourbusiness.com.au" className={f.field} />
+          <input id="website" name="website" maxLength={256} inputMode="url" placeholder="yourbusiness.com.au" className={f.field} />
         </div>
         <div className={f.wide}>
           <label htmlFor="message" className={f.label}>Anything we should know?</label>
-          <textarea id="message" name="message" rows={3} className={f.field} />
+          <textarea id="message" name="message" maxLength={LEAD_MESSAGE_MAX} rows={3} className={f.field} />
         </div>
       </div>
 
@@ -99,13 +98,13 @@ export function CardEnquiryForm({ referrer }: { referrer: string | null }) {
       <CollectionNotice form="card-enquiry" tone="dark" />
 
       <div>
-        <button type="submit" disabled={status.kind === 'sending'} className={s.primary}>
+        <button type="submit" className={s.primary}>
           {status.kind === 'sending' ? 'Sending…' : 'Send my request'}
         </button>
         {status.kind === 'error' && (
-          <p role="alert" className={f.alert}>{status.message}</p>
+          <p ref={reveal} role="alert" className={f.alert}>{status.message}</p>
         )}
       </div>
-    </form>
+    </LockedForm>
   )
 }

@@ -2,6 +2,10 @@
 
 import { useState, type FormEvent } from 'react'
 
+import { LockedForm } from '@/components/public/locked-form'
+import { isIntakeRefusal } from '@/lib/card/intake-refusals'
+import { LEAD_UNCONFIRMED, TOO_MANY } from '@/lib/leads/lead-reply'
+import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 
 import { EDITIONS } from '../editions'
@@ -41,7 +45,6 @@ export function IntakeForm({ reference }: { reference: string }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
     const body = JSON.stringify(buildIntakeBody(new FormData(event.currentTarget), reference))
     setStatus({ kind: 'sending' })
     try {
@@ -52,16 +55,19 @@ export function IntakeForm({ reference }: { reference: string }) {
         await wait(delay)
         res = await post()
       }
-      if (res.ok) {
-        setStatus({ kind: 'sent' })
-        return
-      }
       if (res.status === 404) {
         setStatus({ kind: 'error', message: ORDER_NOT_FOUND_MESSAGE })
         return
       }
-      const data = (await res.json().catch(() => null)) as { error?: string } | null
-      setStatus({ kind: 'error', message: data?.error ?? 'Something went wrong. Please try again.' })
+      const data = (await res.json().catch(() => null)) as { received?: unknown; error?: unknown } | null
+      // The route says `received` once the details are stored: 201, or 202 when only its alert email failed. Any other
+      // success status is not a receipt (UNI-4176).
+      if ((res.status === 201 || res.status === 202) && data?.received === true) {
+        setStatus({ kind: 'sent' })
+        return
+      }
+      const refused = (res.status === 400 || res.status === 409) && isIntakeRefusal(data?.error) ? data.error : null
+      setStatus({ kind: 'error', message: res.status === 429 ? TOO_MANY : refused ?? LEAD_UNCONFIRMED })
     } catch {
       setStatus({ kind: 'error', message: 'Could not reach us. Check your connection and try again.' })
     }
@@ -69,7 +75,7 @@ export function IntakeForm({ reference }: { reference: string }) {
 
   if (status.kind === 'sent') {
     return (
-      <div role="status" className={f.sent}>
+      <div ref={reveal} role="status" className={f.sent}>
         <p className={f.sentTitle}>Got it, thank you.</p>
         <p className={f.sentBody}>We will use these to make your card. If you did not give a logo link, please reply to your payment receipt email with your logo attached.</p>
       </div>
@@ -77,7 +83,7 @@ export function IntakeForm({ reference }: { reference: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className={f.form}>
+    <LockedForm busy={status.kind === 'sending'} onSubmit={onSubmit} className={f.form}>
       <div className={f.grid}>
         <div>
           <label htmlFor="name" className={f.label}>Your name</label>
@@ -128,11 +134,11 @@ export function IntakeForm({ reference }: { reference: string }) {
       <CollectionNotice form="card-intake" tone="dark" />
 
       <div>
-        <button type="submit" disabled={status.kind === 'sending'} className={s.primary}>
+        <button type="submit" className={s.primary}>
           {status.kind === 'sending' ? 'Sending…' : 'Send my details'}
         </button>
-        {status.kind === 'error' && <p role="alert" className={f.alert}>{status.message}</p>}
+        {status.kind === 'error' && <p ref={reveal} role="alert" className={f.alert}>{status.message}</p>}
       </div>
-    </form>
+    </LockedForm>
   )
 }

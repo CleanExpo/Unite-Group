@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { cardReference, submitCardEnquiry } from '../enquiry'
+import { cardReference, ENQUIRY_FAILED, ENQUIRY_UNCONFIRMED, submitCardEnquiry } from '../enquiry'
 
 type R = { data: unknown; error: { message: string } | null }
 
@@ -42,13 +42,19 @@ describe('submitCardEnquiry (non-production receipt)', () => {
 
   it('400 for a bad slug or a bad body, with no database call', async () => {
     const m = client({})
-    for (const [slug, body] of [
-      ['../x', good], ['sam', { ...good, firstName: '  ' }], ['sam', { ...good, ask: '' }], ['sam', { ...good, ask: 'a'.repeat(2001) }],
-      ['sam', { ...good, firstName: 'a'.repeat(61) }], ['sam', { ...good, replyEmail: 'nope' }], ['sam', { ...good, business: 'b'.repeat(121) }],
+    const CARD = 'This card cannot take an enquiry.'
+    const NAME = 'Please enter your first name (60 characters at most).'
+    const ASK = 'Please tell us what you need (2,000 characters at most).'
+    const BUSINESS = 'The business name is too long (120 characters at most).'
+    const EMAIL = 'Please check your reply email address.'
+    for (const [slug, body, error] of [
+      ['../x', good, CARD], [['sam'], good, CARD], [null, good, CARD], ['sam', null, NAME],
+      ['sam', { ...good, firstName: '  ' }, NAME], ['sam', { ...good, firstName: 'a'.repeat(61) }, NAME], ['sam', { ...good, firstName: ['Jo'] }, NAME],
+      ['sam', { ...good, ask: '' }, ASK], ['sam', { ...good, ask: 'a'.repeat(2001) }, ASK], ['sam', { ...good, ask: [] }, ASK], ['sam', { ...good, ask: 7 }, ASK],
+      ['sam', { ...good, business: 'b'.repeat(121) }, BUSINESS], ['sam', { ...good, business: {} }, BUSINESS],
+      ['sam', { ...good, replyEmail: 'nope' }, EMAIL], ['sam', { ...good, replyEmail: [] }, EMAIL],
     ] as const) {
-      const r = await submitCardEnquiry(m.c, slug, body)
-      expect(r.ok).toBe(false)
-      if (!r.ok) expect(r.status).toBe(400)
+      expect(await submitCardEnquiry(m.c, slug as never, body as never)).toEqual({ ok: false, status: 400, error })
     }
     expect(m.from).not.toHaveBeenCalled()
     expect(m.rpcCall).not.toHaveBeenCalled()
@@ -58,22 +64,22 @@ describe('submitCardEnquiry (non-production receipt)', () => {
     for (const profile of [{ data: null, error: null }, { data: { card_slug: 'sam', published_at: null }, error: null }]) {
       const m = client({ profile })
       const r = await submitCardEnquiry(m.c, 'sam', good)
-      expect(r).toMatchObject({ ok: false, status: 404 })
+      expect(r).toEqual({ ok: false, status: 404, error: 'This card is not taking enquiries.' })
       expect(m.rpcCall).not.toHaveBeenCalled()
     }
   })
 
-  it('500, never a receipt, when the insert fails or returns no row', async () => {
+  // The row can be stored and only the reply lost, so none of these may be told as "not saved" (UNI-4176).
+  it('500, never a receipt or a definite failure, when the insert fails or returns no row', async () => {
     for (const rpc of [{ data: null, error: { message: 'rls' } }, { data: null, error: null }, { data: { created_at: 'x' }, error: null }]) {
       const r = await submitCardEnquiry(client({ rpc }).c, 'sam', good)
-      expect(r).toMatchObject({ ok: false, status: 500 })
-      expect(JSON.stringify(r)).not.toContain('receipt')
+      expect(r).toEqual({ ok: false, status: 500, error: ENQUIRY_UNCONFIRMED, unconfirmed: true })
     }
   })
 
   it('500 when the published-check read itself fails', async () => {
     const m = client({ profile: { data: null, error: { message: 'down' } } })
-    expect(await submitCardEnquiry(m.c, 'sam', good)).toMatchObject({ ok: false, status: 500 })
+    expect(await submitCardEnquiry(m.c, 'sam', good)).toEqual({ ok: false, status: 500, error: ENQUIRY_FAILED })
     expect(m.rpcCall).not.toHaveBeenCalled()
   })
 
@@ -84,7 +90,6 @@ describe('submitCardEnquiry (non-production receipt)', () => {
 
   it('v1.4 G5 a per-card volume refusal from the database is a 429 with no receipt, not a 500', async () => {
     const r = await submitCardEnquiry(client({ rpc: { data: null, error: { message: 'card_enquiry_rate_limited' } } }).c, 'sam', good)
-    expect(r).toMatchObject({ ok: false, status: 429 })
-    expect(JSON.stringify(r)).not.toContain('receipt')
+    expect(r).toEqual({ ok: false, status: 429, error: 'This card is receiving a lot of enquiries right now. Please try again later.' })
   })
 })

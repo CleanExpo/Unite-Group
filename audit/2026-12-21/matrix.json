@@ -1,0 +1,2144 @@
+{
+ "format": 2,
+ "product": "Unite-Group",
+ "environment": "local",
+ "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+ "deployment_source": "not a deployment: local `next start` of the production build of apps/web at this commit on the MacBook (git log read in the audit worktree, 21/12/2026), with e2e/journeys/stand-in-store.mjs in place of the database",
+ "verifiers": [
+  "claude",
+  "cursor"
+ ],
+ "cells": [
+  {
+   "id": "J1-visitor-desktop-happy",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-desktop-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-desktop-happy.jpg"
+     ],
+     "note": "Double-pressed Send my answers; one lead stored for j1h-cae0c8c9@example.test; thanks page survived refresh."
+    }
+   }
+  },
+  {
+   "id": "J1-visitor-desktop-invalid",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-desktop-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-desktop-invalid.jpg"
+     ],
+     "note": "Blank name, malformed email and spaces-only name were refused; nothing stored. Spaces message: Please enter your name.."
+    }
+   }
+  },
+  {
+   "id": "J1-visitor-desktop-persistence",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J1-visitor-desktop-unexpected",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-desktop-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-desktop-unexpected.jpg"
+     ],
+     "note": "Outage API 500; showed \"Something went wrong on our side, so we cannot be sure your details were saved. Please try again.\"; typed values kept; retry stored one lead."
+    }
+   }
+  },
+  {
+   "id": "J1-visitor-tablet-happy",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-tablet-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-tablet-happy.jpg"
+     ],
+     "note": "Double-pressed Send my answers; one lead stored for j1h-0db43b85@example.test; thanks page survived refresh."
+    }
+   }
+  },
+  {
+   "id": "J1-visitor-tablet-invalid",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-tablet-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-tablet-invalid.jpg"
+     ],
+     "note": "Blank name, malformed email and spaces-only name were refused; nothing stored. Spaces message: Please enter your name.."
+    }
+   }
+  },
+  {
+   "id": "J1-visitor-tablet-persistence",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J1-visitor-tablet-unexpected",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-tablet-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-tablet-unexpected.jpg"
+     ],
+     "note": "Outage API 500; showed \"Something went wrong on our side, so we cannot be sure your details were saved. Please try again.\"; typed values kept; retry stored one lead."
+    }
+   }
+  },
+  {
+   "id": "J1-visitor-phone-happy",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-phone-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-phone-happy.jpg"
+     ],
+     "note": "Double-pressed Send my answers; one lead stored for j1h-fba326c8@example.test; thanks page survived refresh."
+    }
+   }
+  },
+  {
+   "id": "J1-visitor-phone-invalid",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-phone-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-phone-invalid.jpg"
+     ],
+     "note": "Blank name, malformed email and spaces-only name were refused; nothing stored. Spaces message: Please enter your name.."
+    }
+   }
+  },
+  {
+   "id": "J1-visitor-phone-persistence",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J1-visitor-phone-unexpected",
+   "journey": "J1 website enquiry",
+   "role": "visitor",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J1-visitor-phone-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J1-visitor-phone-unexpected.jpg"
+     ],
+     "note": "Outage API 500; showed \"Something went wrong on our side, so we cannot be sure your details were saved. Please try again.\"; typed values kept; retry stored one lead."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-desktop-happy",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-desktop-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-desktop-happy.jpg"
+     ],
+     "note": "Each of contact, grow, cards/order and ten-clips stored one lead (contact:fd2894d3, grow:1aff23a2, order:25fe4a3d, ten:695aa10d); each confirmation was fully in the viewport."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-desktop-invalid",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-desktop-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-desktop-invalid.jpg"
+     ],
+     "note": "On all four J2 forms, blank name, bad email and spaces-only name were refused and nothing was stored."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-desktop-persistence",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J2-visitor-desktop-unexpected",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-desktop-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-desktop-unexpected.jpg"
+     ],
+     "note": "Each J2 form got a 5xx, said it cannot be sure the details were saved, kept typed text, and stored one lead on retry."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-tablet-happy",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-tablet-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-tablet-happy.jpg"
+     ],
+     "note": "Each of contact, grow, cards/order and ten-clips stored one lead (contact:462ebf56, grow:b8a9df89, order:c8b370d8, ten:a363659e); each confirmation was fully in the viewport."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-tablet-invalid",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-tablet-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-tablet-invalid.jpg"
+     ],
+     "note": "On all four J2 forms, blank name, bad email and spaces-only name were refused and nothing was stored."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-tablet-persistence",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J2-visitor-tablet-unexpected",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-tablet-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-tablet-unexpected.jpg"
+     ],
+     "note": "Each J2 form got a 5xx, said it cannot be sure the details were saved, kept typed text, and stored one lead on retry."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-phone-happy",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-phone-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-phone-happy.jpg"
+     ],
+     "note": "Each of contact, grow, cards/order and ten-clips stored one lead (contact:92f1fc90, grow:b9d0cc41, order:f790e48b, ten:4120086b); each confirmation was fully in the viewport."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-phone-invalid",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-phone-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-phone-invalid.jpg"
+     ],
+     "note": "On all four J2 forms, blank name, bad email and spaces-only name were refused and nothing was stored."
+    }
+   }
+  },
+  {
+   "id": "J2-visitor-phone-persistence",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J2-visitor-phone-unexpected",
+   "journey": "J2 contact, grow, card order and ten-clips enquiries",
+   "role": "visitor",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J2-visitor-phone-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J2-visitor-phone-unexpected.jpg"
+     ],
+     "note": "Each J2 form got a 5xx, said it cannot be sure the details were saved, kept typed text, and stored one lead on retry."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-desktop-happy",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-desktop-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-desktop-happy.jpg"
+     ],
+     "note": "Call href tel:0412555010; one enquiry stored; reference LC-65D5A3275F34 matched the row; page said the business is not notified yet."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-desktop-invalid",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-desktop-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-desktop-invalid.jpg"
+     ],
+     "note": "Unknown card returned 404 and said it is not available; empty enquiry refused (Please fill out this field.); spaces-only ask said \"Please tell us what you need (2,000 characters at most).\"; nothing stored."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-desktop-persistence",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J3-visitor-desktop-unexpected",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-desktop-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-desktop-unexpected.jpg"
+     ],
+     "note": "Outage GET answered 500 (reload: Something went wrong! We're sorry, but an unexpected error occurred. Our team has been notified and will look into it.); form said \"Something went wrong on our side. Please try again. Your enquiry was not saved. You can st\"; typed text kept; retry stored one enquiry."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-tablet-happy",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-tablet-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-tablet-happy.jpg"
+     ],
+     "note": "Call href tel:0412555010; one enquiry stored; reference LC-8F65DA150B6A matched the row; page said the business is not notified yet."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-tablet-invalid",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-tablet-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-tablet-invalid.jpg"
+     ],
+     "note": "Unknown card returned 404 and said it is not available; empty enquiry refused (Please fill out this field.); spaces-only ask said \"Please tell us what you need (2,000 characters at most).\"; nothing stored."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-tablet-persistence",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J3-visitor-tablet-unexpected",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-tablet-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-tablet-unexpected.jpg"
+     ],
+     "note": "Outage GET answered 500 (reload: Something went wrong! We're sorry, but an unexpected error occurred. Our team has been notified and will look into it.); form said \"Something went wrong on our side. Please try again. Your enquiry was not saved. You can st\"; typed text kept; retry stored one enquiry."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-phone-happy",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-phone-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-phone-happy.jpg"
+     ],
+     "note": "Call href tel:0412555010; one enquiry stored; reference LC-DCA07A7E6862 matched the row; page said the business is not notified yet."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-phone-invalid",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-phone-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-phone-invalid.jpg"
+     ],
+     "note": "Unknown card returned 404 and said it is not available; empty enquiry refused (Please fill out this field.); spaces-only ask said \"Please tell us what you need (2,000 characters at most).\"; nothing stored."
+    }
+   }
+  },
+  {
+   "id": "J3-visitor-phone-persistence",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J3-visitor-phone-unexpected",
+   "journey": "J3 enquiry on a business card page",
+   "role": "visitor",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J3-visitor-phone-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J3-visitor-phone-unexpected.jpg"
+     ],
+     "note": "Outage GET answered 500 (reload: Something went wrong! We're sorry, but an unexpected error occurred. Our team has been notified and will look into it.); form said \"Something went wrong on our side. Please try again. Your enquiry was not saved. You can st\"; typed text kept; retry stored one enquiry."
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-desktop-happy",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-desktop-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-desktop-happy.jpg"
+     ],
+     "note": "Details stored once for cs_test_j4hbe2d9114A1xxxx after API 202; second send said \"We already have your details for this order\"."
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-desktop-invalid",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-desktop-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-desktop-invalid.jpg"
+     ],
+     "note": "Missing reference, wrong email and blank details were refused; nothing stored. Wrong email: We could not find your payment yet. It may still be confirming, so please try ag"
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-desktop-persistence",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J4-buyer-desktop-unexpected",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-desktop-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-desktop-unexpected.jpg"
+     ],
+     "note": "Outage API 500; showed \"Something went wrong. Please try again.\"; typed text kept; retry stored the details."
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-tablet-happy",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-tablet-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-tablet-happy.jpg"
+     ],
+     "note": "Details stored once for cs_test_j4h41d76f80A1xxxx after API 202; second send said \"We already have your details for this order\"."
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-tablet-invalid",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-tablet-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-tablet-invalid.jpg"
+     ],
+     "note": "Missing reference, wrong email and blank details were refused; nothing stored. Wrong email: We could not find your payment yet. It may still be confirming, so please try ag"
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-tablet-persistence",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J4-buyer-tablet-unexpected",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-tablet-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-tablet-unexpected.jpg"
+     ],
+     "note": "Outage API 500; showed \"Something went wrong. Please try again.\"; typed text kept; retry stored the details."
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-phone-happy",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-phone-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-phone-happy.jpg"
+     ],
+     "note": "Details stored once for cs_test_j4h82186702A1xxxx after API 202; second send said \"We already have your details for this order\"."
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-phone-invalid",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-phone-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-phone-invalid.jpg"
+     ],
+     "note": "Missing reference, wrong email and blank details were refused; nothing stored. Wrong email: We could not find your payment yet. It may still be confirming, so please try ag"
+    }
+   }
+  },
+  {
+   "id": "J4-buyer-phone-persistence",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J4-buyer-phone-unexpected",
+   "journey": "J4 card details after payment",
+   "role": "buyer",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J4-buyer-phone-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J4-buyer-phone-unexpected.jpg"
+     ],
+     "note": "Outage API 500; showed \"Something went wrong. Please try again.\"; typed text kept; retry stored the details."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-desktop-happy",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-desktop-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-desktop-happy.jpg"
+     ],
+     "note": "Phone saved to 07 3111 2222 and reached the staff card; new staff link worked and the old one stopped."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-desktop-invalid",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-desktop-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-desktop-invalid.jpg"
+     ],
+     "note": "Bad link said it is not valid; pasting a good link in the same tab opened the account; bad phone was refused with visible wording."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-desktop-persistence",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J5-owner-desktop-unexpected",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-desktop-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-desktop-unexpected.jpg"
+     ],
+     "note": "Outage API 500; link was not called invalid; Try again loaded the owner page."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-tablet-happy",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-tablet-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-tablet-happy.jpg"
+     ],
+     "note": "Phone saved to 07 3111 2222 and reached the staff card; new staff link worked and the old one stopped."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-tablet-invalid",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-tablet-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-tablet-invalid.jpg"
+     ],
+     "note": "Bad link said it is not valid; pasting a good link in the same tab opened the account; bad phone was refused with visible wording."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-tablet-persistence",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J5-owner-tablet-unexpected",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-tablet-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-tablet-unexpected.jpg"
+     ],
+     "note": "Outage API 500; link was not called invalid; Try again loaded the owner page."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-phone-happy",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-phone-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-phone-happy.jpg"
+     ],
+     "note": "Phone saved to 07 3111 2222 and reached the staff card; new staff link worked and the old one stopped."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-phone-invalid",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-phone-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-phone-invalid.jpg"
+     ],
+     "note": "Bad link said it is not valid; pasting a good link in the same tab opened the account; bad phone was refused with visible wording."
+    }
+   }
+  },
+  {
+   "id": "J5-owner-phone-persistence",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J5-owner-phone-unexpected",
+   "journey": "J5 business card management",
+   "role": "owner",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-owner-phone-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-owner-phone-unexpected.jpg"
+     ],
+     "note": "Outage API 500; link was not called invalid; Try again loaded the owner page."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-desktop-happy",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-desktop-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-desktop-happy.jpg"
+     ],
+     "note": "Staff set the name to Priya Shah; /c/s-254267456439cea8 showed the card."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-desktop-invalid",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-desktop-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-desktop-invalid.jpg"
+     ],
+     "note": "Unset card was not shown; staff page had no business fields; API refused a business change with 403."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-desktop-persistence",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J5-staff-desktop-unexpected",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-desktop-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-desktop-unexpected.jpg"
+     ],
+     "note": "Staff outage API 500; typed text kept; retry saved."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-tablet-happy",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-tablet-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-tablet-happy.jpg"
+     ],
+     "note": "Staff set the name to Priya Shah; /c/s-1aacf33982e78958 showed the card."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-tablet-invalid",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-tablet-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-tablet-invalid.jpg"
+     ],
+     "note": "Unset card was not shown; staff page had no business fields; API refused a business change with 403."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-tablet-persistence",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J5-staff-tablet-unexpected",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-tablet-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-tablet-unexpected.jpg"
+     ],
+     "note": "Staff outage API 500; typed text kept; retry saved."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-phone-happy",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-phone-happy.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-phone-happy.jpg"
+     ],
+     "note": "Staff set the name to Priya Shah; /c/s-ddde932e07ec90a3 showed the card."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-phone-invalid",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-phone-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-phone-invalid.jpg"
+     ],
+     "note": "Unset card was not shown; staff page had no business fields; API refused a business change with 403."
+    }
+   }
+  },
+  {
+   "id": "J5-staff-phone-persistence",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J5-staff-phone-unexpected",
+   "journey": "J5 business card management",
+   "role": "staff",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J5-staff-phone-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J5-staff-phone-unexpected.jpg"
+     ],
+     "note": "Staff outage API 500; typed text kept; retry saved."
+    }
+   }
+  },
+  {
+   "id": "J6-founder-desktop-happy",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database and sign-in service, so a seeded test founder and test client can sign in"
+  },
+  {
+   "id": "J6-founder-desktop-invalid",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J6-founder-desktop-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J6-founder-desktop-invalid.jpg"
+     ],
+     "note": "Signed-out /founder went to sign-in; /api/contacts 307 handed over no rows; wrong password refused."
+    }
+   }
+  },
+  {
+   "id": "J6-founder-desktop-persistence",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J6-founder-desktop-unexpected",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J6-founder-desktop-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J6-founder-desktop-unexpected.jpg"
+     ],
+     "note": "Outage message was program-like: Unite-Group / AI MARKETING AGENCY / Sign in / Sign in to your Unite-Group account. / Failed to fetch / Continue with Google / OR EMAIL / Email*"
+    }
+   }
+  },
+  {
+   "id": "J6-founder-tablet-happy",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database and sign-in service, so a seeded test founder and test client can sign in"
+  },
+  {
+   "id": "J6-founder-tablet-invalid",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J6-founder-tablet-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J6-founder-tablet-invalid.jpg"
+     ],
+     "note": "Signed-out /founder went to sign-in; /api/contacts 307 handed over no rows; wrong password refused."
+    }
+   }
+  },
+  {
+   "id": "J6-founder-tablet-persistence",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J6-founder-tablet-unexpected",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J6-founder-tablet-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J6-founder-tablet-unexpected.jpg"
+     ],
+     "note": "Outage message was program-like: Unite-Group / AI MARKETING AGENCY / Sign in / Sign in to your Unite-Group account. / Failed to fetch / Continue with Google / OR EMAIL / Email*"
+    }
+   }
+  },
+  {
+   "id": "J6-founder-phone-happy",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database and sign-in service, so a seeded test founder and test client can sign in"
+  },
+  {
+   "id": "J6-founder-phone-invalid",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J6-founder-phone-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J6-founder-phone-invalid.jpg"
+     ],
+     "note": "Signed-out /founder went to sign-in; /api/contacts 307 handed over no rows; wrong password refused."
+    }
+   }
+  },
+  {
+   "id": "J6-founder-phone-persistence",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J6-founder-phone-unexpected",
+   "journey": "J6 founder sign-in and CRM",
+   "role": "founder",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J6-founder-phone-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J6-founder-phone-unexpected.jpg"
+     ],
+     "note": "Outage message was program-like: Unite-Group / AI MARKETING AGENCY / Sign in / Sign in to your Unite-Group account. / Failed to fetch / Continue with Google / OR EMAIL / Email*"
+    }
+   }
+  },
+  {
+   "id": "J7-client-desktop-happy",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database and sign-in service, so a seeded test founder and test client can sign in"
+  },
+  {
+   "id": "J7-client-desktop-invalid",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J7-client-desktop-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J7-client-desktop-invalid.jpg"
+     ],
+     "note": "Signed-out /portal went to sign-in with no password box; empty email was refused."
+    }
+   }
+  },
+  {
+   "id": "J7-client-desktop-persistence",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J7-client-desktop-unexpected",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J7-client-desktop-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J7-client-desktop-unexpected.jpg"
+     ],
+     "note": "CSP blocked the sign-in call to the local auth stand-in; the page still said a sign-in link is on its way."
+    }
+   }
+  },
+  {
+   "id": "J7-client-tablet-happy",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database and sign-in service, so a seeded test founder and test client can sign in"
+  },
+  {
+   "id": "J7-client-tablet-invalid",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J7-client-tablet-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J7-client-tablet-invalid.jpg"
+     ],
+     "note": "Signed-out /portal went to sign-in with no password box; empty email was refused."
+    }
+   }
+  },
+  {
+   "id": "J7-client-tablet-persistence",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J7-client-tablet-unexpected",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J7-client-tablet-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J7-client-tablet-unexpected.jpg"
+     ],
+     "note": "CSP blocked the sign-in call to the local auth stand-in; the page still said a sign-in link is on its way."
+    }
+   }
+  },
+  {
+   "id": "J7-client-phone-happy",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database and sign-in service, so a seeded test founder and test client can sign in"
+  },
+  {
+   "id": "J7-client-phone-invalid",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J7-client-phone-invalid.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "PASS",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J7-client-phone-invalid.jpg"
+     ],
+     "note": "Signed-out /portal went to sign-in with no password box; empty email was refused."
+    }
+   }
+  },
+  {
+   "id": "J7-client-phone-persistence",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: allow the throwaway test database migration (or a database branch). A save, sign-out, sign-in and read-back needs the real schema and a signed-in founder; this run keeps rows in a local stand-in"
+  },
+  {
+   "id": "J7-client-phone-unexpected",
+   "journey": "J7 client portal",
+   "role": "client",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "runs": {
+    "claude": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/claude/J7-client-phone-unexpected.jpg"
+     ]
+    },
+    "cursor": {
+     "result": "FAIL",
+     "commit": "39f7e5171d5fd0b67386de9d0f90f7e4eaa5b456",
+     "evidence": [
+      "evidence/cursor/J7-client-phone-unexpected.jpg"
+     ],
+     "note": "CSP blocked the sign-in call to the local auth stand-in; the page still said a sign-in link is on its way."
+    }
+   }
+  },
+  {
+   "id": "J8-buyer-desktop-happy",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "desktop",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-desktop-invalid",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "desktop",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-desktop-persistence",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "desktop",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-desktop-unexpected",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "desktop",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-tablet-happy",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "tablet",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-tablet-invalid",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "tablet",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-tablet-persistence",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "tablet",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-tablet-unexpected",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "tablet",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-phone-happy",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "phone",
+   "case": "happy",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-phone-invalid",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "phone",
+   "case": "invalid",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-phone-persistence",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "phone",
+   "case": "persistence",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  },
+  {
+   "id": "J8-buyer-phone-unexpected",
+   "journey": "J8 card payment",
+   "role": "buyer",
+   "device": "phone",
+   "case": "unexpected",
+   "linear": "UNI-4175",
+   "blocker": "Phill: Stripe test-mode keys for the local server"
+  }
+ ],
+ "defects": [
+  {
+   "id": "UNI-4176",
+   "severity": "P2",
+   "status": "fixed",
+   "fixed_by": "claude",
+   "verified_by": "cursor",
+   "regression_test": "apps/web/src/__tests__/public-form-receipts.test.ts",
+   "summary": "Public forms showed the server's own text, thanked people for any success status, and let long text be cut off silently"
+  },
+  {
+   "id": "UNI-4177",
+   "severity": "P2",
+   "status": "fixed",
+   "fixed_by": "claude",
+   "verified_by": "cursor",
+   "regression_test": "apps/web/src/app/cards/manage/__tests__/manage-view.test.tsx",
+   "summary": "Card management page had no way back after an outage, hid the answer to Save on a phone, and ignored a changed link"
+  },
+  {
+   "id": "UNI-4191",
+   "severity": "P2",
+   "status": "fixed",
+   "fixed_by": "claude",
+   "verified_by": "cursor",
+   "regression_test": "apps/web/src/__tests__/public-form-receipts.test.ts",
+   "summary": "After sending a form the confirmation was off screen"
+  },
+  {
+   "id": "UNI-4178",
+   "severity": "P2",
+   "status": "open",
+   "summary": "In an outage sign-in shows 'Failed to fetch', and the client page says a link is on its way (Tier 1 sign-in, not changed here)"
+  },
+  {
+   "id": "UNI-4188",
+   "severity": "P2",
+   "status": "open",
+   "summary": "Follow-ups: a retry after a lost reply can store a second lead, some terse wording, stand-in store gaps"
+  }
+ ],
+ "disagreements": [
+  {
+   "cell": "J2-visitor-desktop-happy",
+   "resolved_by": "Round 2: Claude PASS, Cursor said the picture showed no confirmation. The journey now requires the confirmation fully in view; it failed on the old build and was re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right. The confirmation was off screen after sending. UNI-4191, fixed."
+  },
+  {
+   "cell": "J3-visitor-desktop-invalid",
+   "resolved_by": "Round 2: Claude PASS, Cursor said the wording was program text. The journey now requires a plain sentence; re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right. Wording fixed (UNI-4188)."
+  },
+  {
+   "cell": "J5-owner-desktop-happy",
+   "resolved_by": "Round 2: Claude PASS, Cursor said \"Saved.\" was not in the picture. The picture is now taken while it shows; re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right about the picture. The page itself was already right."
+  },
+  {
+   "cell": "J2-visitor-desktop-unexpected",
+   "resolved_by": "Round 3: Claude PASS, Cursor said the question box in the picture was empty. The test now types a question on all four forms and requires it to be kept; re-run on the same build: PASS (evidence/claude/journeys.txt).",
+   "outcome": "Cursor was right that the test was too weak. The page itself was right."
+  },
+  {
+   "cell": "J2-visitor-tablet-happy",
+   "resolved_by": "Round 2: Claude PASS, Cursor said the picture showed no confirmation. The journey now requires the confirmation fully in view; it failed on the old build and was re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right. The confirmation was off screen after sending. UNI-4191, fixed."
+  },
+  {
+   "cell": "J3-visitor-tablet-invalid",
+   "resolved_by": "Round 2: Claude PASS, Cursor said the wording was program text. The journey now requires a plain sentence; re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right. Wording fixed (UNI-4188)."
+  },
+  {
+   "cell": "J5-owner-tablet-happy",
+   "resolved_by": "Round 2: Claude PASS, Cursor said \"Saved.\" was not in the picture. The picture is now taken while it shows; re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right about the picture. The page itself was already right."
+  },
+  {
+   "cell": "J2-visitor-tablet-unexpected",
+   "resolved_by": "Round 3: Claude PASS, Cursor said the question box in the picture was empty. The test now types a question on all four forms and requires it to be kept; re-run on the same build: PASS (evidence/claude/journeys.txt).",
+   "outcome": "Cursor was right that the test was too weak. The page itself was right."
+  },
+  {
+   "cell": "J2-visitor-phone-happy",
+   "resolved_by": "Round 2: Claude PASS, Cursor said the picture showed no confirmation. The journey now requires the confirmation fully in view; it failed on the old build and was re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right. The confirmation was off screen after sending. UNI-4191, fixed."
+  },
+  {
+   "cell": "J3-visitor-phone-invalid",
+   "resolved_by": "Round 2: Claude PASS, Cursor said the wording was program text. The journey now requires a plain sentence; re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right. Wording fixed (UNI-4188)."
+  },
+  {
+   "cell": "J5-owner-phone-happy",
+   "resolved_by": "Round 2: Claude PASS, Cursor said \"Saved.\" was not in the picture. The picture is now taken while it shows; re-run on 39f7e517: PASS in both lanes.",
+   "outcome": "Cursor was right about the picture. The page itself was already right."
+  },
+  {
+   "cell": "J2-visitor-phone-unexpected",
+   "resolved_by": "Round 3: Claude PASS, Cursor said the question box in the picture was empty. The test now types a question on all four forms and requires it to be kept; re-run on the same build: PASS (evidence/claude/journeys.txt).",
+   "outcome": "Cursor was right that the test was too weak. The page itself was right."
+  }
+ ]
+}

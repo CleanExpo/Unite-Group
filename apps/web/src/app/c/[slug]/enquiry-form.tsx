@@ -1,7 +1,9 @@
 'use client'
 
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+import { LockedForm } from '@/components/public/locked-form'
+import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 import { submitEnquiryAction } from './actions'
 import styles from './card.module.css'
@@ -14,7 +16,7 @@ export interface FallbackContact {
 type View =
   | { kind: 'idle' }
   | { kind: 'sending' }
-  | { kind: 'error'; message: string }
+  | { kind: 'error'; message: string; unconfirmed?: boolean }
   | { kind: 'received'; reference: string; ownerNotified: boolean }
 
 export const RECIPIENT_LINE = 'Unite Group stores your message. The card owner is not notified yet.'
@@ -36,8 +38,7 @@ export function EnquiryForm({
   const startedAt = useRef(0)
   useEffect(() => { startedAt.current = Date.now() }, [])
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
+  async function onSubmit() {
     setView({ kind: 'sending' })
     try {
       const r = await submitEnquiryAction(slug, {
@@ -45,15 +46,20 @@ export function EnquiryForm({
       })
       setView(r.ok
         ? { kind: 'received', reference: r.receipt.reference, ownerNotified: r.receipt.ownerNotified === true }
-        : { kind: 'error', message: r.error })
+        : { kind: 'error', message: r.error, unconfirmed: r.unconfirmed })
     } catch {
-      setView({ kind: 'error', message: 'could not send, check your connection and try again' })
+      // The enquiry can be stored and only its answer lost (UNI-4176).
+      setView({
+        kind: 'error',
+        message: 'The connection dropped, so we cannot be sure your enquiry was saved. Check your connection and try again.',
+        unconfirmed: true,
+      })
     }
   }
 
   if (view.kind === 'received') {
     return (
-      <div className={styles.receipt} role="status">
+      <div className={styles.receipt} ref={reveal} role="status">
         <p>Saved. Reference: {view.reference}</p>
         {view.ownerNotified ? (
           <p>
@@ -71,7 +77,7 @@ export function EnquiryForm({
   }
   const telHref = fallback?.phone ? `tel:${fallback.phone.replace(/[^+\d]/g, '')}` : null
   return (
-    <form className={styles.enquiry} onSubmit={onSubmit}>
+    <LockedForm className={styles.enquiry} busy={view.kind === 'sending'} onSubmit={onSubmit}>
       <label>
         Your first name
         <input name="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} maxLength={60} required />
@@ -101,11 +107,11 @@ export function EnquiryForm({
       </label>
       {view.kind === 'sending' ? <p role="status">Sending…</p> : null}
       {view.kind === 'error' ? (
-        <div role="alert">
+        <div ref={reveal} role="alert">
           <p>{view.message}</p>
           {telHref || fallback?.email ? (
             <p>
-              Your enquiry was not saved. You can still reach the business directly:{' '}
+              {view.unconfirmed ? 'You can also' : 'Your enquiry was not saved. You can still'} reach the business directly:{' '}
               {telHref ? <a href={telHref}>Call</a> : null}
               {telHref && fallback?.email ? ' or ' : null}
               {fallback?.email ? <a href={`mailto:${fallback.email}`}>Email</a> : null}
@@ -113,7 +119,7 @@ export function EnquiryForm({
           ) : null}
         </div>
       ) : null}
-      <button type="submit" disabled={view.kind === 'sending'}>Send enquiry</button>
-    </form>
+      <button type="submit">Send enquiry</button>
+    </LockedForm>
   )
 }

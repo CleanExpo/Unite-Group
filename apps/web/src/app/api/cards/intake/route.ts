@@ -26,6 +26,7 @@ import { NextRequest, NextResponse } from 'next/server'
 
 import { EDITIONS } from '@/app/cards/editions'
 import { CARD_EXTRA_BUSINESS } from '@/app/cards/order/order-view'
+import { INTAKE_REFUSALS } from '@/lib/card/intake-refusals'
 import { leadAlertEmailTo, mailtrapFromEmail, sendEmail } from '@/lib/integrations/mailtrap'
 import { createServiceClient } from '@/lib/supabase/service'
 
@@ -102,6 +103,9 @@ export async function POST(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 })
+  }
 
   const sessionId = typeof body.session_id === 'string' && SESSION_ID.test(body.session_id) ? body.session_id : null
   const name = text(body.name, 120)
@@ -112,16 +116,16 @@ export async function POST(request: NextRequest) {
   const contactDetails = text(body.contact_details, 500)
   const logoLink = body.logo_link == null || body.logo_link === '' ? null : text(body.logo_link, 500)
   const brief = body.brief == null || body.brief === '' ? null : text(body.brief, 1500)
-  if (!sessionId) return NextResponse.json({ error: 'A valid checkout session id is required' }, { status: 400 })
-  if (!name) return NextResponse.json({ error: 'Your name is required (120 characters at most)' }, { status: 400 })
-  if (!email || !EMAIL.test(email)) return NextResponse.json({ error: 'A valid email is required' }, { status: 400 })
-  if (body.business && business === null) return NextResponse.json({ error: 'Business name is too long' }, { status: 400 })
-  if (body.where_met && whereMet === null) return NextResponse.json({ error: 'Where we met is too long' }, { status: 400 })
+  if (!sessionId) return NextResponse.json({ error: INTAKE_REFUSALS.session }, { status: 400 })
+  if (!name) return NextResponse.json({ error: INTAKE_REFUSALS.name }, { status: 400 })
+  if (!email || !EMAIL.test(email)) return NextResponse.json({ error: INTAKE_REFUSALS.email }, { status: 400 })
+  if (body.business && business === null) return NextResponse.json({ error: INTAKE_REFUSALS.business }, { status: 400 })
+  if (body.where_met && whereMet === null) return NextResponse.json({ error: INTAKE_REFUSALS.whereMet }, { status: 400 })
 
-  if (!film) return NextResponse.json({ error: 'Please choose a film' }, { status: 400 })
-  if (!contactDetails) return NextResponse.json({ error: 'Please give the contact details to show at the end of your film (500 characters at most)' }, { status: 400 })
-  if (body.logo_link && (logoLink === null || !LINK.test(logoLink))) return NextResponse.json({ error: 'The logo link must start with http:// or https://' }, { status: 400 })
-  if (body.brief && brief === null) return NextResponse.json({ error: 'The brief is too long (1500 characters at most)' }, { status: 400 })
+  if (!film) return NextResponse.json({ error: INTAKE_REFUSALS.film }, { status: 400 })
+  if (!contactDetails) return NextResponse.json({ error: INTAKE_REFUSALS.contactDetails }, { status: 400 })
+  if (body.logo_link && (logoLink === null || !LINK.test(logoLink))) return NextResponse.json({ error: INTAKE_REFUSALS.logoLink }, { status: 400 })
+  if (body.brief && brief === null) return NextResponse.json({ error: INTAKE_REFUSALS.brief }, { status: 400 })
 
   const admin = createServiceClient()
   const { data: orders, error: lookupError } = await admin
@@ -147,7 +151,7 @@ export async function POST(request: NextRequest) {
     console.error('[cards/intake] existing intake lookup failed:', existingError?.message)
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
-  if (existing.length > 0) return NextResponse.json({ error: 'We already have your details for this order' }, { status: 409 })
+  if (existing.length > 0) return NextResponse.json({ error: INTAKE_REFUSALS.alreadyHave }, { status: 409 })
 
   const filmLabel = film === MADE_FOR_YOU ? 'Business Pack (no film chosen)' : (EDITIONS.find((e) => e.name === film)?.label ?? film)
   const lines = [
@@ -182,7 +186,7 @@ export async function POST(request: NextRequest) {
     .single()
   if (claimError || !claim) {
     if ((claimError as { code?: string } | null)?.code === '23505') {
-      return NextResponse.json({ error: 'We already have your details for this order' }, { status: 409 })
+      return NextResponse.json({ error: INTAKE_REFUSALS.alreadyHave }, { status: 409 })
     }
     console.error('[cards/intake] claim insert failed:', (claimError as { message?: string } | null)?.message)
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })

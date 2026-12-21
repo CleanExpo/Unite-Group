@@ -69,15 +69,15 @@ export function guardEnquiry(
   deps: { now?: () => number; store?: RateStore } = {},
 ): GuardRefusal | null {
   const now = (deps.now ?? Date.now)()
-  if (input.consent !== true) return refuse(400, 'please tick the box to agree before sending')
+  if (input?.consent !== true) return refuse(400, 'Please tick the box to agree before sending.')
   // The honeypot is a real field a person never sees; any value (or a non-string) means a script filled it in.
-  if (input.website !== '') return refuse(400, 'could not send the enquiry, please try again')
+  if (input.website !== '') return refuse(400, 'We could not send your enquiry. Please try again.')
   const t = input.startedAt
   if (typeof t !== 'number' || !Number.isFinite(t) || t > now || now - t > MAX_AGE_MS || now - t < MIN_FILL_MS) {
-    return refuse(400, 'could not send the enquiry, please try again')
+    return refuse(400, 'We could not send your enquiry. Please try again.')
   }
   if ((deps.store ?? defaultStore).hit(ip || 'unknown', now)) {
-    return refuse(429, 'too many enquiries from this connection, please try again later')
+    return refuse(429, 'Too many enquiries from your connection. Please try again later.')
   }
   return null
 }

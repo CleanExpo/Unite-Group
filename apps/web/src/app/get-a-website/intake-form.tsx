@@ -4,6 +4,9 @@ import '@/styles/public-tokens.css'
 
 import { useState, type FormEvent } from 'react'
 
+import { LockedForm } from '@/components/public/locked-form'
+import { readLeadReply } from '@/lib/leads/lead-reply'
+import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -70,31 +73,29 @@ export function IntakeForm() {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (status.kind === 'sending') return
-    setStatus({ kind: 'sending' })
     const referrer = new URLSearchParams(window.location.search).get('src')
+    const body = JSON.stringify(buildIntakeBody(new FormData(event.currentTarget), referrer))
+    setStatus({ kind: 'sending' })
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildIntakeBody(new FormData(event.currentTarget), referrer)),
+        body,
       })
-      if (res.ok) {
+      const reply = await readLeadReply(res)
+      if (reply.saved) {
         // Stays in 'sending' so the button cannot post the form twice while the next page loads.
         window.location.assign(THANKS_PATH)
         return
       }
-      // A 400 explains what to fix. Anything else is our fault, so the visitor gets plain words, not a server message.
-      const data = res.status === 400 ? ((await res.json().catch(() => null)) as { error?: string } | null) : null
-      setStatus({ kind: 'error', message: data?.error ?? 'Something went wrong on our side and your answers were not saved. Please try again.' })
+      setStatus({ kind: 'error', message: reply.message })
     } catch {
       setStatus({ kind: 'error', message: 'Could not reach us. Check your connection and try again.' })
     }
   }
 
   return (
-    <form onSubmit={onSubmit} className={f.form} data-offer={OFFER_ID}>
+    <LockedForm busy={status.kind === 'sending'} onSubmit={onSubmit} className={f.form} data-offer={OFFER_ID}>
       <h3 className={`${f.wide} ${s.formHeading}`}>Your business</h3>
       <div>
         <label htmlFor="first_name" className={f.label}>Your name</label>
@@ -153,13 +154,13 @@ export function IntakeForm() {
       </label>
       <div className={f.wide}>
         <CollectionNotice form="website-intake" tone="dark" />
-        <button type="submit" disabled={status.kind === 'sending'} className={f.submit}>
+        <button type="submit" className={f.submit}>
           {status.kind === 'sending' ? 'Sending…' : 'Send my answers'}
         </button>
         {status.kind === 'error' && (
-          <p role="alert" className={f.error}>{status.message}</p>
+          <p ref={reveal} role="alert" className={f.error}>{status.message}</p>
         )}
       </div>
-    </form>
+    </LockedForm>
   )
 }

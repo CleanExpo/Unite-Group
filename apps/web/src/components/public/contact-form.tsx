@@ -3,10 +3,13 @@
 import { useState, type FormEvent } from 'react'
 
 import { CollectionNotice } from '@/components/public/collection-notice'
+import { LockedForm } from '@/components/public/locked-form'
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 import { formatAud } from '@/app/grow/packages'
+import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
 import { STARTER_PLAN } from '@/lib/public-pricing'
 import { CONTACT_EMAIL } from '@/lib/public-site'
+import { reveal } from '@/lib/ui/reveal'
 
 import s from './layout/public.module.css'
 
@@ -47,21 +50,16 @@ export function ContactForm({
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    const body = JSON.stringify(buildHomeLeadBody(new FormData(event.currentTarget), referralSource))
     setStatus({ kind: 'sending' })
-    const fail = `Something went wrong. Please email ${CONTACT_EMAIL} instead.`
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildHomeLeadBody(new FormData(event.currentTarget), referralSource)),
+        body,
       })
-      if (res.ok) {
-        setStatus({ kind: 'sent' })
-        return
-      }
-      const data = (await res.json().catch(() => null)) as { error?: string } | null
-      setStatus({ kind: 'error', message: `${data?.error ?? fail} You can also email ${CONTACT_EMAIL}.` })
+      const reply = await readLeadReply(res)
+      setStatus(reply.saved ? { kind: 'sent' } : { kind: 'error', message: `${reply.message} You can also email ${CONTACT_EMAIL}.` })
     } catch {
       setStatus({ kind: 'error', message: `Could not reach us. Check your connection, or email ${CONTACT_EMAIL}.` })
     }
@@ -69,32 +67,32 @@ export function ContactForm({
 
   if (status.kind === 'sent') {
     return (
-      <div role="status" className={s.thanks}>
+      <div ref={reveal} role="status" className={s.thanks}>
         <p>Thanks, we have your details. We will reply by email.</p>
       </div>
     )
   }
 
   return (
-    <form onSubmit={onSubmit} className={s.form}>
+    <LockedForm busy={status.kind === 'sending'} onSubmit={onSubmit} className={s.form}>
       <div className={s.formGrid}>
         <div>
           <label htmlFor="first_name" className={s.label}>
             Your name
           </label>
-          <input id="first_name" name="first_name" required autoComplete="given-name" className={s.field} />
+          <input id="first_name" name="first_name" maxLength={256} required autoComplete="given-name" className={s.field} />
         </div>
         <div>
           <label htmlFor="email" className={s.label}>
             Email
           </label>
-          <input id="email" name="email" type="email" required autoComplete="email" className={s.field} />
+          <input id="email" name="email" maxLength={256} type="email" required autoComplete="email" className={s.field} />
         </div>
         <div>
           <label htmlFor="phone" className={s.label}>
             Phone (optional)
           </label>
-          <input id="phone" name="phone" type="tel" autoComplete="tel" className={s.field} />
+          <input id="phone" name="phone" maxLength={256} type="tel" autoComplete="tel" className={s.field} />
         </div>
         <div>
           <label htmlFor="interest" className={s.label}>
@@ -113,7 +111,7 @@ export function ContactForm({
           <label htmlFor="message" className={s.label}>
             Your question
           </label>
-          <textarea id="message" name="message" rows={4} className={s.field} />
+          <textarea id="message" name="message" maxLength={LEAD_MESSAGE_MAX} rows={4} className={s.field} />
         </div>
       </div>
       <label className={s.consent}>
@@ -122,15 +120,15 @@ export function ContactForm({
       </label>
       <div>
         <CollectionNotice form="home" tone="dark" collapsible />
-        <button type="submit" disabled={status.kind === 'sending'} className={s.buttonPrimary}>
+        <button type="submit" className={s.buttonPrimary}>
           {status.kind === 'sending' ? 'Sending...' : 'Send your question'}
         </button>
         {status.kind === 'error' && (
-          <p role="alert" className={s.error}>
+          <p ref={reveal} role="alert" className={s.error}>
             {status.message}
           </p>
         )}
       </div>
-    </form>
+    </LockedForm>
   )
 }
