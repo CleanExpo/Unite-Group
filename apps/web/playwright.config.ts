@@ -20,8 +20,9 @@ const chromiumUse = {
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.ts',
-  // card/ has its own config (playwright.card.config.ts) with a fake Supabase and a flagged server
-  testIgnore: '**/card/**',
+  // card/ has its own config (playwright.card.config.ts) with a fake Supabase and a flagged server;
+  // journeys/ does too (e2e/journeys/playwright.config.ts)
+  testIgnore: ['**/card/**', '**/journeys/**'],
 
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
