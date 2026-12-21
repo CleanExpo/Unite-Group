@@ -27,6 +27,7 @@ test('J4 buyer happy: card details are stored against the paid order', async ({ 
   await fillCardDetails(page, order.email.toUpperCase())
   await page.getByRole('button', { name: 'Send my details' }).dblclick()
   await expect(page.getByText('Got it, thank you.')).toBeVisible()
+  await expect.soft(page.getByRole('status'), 'the buyer can see that it was sent').toBeInViewport({ ratio: 1 })
   expect(posts()).toBe(1)
   const rows = await store.rows('card_order_intakes', (r) => r.order_id === order.id)
   expect(rows).toHaveLength(1)
@@ -53,6 +54,7 @@ test('J4 buyer invalid: no order, the wrong email and blank details are each ref
   await send.click()
   await expect(alert).toContainText('Use the email you paid with')
   await expect(alert).not.toContainText(SERVER_WORDS)
+  await expect.soft(alert).toBeInViewport({ ratio: 1 })
   await evidence(page, `J4-buyer-${info.project.name}-invalid`)
   await page.getByLabel(/^Email/).fill(order.email)
   await page.getByLabel(/Contact details to show/).fill('   ')
@@ -81,6 +83,7 @@ test('J4 buyer unexpected: an outage never says the payment was not found', asyn
   await store.heal(order.session)
   await page.getByRole('button', { name: 'Send my details' }).click()
   await expect(page.getByText('Got it, thank you.')).toBeVisible()
+  await expect.soft(page.getByRole('status'), 'the buyer can see that it was sent').toBeInViewport({ ratio: 1 })
   expect(await store.rows('card_order_intakes', (r) => r.order_id === order.id)).toHaveLength(1)
 })
 
@@ -117,9 +120,9 @@ test('J5 owner happy: a business change is saved and reaches the staff card; a n
   const saved = page.getByRole('status').filter({ hasText: 'Saved.' })
   await expect(saved).toBeVisible()
   await expect.soft(saved, 'the owner can see that it saved').toBeInViewport()
+  await evidence(page, `J5-owner-${info.project.name}-happy`) // before a new link is on screen: it is a private key
   await page.reload()
   await expect(page.getByLabel('Phone')).toHaveValue('07 5550 9876')
-  await evidence(page, `J5-owner-${info.project.name}-happy`) // before a new link is on screen: it is a private key
   await page.getByRole('button', { name: 'Replace link' }).click()
   const issued = await page.locator('[data-issued-link] code').innerText()
 
@@ -262,4 +265,20 @@ test('J7 client invalid: a signed-out client is sent to a sign-in with no passwo
   await expect(page.getByText('Enter your email first.')).toBeVisible()
   await noSidewaysScroll(page)
   await evidence(page, `J7-client-${info.project.name}-invalid`)
+})
+
+test('J7 client unexpected: when the sign-in link cannot be sent, the page says so in plain words', async ({ page }, info) => {
+  await page.goto('/portal')
+  await page.getByLabel(/email/i).fill('client@example.test')
+  // As in J6: the security policy stays on, so the browser cannot reach the sign-in service.
+  const refused = page.waitForEvent('console', { predicate: (m) => /Content Security Policy/i.test(m.text()), timeout: 15_000 })
+  const send = page.getByRole('button', { name: 'Email me a sign-in link' })
+  await send.click()
+  await refused
+  await expect(send).toBeEnabled()
+  await evidence(page, `J7-client-${info.project.name}-unexpected`)
+  await expect(page.getByText('Failed to fetch')).toHaveCount(0)
+  // Marked here, not at the top, so any other fault above still fails the test.
+  test.fail(true, 'UNI-4178: the page says the link is on its way, although nothing could be sent')
+  await expect(page.getByText(/on its way/)).toHaveCount(0)
 })

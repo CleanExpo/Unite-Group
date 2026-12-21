@@ -45,7 +45,7 @@ describe('intake form while the payment webhook lands (UNI-3847)', () => {
     fetchMock
       .mockResolvedValueOnce(reply(NOT_FOUND))
       .mockResolvedValueOnce(reply(NOT_FOUND))
-      .mockResolvedValueOnce(reply({ status: 200, body: { ok: true } }))
+      .mockResolvedValueOnce(reply({ status: 201, body: { received: true } }))
     submit()
     await advance(0)
     expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -96,6 +96,32 @@ describe('intake form while the payment webhook lands (UNI-3847)', () => {
     expect(screen.getByRole('alert').textContent).toBe(message)
     await advance(totalDelay * 2)
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  // UNI-4176: a signed-out redirect, a proxy page or a cut-off reply is a success status with nothing stored behind it.
+  it.each([
+    [200, '<html>Sign in</html>'],
+    [200, { received: true }],
+    [201, '<html>ok</html>'],
+    [201, ''],
+    [201, {}],
+    [201, null],
+    [202, { received: false }],
+    [502, { error: { code: 'BAD_GATEWAY' } }],
+  ])('does not thank the buyer for a %i reply that is not a receipt: %j', async (status, body) => {
+    fetchMock.mockResolvedValue(new Response(typeof body === 'string' ? body : JSON.stringify(body), { status }))
+    submit()
+    await advance(0)
+    expect(screen.queryByText('Got it, thank you.')).toBeNull()
+    expect(screen.getByRole('alert').textContent).toMatch(/^Something went wrong/)
+    expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Sam Lee')
+  })
+
+  it.each([201, 202])('thanks the buyer when the route says the details are stored (%i)', async (status) => {
+    fetchMock.mockResolvedValue(reply({ status, body: { received: true } }))
+    submit()
+    await advance(0)
+    expect(screen.getByText('Got it, thank you.')).toBeTruthy()
   })
 
   it('does not retry when the network fails', async () => {
