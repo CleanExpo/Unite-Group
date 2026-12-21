@@ -12,11 +12,15 @@ on:
 
 jobs:
   claude:
+    # Every branch refuses bot-sent events (UNI-4174): a bot such as CodeRabbit
+    # quoting "@claude" from a diff is not a person asking for Claude. Without
+    # this the job started and claude-code-action failed it on the bot actor,
+    # leaving a red `claude` check on the PR.
     if: |
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      (github.event_name == 'issue_comment' && github.event.sender.type != 'Bot' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && github.event.sender.type != 'Bot' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && github.event.sender.type != 'Bot' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && github.event.sender.type != 'Bot' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
     runs-on: ubuntu-latest
     permissions:
       contents: read
