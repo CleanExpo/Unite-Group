@@ -126,6 +126,15 @@ describe('POST /api/cards/intake', () => {
     })
   })
 
+  it.each([[null], [[]], ['text'], [7]])('refuses a body that is not an object: %j', async (body) => {
+    const db = mockDb({ data: [ORDER] })
+    const res = await POST(req(body))
+    expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'Invalid JSON body' })
+    expect(db.eq).not.toHaveBeenCalled()
+    expect(db.insert).not.toHaveBeenCalled()
+  })
+
   it('looks the order up by the checkout session id and nothing else', async () => {
     const db = mockDb({ data: [ORDER] })
     await POST(req(BODY))

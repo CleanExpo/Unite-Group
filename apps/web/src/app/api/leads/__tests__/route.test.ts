@@ -142,6 +142,7 @@ describe('POST /api/leads', () => {
   it.each(['null', '[]', '"text"', '7'])('refuses a body that is not an object: %s', async (body) => {
     const res = await POST(req(body))
     expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({ error: 'Invalid JSON body' })
     expect(inserts).toHaveLength(0)
   })
 

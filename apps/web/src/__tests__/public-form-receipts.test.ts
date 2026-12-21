@@ -15,7 +15,6 @@ const ALLOWED = new Map([
   ['app/bots/lead-demo.tsx', 'also needs the reply text it is about to show'],
   ['app/c/[slug]/enquiry-form.tsx', 'a typed server action result, whose ok branch carries the stored reference'],
   ['app/cards/manage/manage-view.tsx', 'only decides whether to offer Try again'],
-  ['app/cards/thanks/intake-form.tsx', 'only picks the wording of an error; intake-retry.test.tsx covers the receipt'],
 ])
 
 const files = PUBLIC_ROOTS.flatMap((root) =>
@@ -36,7 +35,7 @@ describe('public pages do not read a success status as a receipt', () => {
 
 describe('a sent or refused form shows its answer on screen', () => {
   // The manage page scrolls its own message, with its own tests.
-  const forms = files.filter((f) => /<form\b/.test(read(f)) && /role="(status|alert)"/.test(read(f)) && !f.startsWith('app/cards/manage/'))
+  const forms = files.filter((f) => /<(?:form|LockedForm)\b/.test(read(f)) && /role="(status|alert)"/.test(read(f)) && !f.startsWith('app/cards/manage/'))
   it('looks at the public forms', () => expect(forms.length).toBeGreaterThanOrEqual(8))
   it.each(forms)('%s', (f) => {
     const messages = read(f).match(/<\w+[^<>]*role="(?:status|alert)"[^<>]*>(?!Sending)/g) ?? []

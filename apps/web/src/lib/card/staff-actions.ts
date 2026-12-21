@@ -7,6 +7,7 @@ import { createHash, randomBytes } from 'node:crypto'
 
 import type { createServiceClient } from '@/lib/supabase/service'
 
+import { CHANGED_ELSEWHERE, checkField, INVALID_LINK, NOT_ALLOWED, NOTHING_TO_CHANGE, OUT_OF_DATE } from './manage-refusals'
 import {
   BUSINESS_FIELDS,
   canEditField,
@@ -46,8 +47,8 @@ export function manageLink(token: string): string {
 const ACCOUNT_COLUMNS = `id, founder_id, rounds_included, ${BUSINESS_FIELDS.join(', ')}`
 const STAFF_COLUMNS = `id, founder_id, account_id, card_slug, rounds_included, status, token_hash, ${STAFF_FIELDS.join(', ')}`
 
-const INVALID = { status: 404, body: { error: 'This link is not valid. Ask the account owner for a new one.' } }
-const FORBIDDEN = { status: 403, body: { error: 'You cannot change that.' } }
+const INVALID = { status: 404, body: { error: INVALID_LINK } }
+const FORBIDDEN = { status: 403, body: { error: NOT_ALLOWED } }
 const FAILED = { status: 500, body: { error: 'Something went wrong. Please try again.' } }
 
 type Row = Record<string, unknown>
@@ -115,17 +116,62 @@ function buildPatch(
   fields: unknown,
   allowed: (field: CardField) => boolean,
 ): { patch: Record<string, string | null> } | { refused: ManageResult } {
-  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return { refused: { status: 400, body: { error: 'Nothing to change.' } } }
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields)) return { refused: { status: 400, body: { error: NOTHING_TO_CHANGE } } }
   const entries = Object.entries(fields as Record<string, unknown>)
-  if (entries.length === 0) return { refused: { status: 400, body: { error: 'Nothing to change.' } } }
+  if (entries.length === 0) return { refused: { status: 400, body: { error: NOTHING_TO_CHANGE } } }
   const patch: Record<string, string | null> = {}
   for (const [key, raw] of entries) {
     if (!isCardField(key) || !allowed(key)) return { refused: FORBIDDEN }
     const value = cleanField(key, raw)
-    if (value === undefined) return { refused: { status: 400, body: { error: `Please check ${key.replace('_', ' ')}.`, field: key } } }
+    if (value === undefined) return { refused: { status: 400, body: { error: checkField(key), field: key } } }
     patch[key] = value
   }
   return { patch }
+}
+
+type Values = Record<string, string | null>
+
+/** What the caller saw in each field it is changing. Null when that is missing, as from a page opened before this rule. */
+function readPrevious(patch: Values, raw: unknown): Values | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const seen = raw as Record<string, unknown>
+  const previous: Values = {}
+  for (const key of Object.keys(patch)) {
+    const value = Object.hasOwn(seen, key) ? seen[key] : undefined
+    if (value !== null && typeof value !== 'string') return null
+    previous[key] = value
+  }
+  return previous
+}
+
+/**
+ * Writes the fields that differ, and only over the values the caller saw (UNI-4177): a newer value is reported, never
+ * replaced unseen. The write repeats the check, so a save that lands in between is caught too. A field that already has
+ * the value asked for is done, so pressing Save again after a lost answer is safe.
+ */
+async function saveOver(
+  patch: Values,
+  previous: Values,
+  read: () => Promise<Row | null>,
+  write: (changes: Values, over: Values) => Promise<boolean>,
+): Promise<'saved' | 'gone' | { conflicts: string[] }> {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const row = await read()
+    if (!row) return 'gone'
+    const now = Object.fromEntries(Object.keys(patch).map((k) => [k, (row[k] ?? null) as string | null]))
+    const todo = Object.keys(patch).filter((k) => now[k] !== patch[k])
+    const conflicts = todo.filter((k) => now[k] !== previous[k])
+    if (conflicts.length > 0) return { conflicts }
+    const pick = (from: Values) => Object.fromEntries(todo.map((k) => [k, from[k]]))
+    if (todo.length === 0 || (await write(pick(patch), pick(now)))) return 'saved'
+  }
+  throw new Error('card change kept meeting other saves')
+}
+
+/** The saved values go back with the refusal, so the page can show what it would have replaced. */
+async function changedElsewhere(admin: Admin, actor: Exclude<CardActor, null>, conflicts: string[]): Promise<ManageResult> {
+  const view = await loadView(admin, actor)
+  return view.status === 200 ? { status: 409, body: { ...view.body, error: CHANGED_ELSEWHERE, conflicts } } : view
 }
 
 async function loadStaffCard(admin: Admin, founderId: string, staffId: unknown): Promise<Row | null> {
@@ -167,26 +213,58 @@ async function loadView(admin: Admin, actor: Exclude<CardActor, null>): Promise<
   }
 }
 
-async function updateBusiness(admin: Admin, actor: Exclude<CardActor, null>, fields: unknown): Promise<ManageResult> {
+async function updateBusiness(admin: Admin, actor: Exclude<CardActor, null>, fields: unknown, seen: unknown): Promise<ManageResult> {
   // The target is the caller's own account by construction, so a staff link resolves to other_staff and is refused.
   const role = roleFor(actor, { accountId: actor.accountId })
   const built = buildPatch(fields, (field) => canEditField(role, field, 'active'))
   if ('refused' in built) return built.refused
-  const { error } = await admin.from('card_business_accounts').update(built.patch).eq('id', actor.accountId).eq('founder_id', actor.founderId)
-  if (error) throw new Error(`card account update failed: ${error.message}`)
-  return loadView(admin, actor)
+  const previous = readPrevious(built.patch, seen)
+  if (!previous) return { status: 400, body: { error: OUT_OF_DATE } }
+  const result = await saveOver(
+    built.patch,
+    previous,
+    async () => {
+      const { data, error } = await admin.from('card_business_accounts').select(ACCOUNT_COLUMNS).eq('id', actor.accountId).eq('founder_id', actor.founderId).maybeSingle()
+      if (error) throw new Error(`card account read failed: ${error.message}`)
+      return data as Row | null
+    },
+    async (changes, over) => {
+      let query = admin.from('card_business_accounts').update(changes).eq('id', actor.accountId).eq('founder_id', actor.founderId)
+      for (const [key, value] of Object.entries(over)) query = value === null ? query.is(key, null) : query.eq(key, value)
+      const { data, error } = await query.select('id')
+      if (error) throw new Error(`card account update failed: ${error.message}`)
+      return (data ?? []).length > 0
+    },
+  )
+  if (result === 'gone') return INVALID
+  return result === 'saved' ? loadView(admin, actor) : changedElsewhere(admin, actor, result.conflicts)
 }
 
-async function updateStaff(admin: Admin, actor: Exclude<CardActor, null>, staffId: unknown, fields: unknown): Promise<ManageResult> {
+async function updateStaff(admin: Admin, actor: Exclude<CardActor, null>, staffId: unknown, fields: unknown, seen: unknown): Promise<ManageResult> {
   const card = await loadStaffCard(admin, actor.founderId, staffId)
   if (!card) return FORBIDDEN
   const role = roleFor(actor, { accountId: card.account_id as string, staffId: card.id as string })
   const built = buildPatch(fields, (field) => canEditField(role, field, card.status as CardState))
   if ('refused' in built) return built.refused
-  const { data, error } = await admin.from('card_staff_cards').update(built.patch).eq('id', card.id as string).eq('status', 'active').select('id')
-  if (error) throw new Error(`staff card update failed: ${error.message}`)
-  if (!data || data.length === 0) return FORBIDDEN
-  return loadView(admin, actor)
+  const previous = readPrevious(built.patch, seen)
+  if (!previous) return { status: 400, body: { error: OUT_OF_DATE } }
+  const result = await saveOver(
+    built.patch,
+    previous,
+    async () => {
+      const now = await loadStaffCard(admin, actor.founderId, card.id)
+      return now?.status === 'active' ? now : null
+    },
+    async (changes, over) => {
+      let query = admin.from('card_staff_cards').update(changes).eq('id', card.id as string).eq('founder_id', actor.founderId).eq('status', 'active')
+      for (const [key, value] of Object.entries(over)) query = value === null ? query.is(key, null) : query.eq(key, value)
+      const { data, error } = await query.select('id')
+      if (error) throw new Error(`staff card update failed: ${error.message}`)
+      return (data ?? []).length > 0
+    },
+  )
+  if (result === 'gone') return FORBIDDEN
+  return result === 'saved' ? loadView(admin, actor) : changedElsewhere(admin, actor, result.conflicts)
 }
 
 async function deactivateStaff(admin: Admin, actor: Exclude<CardActor, null>, staffId: unknown): Promise<ManageResult> {
@@ -222,9 +300,9 @@ export async function handleCardManage(admin: Admin, input: Record<string, unkno
       case 'load':
         return await loadView(admin, actor)
       case 'update_business':
-        return await updateBusiness(admin, actor, input.fields)
+        return await updateBusiness(admin, actor, input.fields, input.previous)
       case 'update_staff':
-        return await updateStaff(admin, actor, input.staff_id, input.fields)
+        return await updateStaff(admin, actor, input.staff_id, input.fields, input.previous)
       case 'deactivate_staff':
         return await deactivateStaff(admin, actor, input.staff_id)
       case 'issue_staff_link':

@@ -3,6 +3,8 @@ import { createElement } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { LEAD_UNCONFIRMED } from '@/lib/leads/lead-reply'
+
 import { INTAKE_RETRY_DELAYS_MS, IntakeForm, ORDER_NOT_FOUND_MESSAGE } from '../intake-form'
 
 /**
@@ -87,8 +89,9 @@ describe('intake form while the payment webhook lands (UNI-3847)', () => {
 
   it.each([
     [400, { error: 'Please choose a film' }, 'Please choose a film'],
-    [500, { error: 'Something went wrong. Please try again.' }, 'Something went wrong. Please try again.'],
-    [429, {}, 'Something went wrong. Please try again.'],
+    [409, { error: 'We already have your details for this order' }, 'We already have your details for this order'],
+    [500, { error: 'Something went wrong. Please try again.' }, LEAD_UNCONFIRMED],
+    [429, { error: 'Too many requests' }, 'Too many requests from your connection, so your details were not saved. Please wait a minute and try again.'],
   ])('shows a %i answer at once and never retries it', async (status, body, message) => {
     fetchMock.mockResolvedValue(reply({ status, body }))
     submit()
@@ -115,6 +118,13 @@ describe('intake form while the payment webhook lands (UNI-3847)', () => {
     expect(screen.queryByText('Got it, thank you.')).toBeNull()
     expect(screen.getByRole('alert').textContent).toMatch(/^Something went wrong/)
     expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Sam Lee')
+  })
+
+  it.each([200, 201, 400, 403, 409, 502])('never shows server text it does not know (%i)', async (status) => {
+    fetchMock.mockResolvedValue(reply({ status, body: { error: 'relation card_x does not exist' } }))
+    submit()
+    await advance(0)
+    expect(screen.getByRole('alert').textContent).toBe(LEAD_UNCONFIRMED)
   })
 
   it.each([201, 202])('thanks the buyer when the route says the details are stored (%i)', async (status) => {

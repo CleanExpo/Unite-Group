@@ -13,7 +13,7 @@ import { createServiceClient } from '@/lib/supabase/service'
  */
 export async function submitEnquiryAction(slug: string, input: EnquiryInput & GuardInput): Promise<EnquiryResult> {
   if (process.env.CARD_ENQUIRY_RECEIPT_ENABLED !== '1') {
-    return { ok: false, status: 503, error: 'enquiries are not open for this card yet' }
+    return { ok: false, status: 503, error: 'Enquiries are not open for this card yet.' }
   }
   // Consent, honeypot, fill time and per-caller rate limit are all decided before a database client exists.
   const refused = guardEnquiry(input, clientIpFrom(await headers()))

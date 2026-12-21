@@ -95,6 +95,14 @@ describe('ManageView', () => {
     await screen.findByText('Something went wrong. Please try again.')
   })
 
+  it.each([400, 403, 404, 429])('never shows a refusal it does not know (%i), and keeps the editor', async (status) => {
+    fetchMock.mockReturnValueOnce(json(200, OWNER)).mockReturnValueOnce(json(status, { error: 'relation card_x does not exist' }))
+    render(createElement(ManageView))
+    fireEvent.click(await screen.findByRole('button', { name: 'Save business details' }))
+    expect((await screen.findByRole('status')).textContent).not.toMatch(/relation/)
+    expect(screen.getByRole('button', { name: 'Save business details' })).toBeTruthy()
+  })
+
   it('locks the form while a save is on its way, so nothing typed can be lost', async () => {
     let answer: (r: Response) => void = () => {}
     fetchMock.mockReturnValueOnce(json(200, OWNER)).mockReturnValueOnce(new Promise<Response>((resolve) => { answer = resolve }))

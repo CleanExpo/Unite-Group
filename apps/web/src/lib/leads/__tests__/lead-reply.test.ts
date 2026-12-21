@@ -44,6 +44,8 @@ describe('readLeadReply', () => {
     [400, { error: 'Invalid JSON body' }],
     [400, null],
     [403, { error: 'forbidden' }],
+    [400, { error: ['first_name is required'] }],
+    [400, { error: { toString: 1 } }],
   ])('never repeats a %i server message', async (status, body) => {
     expect(await refusal(status, body)).toBe(LEAD_UNCONFIRMED)
   })

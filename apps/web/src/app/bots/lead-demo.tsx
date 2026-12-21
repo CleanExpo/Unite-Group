@@ -5,6 +5,7 @@ import '@/styles/public-tokens.css'
 import { useRef, useState, type FormEvent } from 'react'
 
 import { trackSiteEvent } from '@/components/analytics/site-tracker'
+import { LockedForm } from '@/components/public/locked-form'
 import { readLeadReply } from '@/lib/leads/lead-reply'
 import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
@@ -29,7 +30,12 @@ export const GREETING = 'Hi, I am the Unite Group lead follow-up bot. What can w
 
 const EMPTY: Details = { name: '', email: '', phone: '', need: '' }
 
-type ChatReply = { reply?: string; capture?: Details | null; turnsLeft?: number; error?: string; fallback?: string }
+// The page's own words for a chat that did not answer: the server's text is never shown (UNI-4188).
+const CHAT_UNAVAILABLE = 'The demo bot is not available right now. You can send your details with the form instead.'
+const CHAT_TOO_MANY = 'Too many messages. Please wait a minute and try again.'
+const CHAT_FAILED = 'Something went wrong on our side. Please try again.'
+
+type ChatReply = { reply?: string; capture?: Details | null; turnsLeft?: number; fallback?: string }
 
 export function LeadDemo() {
   const [turns, setTurns] = useState<Turn[]>([{ role: 'assistant', content: GREETING }])
@@ -38,11 +44,11 @@ export function LeadDemo() {
   const [error, setError] = useState<string | null>(null)
   const [mode, setMode] = useState<Mode>('chat')
   const [details, setDetails] = useState<Details>(EMPTY)
+  const [sending, setSending] = useState(false)
   const [turnsLeft, setTurnsLeft] = useState<number | null>(null)
   const started = useRef(false)
 
-  async function send(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function send() {
     const text = draft.trim()
     if (!text || busy) return
     if (!started.current) {
@@ -61,7 +67,7 @@ export function LeadDemo() {
         body: JSON.stringify({ messages: next }),
       })
       const data = ((await res.json().catch(() => null)) ?? {}) as ChatReply
-      if (res.ok && data.reply) {
+      if (res.ok && typeof data.reply === 'string' && data.reply) {
         setTurns([...next, { role: 'assistant', content: data.reply }])
         if (typeof data.turnsLeft === 'number') setTurnsLeft(data.turnsLeft)
         if (data.capture) {
@@ -73,10 +79,10 @@ export function LeadDemo() {
       if (data.fallback === 'form') {
         setDetails({ ...EMPTY, need: text })
         setMode('form')
-        setError(data.error ?? null)
+        setError(CHAT_UNAVAILABLE)
         return
       }
-      setError(data.error ?? 'Something went wrong on our side. Please try again.')
+      setError(res.status === 429 ? CHAT_TOO_MANY : CHAT_FAILED)
     } catch {
       setError('Could not reach us. Check your connection and try again.')
     } finally {
@@ -98,9 +104,9 @@ export function LeadDemo() {
       <div data-bots-demo={mode}>
         {mode === 'form' && error ? <p className={s.notice}>{error}</p> : null}
         {mode === 'confirm' ? <p className={s.notice}>Here is what the bot picked up. Check it, then send it through.</p> : null}
-        <DetailsForm initial={details} via={mode === 'confirm' ? 'chat' : 'form'} onSent={() => setMode('sent')} />
+        <DetailsForm initial={details} via={mode === 'confirm' ? 'chat' : 'form'} sending={sending} setSending={setSending} onSent={() => setMode('sent')} />
         {mode === 'confirm' ? (
-          <button type="button" className={s.linkButton} onClick={() => setMode('chat')}>
+          <button type="button" className={s.linkButton} disabled={sending} onClick={() => setMode('chat')}>
             Back to the chat
           </button>
         ) : null}
@@ -125,7 +131,7 @@ export function LeadDemo() {
       {limitReached ? (
         <p className={s.notice}>This demo chat has reached its limit. You can send your details with the form.</p>
       ) : (
-        <form onSubmit={send} className={s.composer}>
+        <LockedForm busy={busy} onSubmit={() => void send()} className={s.composer}>
           <label htmlFor="bots-chat-input" className={s.srOnly}>Your message</label>
           <input
             id="bots-chat-input"
@@ -135,12 +141,11 @@ export function LeadDemo() {
             autoComplete="off"
             placeholder="Type your message"
             className={f.field}
-            disabled={busy}
           />
-          <button type="submit" className={s.sendButton} disabled={busy || !draft.trim()}>
+          <button type="submit" className={s.sendButton} disabled={!draft.trim()}>
             Send
           </button>
-        </form>
+        </LockedForm>
       )}
       <p className={s.small}>
         This is a live demo answered by an AI model. Please do not share anything sensitive.{' '}
@@ -152,31 +157,35 @@ export function LeadDemo() {
   )
 }
 
-function DetailsForm({ initial, via, onSent }: { initial: Details; via: 'chat' | 'form'; onSent: () => void }) {
-  const [sending, setSending] = useState(false)
+function DetailsForm({ initial, via, sending, setSending, onSent }: {
+  initial: Details
+  via: 'chat' | 'form'
+  sending: boolean
+  setSending: (sending: boolean) => void
+  onSent: () => void
+}) {
   const [error, setError] = useState<string | null>(null)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (sending) return
     const form = new FormData(event.currentTarget)
     const value = (k: string) => String(form.get(k) ?? '').trim()
+    const body = JSON.stringify(
+      buildBotLeadBody({
+        name: value('name'),
+        email: value('email'),
+        phone: value('phone'),
+        need: value('need'),
+        marketingConsent: form.get('marketing_consent') === 'on',
+        via,
+      }),
+    )
     setSending(true)
     setError(null)
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(
-          buildBotLeadBody({
-            name: value('name'),
-            email: value('email'),
-            phone: value('phone'),
-            need: value('need'),
-            marketingConsent: form.get('marketing_consent') === 'on',
-            via,
-          }),
-        ),
+        body,
       })
       const reply = await readLeadReply(res)
       if (reply.saved) {
@@ -193,7 +202,7 @@ function DetailsForm({ initial, via, onSent }: { initial: Details; via: 'chat' |
   }
 
   return (
-    <form onSubmit={submit} className={f.form}>
+    <LockedForm busy={sending} onSubmit={submit} className={f.form}>
       <div>
         <label htmlFor="bots-name" className={f.label}>Your name</label>
         <input id="bots-name" name="name" required maxLength={256} autoComplete="name" defaultValue={initial.name} className={f.field} />
@@ -220,11 +229,11 @@ function DetailsForm({ initial, via, onSent }: { initial: Details; via: 'chat' |
       </label>
       <div className={f.wide}>
         <CollectionNotice form="home" tone="dark" />
-        <button type="submit" disabled={sending} className={f.submit}>
+        <button type="submit" className={f.submit}>
           {sending ? 'Sending...' : 'Send my details'}
         </button>
         {error ? <p ref={reveal} role="alert" className={f.error}>{error}</p> : null}
       </div>
-    </form>
+    </LockedForm>
   )
 }

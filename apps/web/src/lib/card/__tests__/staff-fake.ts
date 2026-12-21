@@ -16,6 +16,8 @@ export function makeStore() {
   }
   const failReads = { on: false }
   const failPatch = { key: null as string | null }
+  /** Runs once, just before the next update looks for its rows: another save landing first. */
+  const beforeNextPatch = { run: null as (() => void) | null }
   const client = {
     from(name: string) {
       const rows = tables[name]
@@ -25,6 +27,11 @@ export function makeStore() {
       const match = () => rows.filter((r) => filters.every(([k, v]) => (v === null ? r[k] == null : r[k] === v)))
       const run = () => {
         if (failReads.on) return { data: null, error: { message: 'read failed' } }
+        if (patch) {
+          const other = beforeNextPatch.run
+          beforeNextPatch.run = null
+          other?.()
+        }
         const hit = match()
         if (patch) {
           if (failPatch.key && failPatch.key in patch) return { data: null, error: { message: 'update failed' } }
@@ -87,7 +94,7 @@ export function makeStore() {
       throw new Error(`unexpected rpc ${fn}`)
     },
   }
-  return { tables, failReads, failPatch, admin: client as unknown as Admin, reader: client as never }
+  return { tables, failReads, failPatch, beforeNextPatch, admin: client as unknown as Admin, reader: client as never }
 }
 
 export const OWNER_A = token('ownerA')

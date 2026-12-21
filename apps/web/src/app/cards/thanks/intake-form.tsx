@@ -2,7 +2,9 @@
 
 import { useState, type FormEvent } from 'react'
 
-import { LEAD_UNCONFIRMED } from '@/lib/leads/lead-reply'
+import { LockedForm } from '@/components/public/locked-form'
+import { isIntakeRefusal } from '@/lib/card/intake-refusals'
+import { LEAD_UNCONFIRMED, TOO_MANY } from '@/lib/leads/lead-reply'
 import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 
@@ -43,7 +45,6 @@ export function IntakeForm({ reference }: { reference: string }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
     const body = JSON.stringify(buildIntakeBody(new FormData(event.currentTarget), reference))
     setStatus({ kind: 'sending' })
     try {
@@ -65,8 +66,8 @@ export function IntakeForm({ reference }: { reference: string }) {
         setStatus({ kind: 'sent' })
         return
       }
-      const refusal = typeof data?.error === 'string' ? data.error : null
-      setStatus({ kind: 'error', message: refusal ?? (res.ok ? LEAD_UNCONFIRMED : 'Something went wrong. Please try again.') })
+      const refused = (res.status === 400 || res.status === 409) && isIntakeRefusal(data?.error) ? data.error : null
+      setStatus({ kind: 'error', message: res.status === 429 ? TOO_MANY : refused ?? LEAD_UNCONFIRMED })
     } catch {
       setStatus({ kind: 'error', message: 'Could not reach us. Check your connection and try again.' })
     }
@@ -82,7 +83,7 @@ export function IntakeForm({ reference }: { reference: string }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className={f.form}>
+    <LockedForm busy={status.kind === 'sending'} onSubmit={onSubmit} className={f.form}>
       <div className={f.grid}>
         <div>
           <label htmlFor="name" className={f.label}>Your name</label>
@@ -133,11 +134,11 @@ export function IntakeForm({ reference }: { reference: string }) {
       <CollectionNotice form="card-intake" tone="dark" />
 
       <div>
-        <button type="submit" disabled={status.kind === 'sending'} className={s.primary}>
+        <button type="submit" className={s.primary}>
           {status.kind === 'sending' ? 'Sending…' : 'Send my details'}
         </button>
         {status.kind === 'error' && <p ref={reveal} role="alert" className={f.alert}>{status.message}</p>}
       </div>
-    </form>
+    </LockedForm>
   )
 }

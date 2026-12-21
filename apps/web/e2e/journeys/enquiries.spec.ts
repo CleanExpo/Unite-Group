@@ -179,7 +179,7 @@ test('J2 visitor unexpected: in an outage each form says so, keeps the answers a
 test('J2 visitor happy: the bots page details form stores one lead', async ({ page, store, unique }) => {
   const email = `j2b-${unique}@example.test`
   // The chat model is not part of this journey, so its answer is the one the page gets when the demo is unavailable.
-  await page.route('**/api/bots/lead-chat', (route) => route.fulfill({ status: 503, json: { error: 'The demo is busy. Leave your details instead.', fallback: 'form' } }))
+  await page.route('**/api/bots/lead-chat', (route) => route.fulfill({ status: 503, json: { error: 'The demo bot is not available right now. You can send your details with the form instead.', fallback: 'form' } }))
   await page.goto('/bots')
   const chat = page.locator('form', { has: page.getByRole('button', { name: 'Send', exact: true }) })
   await chat.evaluate((el) => { el.dataset.journey = 'chat' })

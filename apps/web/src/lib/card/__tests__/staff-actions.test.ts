@@ -32,7 +32,14 @@ const ACTORS = [
 let store: ReturnType<typeof twoAccounts>
 const accountA = () => store.tables.card_business_accounts[0]
 const cardA1 = () => store.tables.card_staff_cards[0]
-const post = (body: Record<string, unknown>) => handleCardManage(store.admin, body)
+/** Sends a change the way the page does: with the value each field had when the caller last loaded it. */
+const post = async (body: Record<string, unknown>) => {
+  if (!body.fields || 'previous' in body) return handleCardManage(store.admin, body)
+  const { body: seen } = await handleCardManage(store.admin, { token: body.token, action: 'load' })
+  const values = (seen.business ?? seen.card ?? {}) as Record<string, unknown>
+  const previous = Object.fromEntries(Object.keys(body.fields).map((k) => [k, values[k] ?? null]))
+  return handleCardManage(store.admin, { ...body, previous })
+}
 
 beforeEach(() => {
   store = twoAccounts()
@@ -97,6 +104,45 @@ describe('the server refuses or applies each edit, field by field', () => {
   it('does not let the owner change a staff member\'s own fields', async () => {
     const res = await post({ token: OWNER_A, action: 'update_staff', staff_id: ID_A1, fields: { staff_name: 'Set by owner' } })
     expect(res.status).toBe(403)
+  })
+})
+
+describe('a change made against an older value', () => {
+  const change = (fields: unknown, previous: unknown) => post({ token: OWNER_A, action: 'update_business', fields, previous })
+
+  it('is refused whole, names the fields and returns the saved values', async () => {
+    accountA().phone = '07 4000 0000'
+    const res = await change({ phone: '07 3000 0000', offer: 'New offer' }, { phone: null, offer: null })
+    expect(res.status).toBe(409)
+    expect(res.body).toMatchObject({ conflicts: ['phone'], role: 'owner', business: { phone: '07 4000 0000', offer: null } })
+    expect(res.body.error).toMatch(/changed somewhere else/)
+    expect(accountA()).toMatchObject({ phone: '07 4000 0000', offer: null })
+  })
+
+  it('is refused for a staff card too', async () => {
+    cardA1().mobile = '0400 999 999'
+    const res = await post({ token: STAFF_A1, action: 'update_staff', staff_id: ID_A1, fields: { mobile: '0400 111 222' }, previous: { mobile: null } })
+    expect(res).toMatchObject({ status: 409, body: { conflicts: ['mobile'], role: 'staff' } })
+    expect(cardA1().mobile).toBe('0400 999 999')
+  })
+
+  it('is accepted when the value it asks for is already saved, as after a lost answer', async () => {
+    accountA().phone = '07 3000 0000'
+    expect((await change({ phone: ' 07 3000 0000 ', offer: 'New offer' }, { phone: null, offer: null })).status).toBe(200)
+    expect(accountA()).toMatchObject({ phone: '07 3000 0000', offer: 'New offer' })
+  })
+
+  it('is refused when the other save lands between the check and the write', async () => {
+    store.beforeNextPatch.run = () => { accountA().phone = '07 4000 0000' }
+    const res = await change({ phone: '07 3000 0000' }, { phone: null })
+    expect(res.status).toBe(409)
+    expect(accountA().phone).toBe('07 4000 0000')
+  })
+
+  it.each([[undefined], [null], ['x'], [{}], [{ offer: null }], [{ phone: 7 }]])('is refused when it does not say what it is replacing: %j', async (previous) => {
+    const res = await change({ phone: '07 3000 0000' }, previous)
+    expect(res).toMatchObject({ status: 400, body: { error: 'This page is out of date. Please reload it and try again.' } })
+    expect(accountA().phone).toBeNull()
   })
 })
 

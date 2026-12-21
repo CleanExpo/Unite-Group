@@ -30,7 +30,7 @@ function readBody(req) {
   })
 }
 
-/** The two PostgREST filters this app uses. Any other is refused, so an unsupported filter can never match every row. */
+/** The three PostgREST filters this app uses. Any other is refused, so an unsupported filter can never match every row. */
 function filterRows(rows, params) {
   let out = rows
   for (const [key, value] of params) {
@@ -39,6 +39,7 @@ function filterRows(rows, params) {
     const op = value.slice(0, dot)
     const wanted = value.slice(dot + 1)
     if (op === 'eq') out = out.filter((r) => String(r[key]) === wanted)
+    else if (value === 'is.null') out = out.filter((r) => r[key] == null)
     else if (op === 'ilike') out = out.filter((r) => String(r[key] ?? '').toLowerCase() === wanted.replace(/\\(.)/g, '$1').toLowerCase())
     else throw new Error(`stand-in store does not support ${key}=${value}`)
   }

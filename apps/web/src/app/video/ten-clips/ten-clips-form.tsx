@@ -4,6 +4,7 @@ import '@/styles/public-tokens.css'
 
 import { useState, type FormEvent } from 'react'
 
+import { LockedForm } from '@/components/public/locked-form'
 import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
 import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
@@ -35,14 +36,14 @@ export function TenClipsForm() {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setStatus({ kind: 'sending' })
     const source = new URLSearchParams(window.location.search).get('src')
+    const body = JSON.stringify(buildTenClipsBody(new FormData(event.currentTarget), source))
+    setStatus({ kind: 'sending' })
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildTenClipsBody(new FormData(event.currentTarget), source)),
+        body,
       })
       const reply = await readLeadReply(res)
       setStatus(reply.saved ? { kind: 'sent' } : { kind: 'error', message: reply.message })
@@ -61,7 +62,7 @@ export function TenClipsForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className={f.form} data-offer={OFFER_ID}>
+    <LockedForm busy={status.kind === 'sending'} onSubmit={onSubmit} className={f.form} data-offer={OFFER_ID}>
       <input type="hidden" name="offer" value={OFFER_ID} />
       <div>
         <label htmlFor="first_name" className={f.label}>Your name</label>
@@ -93,13 +94,13 @@ export function TenClipsForm() {
       </label>
       <div className={f.wide}>
         <CollectionNotice form="home" tone="dark" />
-        <button type="submit" disabled={status.kind === 'sending'} className={f.submit}>
+        <button type="submit" className={f.submit}>
           {status.kind === 'sending' ? 'Sending…' : 'Send my request'}
         </button>
         {status.kind === 'error' && (
           <p ref={reveal} role="alert" className={f.error}>{status.message}</p>
         )}
       </div>
-    </form>
+    </LockedForm>
   )
 }

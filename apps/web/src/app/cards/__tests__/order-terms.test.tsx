@@ -46,6 +46,8 @@ const PAYMENT_ADDITION = /<p class="_payEntity">[^<]*<\/p>/g
 const NOTICE_ADDITION = /<aside[^>]*data-collection-notice="card-enquiry"[^>]*>[\s\S]*?<\/aside>/
 /** The length limits on the enquiry form's six typed boxes (UNI-4176). The route cut longer text off without saying so. */
 const LENGTH_LIMITS = / maxLength="(?:256|3500)"/g
+/** The lock around the enquiry form until the page can handle it (UNI-4176). It draws nothing: display: contents. */
+const LOCK_ADDITION = /(<form id="card-enquiry" class="_form") method="post"><fieldset class="contents" disabled="">([\s\S]*?)<\/fieldset><\/form>/
 
 const online = () => {
   vi.stubEnv('STRIPE_PAYMENT_LINK_CARD_READY', 'https://buy.stripe.com/test_ready')
@@ -79,7 +81,8 @@ describe('/cards/order terms link', () => {
     const html = norm(render(edition, ref))
     expect(html).toContain(SITE_NAV_ADDITION())
     expect(html.match(LENGTH_LIMITS)).toHaveLength(6)
-    const stripped = html.replace(LENGTH_LIMITS, '').replace(NAV_LOGO_PRELOAD, '').replace(SITE_NAV_ADDITION(), '').replace(terms(on), '').replace(NOTICE_ADDITION, '').replace(PAYMENT_ADDITION, '')
+    expect(html).toMatch(LOCK_ADDITION)
+    const stripped = html.replace(LOCK_ADDITION, '$1>$2</form>').replace(LENGTH_LIMITS, '').replace(NAV_LOGO_PRELOAD, '').replace(SITE_NAV_ADDITION(), '').replace(terms(on), '').replace(NOTICE_ADDITION, '').replace(PAYMENT_ADDITION, '')
     expect(stripped).toBe(norm(fixture(f)))
   })
 

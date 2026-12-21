@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from 'react'
 
 import { CollectionNotice } from '@/components/public/collection-notice'
+import { LockedForm } from '@/components/public/locked-form'
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 import { formatAud } from '@/app/grow/packages'
 import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
@@ -49,13 +50,13 @@ export function ContactForm({
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    const body = JSON.stringify(buildHomeLeadBody(new FormData(event.currentTarget), referralSource))
     setStatus({ kind: 'sending' })
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildHomeLeadBody(new FormData(event.currentTarget), referralSource)),
+        body,
       })
       const reply = await readLeadReply(res)
       setStatus(reply.saved ? { kind: 'sent' } : { kind: 'error', message: `${reply.message} You can also email ${CONTACT_EMAIL}.` })
@@ -73,7 +74,7 @@ export function ContactForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className={s.form}>
+    <LockedForm busy={status.kind === 'sending'} onSubmit={onSubmit} className={s.form}>
       <div className={s.formGrid}>
         <div>
           <label htmlFor="first_name" className={s.label}>
@@ -119,7 +120,7 @@ export function ContactForm({
       </label>
       <div>
         <CollectionNotice form="home" tone="dark" collapsible />
-        <button type="submit" disabled={status.kind === 'sending'} className={s.buttonPrimary}>
+        <button type="submit" className={s.buttonPrimary}>
           {status.kind === 'sending' ? 'Sending...' : 'Send your question'}
         </button>
         {status.kind === 'error' && (
@@ -128,6 +129,6 @@ export function ContactForm({
           </p>
         )}
       </div>
-    </form>
+    </LockedForm>
   )
 }

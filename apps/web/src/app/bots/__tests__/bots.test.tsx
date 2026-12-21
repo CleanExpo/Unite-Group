@@ -205,12 +205,14 @@ describe('LeadDemo funnel', () => {
 
   it('falls back to the plain form when the bot is switched off, and still writes the lead', async () => {
     fetchMock
-      .mockReturnValueOnce(json(503, { error: 'The demo bot is not available right now.', fallback: 'form' }))
+      .mockReturnValueOnce(json(503, { error: 'model overloaded: req_1', fallback: 'form' }))
       .mockReturnValueOnce(json(201, { id: 'lead-2' }))
 
     render(createElement(LeadDemo))
     say('Need help with bookings')
     await screen.findByDisplayValue('Need help with bookings')
+    expect(screen.queryByText(/overloaded/)).toBeNull()
+    expect(screen.getByText(/The demo bot is not available right now/)).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Alex' } })
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alex@example.com' } })
@@ -218,6 +220,16 @@ describe('LeadDemo funnel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send my details' }))
     await waitFor(() => expect(trackSiteEvent).toHaveBeenLastCalledWith('form_submit', 'lead_captured'))
     expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toMatchObject({ first_name: 'Alex', referral_source: 'bots-lead-follow-up:form' })
+  })
+
+  it.each([
+    [502, 'Something went wrong on our side. Please try again.'],
+    [429, 'Too many messages. Please wait a minute and try again.'],
+  ])('never shows the server text of a %i chat answer', async (status, words) => {
+    fetchMock.mockReturnValueOnce(json(status, { error: 'model overloaded: req_1' }))
+    render(createElement(LeadDemo))
+    say('hello')
+    expect((await screen.findByRole('alert')).textContent).toBe(words)
   })
 
   it('does not fire lead_captured when the lead write fails', async () => {

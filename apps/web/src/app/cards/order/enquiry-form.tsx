@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 
+import { LockedForm } from '@/components/public/locked-form'
 import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
 import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
@@ -36,13 +37,13 @@ export function CardEnquiryForm({ referrer }: { referrer: string | null }) {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+    const body = JSON.stringify(buildCardEnquiryBody(new FormData(event.currentTarget), referrer))
     setStatus({ kind: 'sending' })
     try {
       const res = await fetch('/api/leads', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(buildCardEnquiryBody(new FormData(event.currentTarget), referrer)),
+        body,
       })
       const reply = await readLeadReply(res)
       setStatus(reply.saved ? { kind: 'sent' } : { kind: 'error', message: reply.message })
@@ -61,7 +62,7 @@ export function CardEnquiryForm({ referrer }: { referrer: string | null }) {
   }
 
   return (
-    <form id={ENQUIRY_FORM_ID} onSubmit={onSubmit} className={f.form}>
+    <LockedForm id={ENQUIRY_FORM_ID} busy={status.kind === 'sending'} onSubmit={onSubmit} className={f.form}>
       <div className={f.grid}>
         <div>
           <label htmlFor="first_name" className={f.label}>Your name</label>
@@ -97,13 +98,13 @@ export function CardEnquiryForm({ referrer }: { referrer: string | null }) {
       <CollectionNotice form="card-enquiry" tone="dark" />
 
       <div>
-        <button type="submit" disabled={status.kind === 'sending'} className={s.primary}>
+        <button type="submit" className={s.primary}>
           {status.kind === 'sending' ? 'Sending…' : 'Send my request'}
         </button>
         {status.kind === 'error' && (
           <p ref={reveal} role="alert" className={f.alert}>{status.message}</p>
         )}
       </div>
-    </form>
+    </LockedForm>
   )
 }

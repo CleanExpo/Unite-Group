@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const submitEnquiryAction = vi.fn()
 vi.mock('../[slug]/actions', () => ({ submitEnquiryAction: (...a: unknown[]) => submitEnquiryAction(...a) }))
 
+import { ENQUIRY_FAILED, ENQUIRY_UNCONFIRMED } from '@/lib/card/enquiry'
+
 import { EnquiryForm } from '../[slug]/enquiry-form'
 
 afterEach(() => {
@@ -30,10 +32,10 @@ describe('EnquiryForm', () => {
   })
 
   it('on a failed result keeps what was typed and shows no receipt', async () => {
-    submitEnquiryAction.mockResolvedValue({ ok: false, status: 500, error: 'could not store the enquiry' })
+    submitEnquiryAction.mockResolvedValue({ ok: false, status: 500, error: ENQUIRY_FAILED })
     render(<EnquiryForm slug="sam" />)
     await fillAndSend()
-    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/could not store/i))
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toBe(ENQUIRY_FAILED))
     expect((screen.getByLabelText(/your first name/i) as HTMLInputElement).value).toBe('Jo')
     expect((screen.getByLabelText(/what do you need/i) as HTMLTextAreaElement).value).toBe('A quote please')
     expect(screen.queryByText(/reference/i)).toBeNull()
@@ -71,7 +73,7 @@ describe('EnquiryForm', () => {
   })
 
   it('v1.4 G2 a failed save never says Saved', async () => {
-    submitEnquiryAction.mockResolvedValue({ ok: false, status: 500, error: 'could not store the enquiry' })
+    submitEnquiryAction.mockResolvedValue({ ok: false, status: 500, error: ENQUIRY_FAILED })
     render(<EnquiryForm slug="sam" />)
     await fillAndSend()
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
@@ -79,13 +81,28 @@ describe('EnquiryForm', () => {
   })
 
   it('v1.4 G3 a failed save shows the card\'s own Call and Email links as the way to reach the business', async () => {
-    submitEnquiryAction.mockResolvedValue({ ok: false, status: 500, error: 'could not store the enquiry' })
+    submitEnquiryAction.mockResolvedValue({ ok: false, status: 500, error: ENQUIRY_FAILED })
     render(<EnquiryForm slug="sam" fallback={{ phone: '+61 400 111 222', email: 'sam@example.com' }} />)
     await fillAndSend()
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
     expect(screen.getByRole('link', { name: 'Call' }).getAttribute('href')).toBe('tel:+61400111222')
     expect(screen.getByRole('link', { name: 'Email' }).getAttribute('href')).toBe('mailto:sam@example.com')
     expect(screen.getByRole('alert').textContent).toMatch(/not saved/i)
+  })
+
+  // UNI-4176: the enquiry can be stored and only its answer lost, so the visitor is never told it was not saved.
+  it.each([
+    ['an unconfirmed result', () => submitEnquiryAction.mockResolvedValue({ ok: false, status: 500, error: ENQUIRY_UNCONFIRMED, unconfirmed: true })],
+    ['a lost connection', () => submitEnquiryAction.mockRejectedValue(new Error('network'))],
+  ])('%s says we cannot be sure, and still offers Call and Email', async (_name, answer) => {
+    answer()
+    render(<EnquiryForm slug="sam" fallback={{ phone: '+61 400 111 222', email: 'sam@example.com' }} />)
+    await fillAndSend()
+    const alert = await screen.findByRole('alert')
+    expect(alert.textContent).toMatch(/cannot be sure your enquiry was saved/)
+    expect(alert.textContent).not.toMatch(/not saved/i)
+    expect(screen.getByRole('link', { name: 'Call' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Email' })).toBeTruthy()
   })
 
   it('v1.4 G3 the same fallback is shown when the call itself throws, and nothing is invented when the card has no contact', async () => {
