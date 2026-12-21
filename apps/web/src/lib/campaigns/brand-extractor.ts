@@ -188,7 +188,7 @@ async function analyseScreenshotWithGemini(
 ): Promise<{ imageryStyle: string; logoDetected: boolean; primaryColourFromImage: string | null }> {
   try {
     const gemini = getGeminiClient()
-    const model = gemini.getGenerativeModel({ model: 'gemini-2.0-flash' })
+    const model = gemini.getGenerativeModel({ model: 'gemini-3.8-flash' })
 
     const result = await model.generateContent([
       {
