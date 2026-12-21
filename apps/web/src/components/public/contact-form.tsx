@@ -5,7 +5,7 @@ import { useState, type FormEvent } from 'react'
 import { CollectionNotice } from '@/components/public/collection-notice'
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 import { formatAud } from '@/app/grow/packages'
-import { leadFailureMessage } from '@/lib/leads/lead-reply'
+import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
 import { STARTER_PLAN } from '@/lib/public-pricing'
 import { CONTACT_EMAIL } from '@/lib/public-site'
 
@@ -56,11 +56,8 @@ export function ContactForm({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(buildHomeLeadBody(new FormData(event.currentTarget), referralSource)),
       })
-      if (res.ok) {
-        setStatus({ kind: 'sent' })
-        return
-      }
-      setStatus({ kind: 'error', message: `${await leadFailureMessage(res)} You can also email ${CONTACT_EMAIL}.` })
+      const reply = await readLeadReply(res)
+      setStatus(reply.saved ? { kind: 'sent' } : { kind: 'error', message: `${reply.message} You can also email ${CONTACT_EMAIL}.` })
     } catch {
       setStatus({ kind: 'error', message: `Could not reach us. Check your connection, or email ${CONTACT_EMAIL}.` })
     }
@@ -81,19 +78,19 @@ export function ContactForm({
           <label htmlFor="first_name" className={s.label}>
             Your name
           </label>
-          <input id="first_name" name="first_name" required autoComplete="given-name" className={s.field} />
+          <input id="first_name" name="first_name" maxLength={256} required autoComplete="given-name" className={s.field} />
         </div>
         <div>
           <label htmlFor="email" className={s.label}>
             Email
           </label>
-          <input id="email" name="email" type="email" required autoComplete="email" className={s.field} />
+          <input id="email" name="email" maxLength={256} type="email" required autoComplete="email" className={s.field} />
         </div>
         <div>
           <label htmlFor="phone" className={s.label}>
             Phone (optional)
           </label>
-          <input id="phone" name="phone" type="tel" autoComplete="tel" className={s.field} />
+          <input id="phone" name="phone" maxLength={256} type="tel" autoComplete="tel" className={s.field} />
         </div>
         <div>
           <label htmlFor="interest" className={s.label}>
@@ -112,7 +109,7 @@ export function ContactForm({
           <label htmlFor="message" className={s.label}>
             Your question
           </label>
-          <textarea id="message" name="message" rows={4} className={s.field} />
+          <textarea id="message" name="message" maxLength={LEAD_MESSAGE_MAX} rows={4} className={s.field} />
         </div>
       </div>
       <label className={s.consent}>

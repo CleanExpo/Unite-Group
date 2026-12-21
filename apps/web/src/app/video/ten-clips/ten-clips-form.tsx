@@ -4,7 +4,7 @@ import '@/styles/public-tokens.css'
 
 import { useState, type FormEvent } from 'react'
 
-import { leadFailureMessage } from '@/lib/leads/lead-reply'
+import { LEAD_MESSAGE_MAX, readLeadReply } from '@/lib/leads/lead-reply'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -43,11 +43,8 @@ export function TenClipsForm() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(buildTenClipsBody(new FormData(event.currentTarget), source)),
       })
-      if (res.ok) {
-        setStatus({ kind: 'sent' })
-        return
-      }
-      setStatus({ kind: 'error', message: await leadFailureMessage(res) })
+      const reply = await readLeadReply(res)
+      setStatus(reply.saved ? { kind: 'sent' } : { kind: 'error', message: reply.message })
     } catch {
       setStatus({ kind: 'error', message: 'Could not reach us. Check your connection and try again.' })
     }
@@ -67,27 +64,27 @@ export function TenClipsForm() {
       <input type="hidden" name="offer" value={OFFER_ID} />
       <div>
         <label htmlFor="first_name" className={f.label}>Your name</label>
-        <input id="first_name" name="first_name" required autoComplete="given-name" className={f.field} />
+        <input id="first_name" name="first_name" maxLength={256} required autoComplete="given-name" className={f.field} />
       </div>
       <div>
         <label htmlFor="company" className={f.label}>Business name</label>
-        <input id="company" name="company" autoComplete="organization" className={f.field} />
+        <input id="company" name="company" maxLength={256} autoComplete="organization" className={f.field} />
       </div>
       <div>
         <label htmlFor="email" className={f.label}>Email</label>
-        <input id="email" name="email" type="email" required autoComplete="email" className={f.field} />
+        <input id="email" name="email" maxLength={256} type="email" required autoComplete="email" className={f.field} />
       </div>
       <div>
         <label htmlFor="phone" className={f.label}>Phone</label>
-        <input id="phone" name="phone" type="tel" autoComplete="tel" className={f.field} />
+        <input id="phone" name="phone" maxLength={256} type="tel" autoComplete="tel" className={f.field} />
       </div>
       <div className={f.wide}>
         <label htmlFor="website" className={f.label}>Your website (if you have one)</label>
-        <input id="website" name="website" inputMode="url" placeholder="yourbusiness.com.au" className={f.field} />
+        <input id="website" name="website" maxLength={256} inputMode="url" placeholder="yourbusiness.com.au" className={f.field} />
       </div>
       <div className={f.wide}>
         <label htmlFor="message" className={f.label}>Anything we should know?</label>
-        <textarea id="message" name="message" rows={3} className={f.field} />
+        <textarea id="message" name="message" maxLength={LEAD_MESSAGE_MAX} rows={3} className={f.field} />
       </div>
       <label className={`${f.wide} ${f.consent}`}>
         <input type="checkbox" name="marketing_consent" className={f.check} />

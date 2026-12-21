@@ -4,7 +4,7 @@ import '@/styles/public-tokens.css'
 
 import { useState, type FormEvent } from 'react'
 
-import { leadFailureMessage } from '@/lib/leads/lead-reply'
+import { readLeadReply } from '@/lib/leads/lead-reply'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -81,12 +81,13 @@ export function IntakeForm() {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(buildIntakeBody(new FormData(event.currentTarget), referrer)),
       })
-      if (res.ok) {
+      const reply = await readLeadReply(res)
+      if (reply.saved) {
         // Stays in 'sending' so the button cannot post the form twice while the next page loads.
         window.location.assign(THANKS_PATH)
         return
       }
-      setStatus({ kind: 'error', message: await leadFailureMessage(res) })
+      setStatus({ kind: 'error', message: reply.message })
     } catch {
       setStatus({ kind: 'error', message: 'Could not reach us. Check your connection and try again.' })
     }

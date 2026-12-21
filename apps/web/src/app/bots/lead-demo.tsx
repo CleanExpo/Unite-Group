@@ -5,7 +5,7 @@ import '@/styles/public-tokens.css'
 import { useRef, useState, type FormEvent } from 'react'
 
 import { trackSiteEvent } from '@/components/analytics/site-tracker'
-import { leadFailureMessage } from '@/lib/leads/lead-reply'
+import { readLeadReply } from '@/lib/leads/lead-reply'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
@@ -177,12 +177,13 @@ function DetailsForm({ initial, via, onSent }: { initial: Details; via: 'chat' |
           }),
         ),
       })
-      if (res.ok) {
+      const reply = await readLeadReply(res)
+      if (reply.saved) {
         trackSiteEvent(FUNNEL.leadCaptured.type, FUNNEL.leadCaptured.label)
         onSent()
         return
       }
-      setError(await leadFailureMessage(res))
+      setError(reply.message)
     } catch {
       setError('Could not reach us. Check your connection and try again.')
     } finally {

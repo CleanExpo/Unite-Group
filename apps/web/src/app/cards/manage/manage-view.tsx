@@ -122,46 +122,85 @@ function StaffPanel({ view, call }: { view: StaffView; call: (action: string, ex
   )
 }
 
-const subscribeNothing = () => () => {}
-const tokenFromFragment = () => new URLSearchParams(window.location.hash.slice(1)).get('k')
+/** The private link can change in an open tab: a new link pasted over an old one only changes the fragment. */
+const subscribeToFragment = (changed: () => void) => {
+  window.addEventListener('hashchange', changed)
+  return () => window.removeEventListener('hashchange', changed)
+}
+const tokenFromFragment = () => new URLSearchParams(window.location.hash.slice(1)).get('k') || null
+
+const TRY_AGAIN = 'Something went wrong. Please try again.'
+const TOO_MANY = 'Too many tries from your connection. Please wait a minute and try again.'
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
+const isStaff = (value: unknown) =>
+  isRecord(value) && typeof value.id === 'string' && typeof value.card_slug === 'string' && (value.status === 'active' || value.status === 'deactivated')
+
+/** The account in a reply, or null. A success status with anything else in it is not proof that a change was saved. */
+function readView(data: unknown): View | null {
+  if (!isRecord(data)) return null
+  if (data.role === 'owner' && isRecord(data.business) && Array.isArray(data.staff) && data.staff.every(isStaff)) return data as OwnerView
+  if (data.role === 'staff' && isStaff(data.card)) return data as StaffView
+  return null
+}
+
+/** The link's own refusals (400, 403, 404) say what to do. Any other failure is ours, so its text is never shown. */
+function refusalText(status: number, data: unknown): string {
+  if (status === 429) return TOO_MANY
+  const error = isRecord(data) ? data.error : undefined
+  return [400, 403, 404].includes(status) && typeof error === 'string' && error ? error : TRY_AGAIN
+}
 
 export function ManageView() {
-  const token = useSyncExternalStore(subscribeNothing, tokenFromFragment, () => undefined)
+  const token = useSyncExternalStore(subscribeToFragment, tokenFromFragment, () => undefined)
+  if (token === null) return <p className={m.note} role="alert">This page opens from your private link. Check your email, or ask the account owner for a new one.</p>
+  // One account per link: the key starts again for a new link, so one account's details never meet another's token.
+  return <ManageAccount key={token ?? ''} token={token} />
+}
+
+/** token is undefined only while the page is rendered on the server. */
+function ManageAccount({ token }: { token: string | undefined }) {
   const [view, setView] = useState<View | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [canRetry, setCanRetry] = useState(false)
   const messageRef = useRef<HTMLParagraphElement>(null)
   const [saving, setSaving] = useState(false)
+  const busy = useRef(false)
 
-  const call = useCallback(async (key: string, action: string, extra: Record<string, unknown> = {}) => {
+  const call = useCallback(async (action: string, extra: Record<string, unknown> = {}) => {
+    // One request at a time, with the forms locked: a second save, or typing during one, could be lost.
+    if (!token || busy.current) return
+    busy.current = true
     setSaving(true)
     setMessage(null)
     try {
       const res = await fetch('/api/cards/manage', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: key, action, ...extra }),
+        body: JSON.stringify({ token, action, ...extra }),
       })
-      const data = (await res.json().catch(() => null)) as (View & { error?: string }) | null
-      if (!res.ok || !data) {
-        setMessage(data?.error ?? 'Something went wrong. Please try again.')
+      const data: unknown = await res.json().catch(() => null)
+      const next = res.status === 200 ? readView(data) : null
+      if (!next) {
+        setMessage(refusalText(res.status, data))
         // Only a temporary failure: pressing again cannot help a link that is not valid.
         setCanRetry(res.ok || res.status === 429 || res.status >= 500)
         return
       }
-      setView(data)
+      setView(next)
       if (action !== 'load') setMessage('Saved.')
     } catch {
       setMessage('Could not reach us. Check your connection and try again.')
       setCanRetry(true)
     } finally {
+      busy.current = false
       setSaving(false)
     }
-  }, [])
+  }, [token])
 
   useEffect(() => {
-    if (token) void call(token, 'load')
-  }, [call, token])
+    void call('load')
+  }, [call])
 
   // The buttons sit below the message, so on a phone the answer to a save would appear off screen. A new staff link is
   // the exception: it appears beside its button and is shown only once, so the page stays there.
@@ -171,19 +210,20 @@ export function ManageView() {
     if (answered && !showsNewLink) messageRef.current?.scrollIntoView({ block: 'center' })
   }, [answered, showsNewLink])
 
-  if (token === null) return <p className={m.note} role="alert">This page opens from your private link. Check your email, or ask the account owner for a new one.</p>
-
-  const act = (action: string, extra: Record<string, unknown>) => {
-    if (token) void call(token, action, extra)
-  }
+  const act = (action: string, extra: Record<string, unknown>) => void call(action, extra)
   return (
     <div className={m.panel} aria-busy={saving}>
       {message ? <p ref={messageRef} className={m.message} role="status">{message}</p> : null}
       {!view && message && canRetry ? (
         <button type="button" className={m.primary} disabled={saving} onClick={() => act('load', {})}>Try again</button>
       ) : null}
-      {view?.role === 'owner' ? <OwnerPanel key={JSON.stringify(view.business)} view={view} call={act} /> : null}
-      {view?.role === 'staff' ? <StaffPanel key={JSON.stringify(view.card)} view={view} call={act} /> : null}
+      {view ? (
+        <fieldset className={m.lock} disabled={saving}>
+          {view.role === 'owner'
+            ? <OwnerPanel key={JSON.stringify(view.business)} view={view} call={act} />
+            : <StaffPanel key={JSON.stringify(view.card)} view={view} call={act} />}
+        </fieldset>
+      ) : null}
       {!view && !message ? <p className={m.note}>Opening your card&hellip;</p> : null}
     </div>
   )

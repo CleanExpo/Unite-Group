@@ -1,9 +1,13 @@
-// The one owner of what a visitor reads when POST /api/leads refuses or fails (UNI-4176). Every public form that posts a
-// lead calls this. Allow-list: only the refusals below, which the visitor can act on, are explained. Any other reply is
-// our fault, so the visitor gets plain words and never the server's own text.
+// The one reader of a reply from POST /api/leads (UNI-4176). Every public form that posts a lead calls this, so whether
+// a lead was saved, and what the visitor is told, is decided in one place. Allow-list: only a 201 with a lead id is a
+// receipt, and only the refusals below, which the visitor can act on, are explained. The server's own text is never shown.
 
-export const LEAD_NOT_SAVED = 'Something went wrong on our side and your details were not saved. Please try again.'
+/** A stored lead can still answer 500 (the store's reply was lost), so this never says the details were not saved. */
+export const LEAD_UNCONFIRMED = 'Something went wrong on our side, so we cannot be sure your details were saved. Please try again.'
 const TOO_MANY = 'Too many requests from your connection, so your details were not saved. Please wait a minute and try again.'
+
+/** The route stores 4,000 characters of message and cuts off the rest. This leaves room for the lines a form adds. */
+export const LEAD_MESSAGE_MAX = 3500
 
 /** Server refusal -> what the visitor reads. The keys are the exact 400 messages of src/app/api/leads/route.ts. */
 const VISITOR_CAN_FIX = new Map([
@@ -12,9 +16,12 @@ const VISITOR_CAN_FIX = new Map([
   ['Please agree that we may contact you about your website', 'Please agree that we may contact you about your website.'],
 ])
 
-export async function leadFailureMessage(res: Response): Promise<string> {
-  if (res.status === 429) return TOO_MANY
-  if (res.status !== 400) return LEAD_NOT_SAVED
-  const data = (await res.json().catch(() => null)) as { error?: string } | null
-  return VISITOR_CAN_FIX.get(data?.error ?? '') ?? LEAD_NOT_SAVED
+export type LeadReply = { saved: true } | { saved: false; message: string }
+
+export async function readLeadReply(res: Response): Promise<LeadReply> {
+  if (res.status === 429) return { saved: false, message: TOO_MANY }
+  const data = (await res.json().catch(() => null)) as { id?: unknown; error?: unknown } | null
+  if (res.status === 201 && typeof data?.id === 'string' && data.id) return { saved: true }
+  const refusal = res.status === 400 ? VISITOR_CAN_FIX.get(String(data?.error)) : undefined
+  return { saved: false, message: refusal ?? LEAD_UNCONFIRMED }
 }
