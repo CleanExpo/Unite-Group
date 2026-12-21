@@ -71,7 +71,7 @@ test('J1 visitor unexpected: an outage says so, keeps the answers and works on r
   await send.click()
   expect((await failed).status()).toBeGreaterThanOrEqual(500)
   const alert = page.locator('main form').getByRole('alert')
-  await expect(alert).toContainText(/not saved/)
+  await expect(alert).toContainText(/cannot be sure your details were saved/)
   await expect(alert).not.toContainText(SERVER_WORDS)
   await expect(page.getByLabel('What do you sell or offer?')).toHaveValue('Coffee and lunches')
   await evidence(page, `J1-visitor-${info.project.name}-unexpected`)
@@ -144,7 +144,7 @@ test('J2 visitor invalid: each form refuses bad details in plain words', async (
   }
 })
 
-test('J2 visitor unexpected: in an outage each form says the details were not saved', async ({ page, store, unique }, info) => {
+test('J2 visitor unexpected: in an outage each form says so, keeps the answers and works on retry', async ({ page, store, unique }, info) => {
   for (const f of FORMS) {
     await test.step(f.path, async () => {
       const email = `j2u-${unique}${f.path.replace(/\W/g, '')}@example.test`
@@ -158,7 +158,7 @@ test('J2 visitor unexpected: in an outage each form says the details were not sa
       const alert = form.getByRole('alert')
       await expect(alert).toBeVisible()
       if (f.path === '/contact') await evidence(page, `J2-visitor-${info.project.name}-unexpected`)
-      await expect.soft(alert, f.path).toContainText(/not saved/)
+      await expect.soft(alert, f.path).toContainText(/cannot be sure your details were saved/)
       await expect.soft(alert, f.path).not.toContainText(SERVER_WORDS)
       await expect(form.getByLabel('Your name')).toHaveValue('Alex')
       await store.heal(email)
@@ -167,6 +167,27 @@ test('J2 visitor unexpected: in an outage each form says the details were not sa
       expect(await store.rows('crm_leads', (r) => r.email === email)).toHaveLength(1)
     })
   }
+})
+
+test('J2 visitor happy: the bots page details form stores one lead', async ({ page, store, unique }) => {
+  const email = `j2b-${unique}@example.test`
+  // The chat model is not part of this journey, so its answer is the one the page gets when the demo is unavailable.
+  await page.route('**/api/bots/lead-chat', (route) => route.fulfill({ status: 503, json: { error: 'The demo is busy. Leave your details instead.', fallback: 'form' } }))
+  await page.goto('/bots')
+  const chat = page.locator('form', { has: page.getByRole('button', { name: 'Send', exact: true }) })
+  await chat.evaluate((el) => { el.dataset.journey = 'chat' })
+  await formReady(page, 'form[data-journey="chat"]')
+  await chat.getByRole('textbox').fill('I need help with missed calls')
+  await chat.getByRole('button', { name: 'Send', exact: true }).click()
+  const form = page.locator('[data-bots-demo="form"] form')
+  await form.getByLabel('Your name').fill('Alex Example')
+  await form.getByLabel('Email').fill(email)
+  await form.getByLabel(/may contact me about my enquiry/).check()
+  await form.getByRole('button', { name: 'Send my details' }).dblclick()
+  await expect(page.locator('[data-bots-demo="sent"]')).toBeVisible()
+  const rows = await store.rows('crm_leads', (r) => r.email === email)
+  expect(rows).toHaveLength(1)
+  expect(rows[0]).toMatchObject({ first_name: 'Alex', last_name: 'Example', marketing_consent: false })
 })
 
 async function seedCard(store: import('./helpers').Store, slug: string) {

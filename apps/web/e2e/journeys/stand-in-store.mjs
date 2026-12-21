@@ -73,15 +73,27 @@ http.createServer(async (req, res) => {
     res.end(JSON.stringify(body))
   }
   if (req.method === 'OPTIONS') return send(200, {})
-  const body = raw ? JSON.parse(raw) : null
+  let body = null
+  try {
+    if (raw) body = JSON.parse(raw)
+  } catch {
+    return send(400, { code: 'STANDIN', message: 'body is not JSON' })
+  }
 
   if (url.pathname === '/__health') return send(200, { ok: true })
   if (url.pathname === '/__rows') return send(200, tables[url.searchParams.get('table')] ?? [])
+  if (url.pathname === '/__seed' && !tables[body?.table]) return send(400, { code: 'STANDIN', message: 'no such table' })
+  // A short or missing marker would match other requests and break journeys that are nothing to do with it.
+  if (['/__fail', '/__heal'].includes(url.pathname) && !(typeof body?.match === 'string' && body.match.length >= 8)) {
+    return send(400, { code: 'STANDIN', message: 'match must be a marker of 8 or more characters' })
+  }
   if (url.pathname === '/__seed') { tables[body.table].push(body.row); return send(200, { ok: true }) }
   if (url.pathname === '/__fail') { failing.add(body.match); return send(200, { ok: true }) }
   if (url.pathname === '/__heal') { failing.delete(body.match); return send(200, { ok: true }) }
 
-  const seen = `${decodeURIComponent(req.url)}\n${raw}`
+  let address = req.url
+  try { address = decodeURIComponent(address) } catch { /* not a valid escape: match it as sent */ }
+  const seen = `${address}\n${raw}`
   if ([...failing].some((marker) => seen.includes(marker))) return send(503, { message: 'stand-in outage' })
 
   if (url.pathname === '/auth/v1/token') return send(400, { code: 400, error_code: 'invalid_credentials', msg: 'Invalid login credentials' })
@@ -106,12 +118,12 @@ http.createServer(async (req, res) => {
     if (req.method === 'PATCH') return reply(200, filterRows(tables[name], url.searchParams).map((r) => Object.assign(r, body)))
     if (req.method === 'POST') {
       const now = new Date().toISOString()
-      const row = { id: randomUUID(), created_at: now, captured_at: now, ...(Array.isArray(body) ? body[0] : body) }
-      if (name === 'card_order_intakes' && tables[name].some((r) => r.order_id === row.order_id)) {
+      const rows = [body].flat().map((r) => ({ id: randomUUID(), created_at: now, captured_at: now, ...r }))
+      if (name === 'card_order_intakes' && rows.some((n) => tables[name].some((r) => r.order_id === n.order_id))) {
         return send(409, { code: '23505', message: 'duplicate key value violates unique constraint' })
       }
-      tables[name].push(row)
-      return reply(201, [row])
+      tables[name].push(...rows)
+      return reply(201, rows)
     }
   } catch (err) {
     return send(400, { code: 'STANDIN', message: err.message })

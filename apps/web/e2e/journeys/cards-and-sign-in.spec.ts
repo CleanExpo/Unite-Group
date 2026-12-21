@@ -102,9 +102,8 @@ async function seedAccount(store: Store) {
   return { ownerToken, staffToken, accountId, slug }
 }
 
-/** The page reads its key from the fragment once, so a second link in the same tab needs a fresh load. */
+/** A second link in the same tab only changes the fragment, as when a person pastes a new link over an old one. */
 async function openLink(page: Page, token: string) {
-  await page.goto('about:blank')
   await page.goto(`/cards/manage#k=${token}`)
 }
 
@@ -120,9 +119,9 @@ test('J5 owner happy: a business change is saved and reaches the staff card; a n
   await expect.soft(saved, 'the owner can see that it saved').toBeInViewport()
   await page.reload()
   await expect(page.getByLabel('Phone')).toHaveValue('07 5550 9876')
+  await evidence(page, `J5-owner-${info.project.name}-happy`) // before a new link is on screen: it is a private key
   await page.getByRole('button', { name: 'Replace link' }).click()
   const issued = await page.locator('[data-issued-link] code').innerText()
-  await evidence(page, `J5-owner-${info.project.name}-happy`)
 
   await openLink(page, a.staffToken)
   await expect(page.getByRole('status')).toContainText('This link is not valid')
@@ -238,7 +237,6 @@ test.describe('sign-in against the stand-in', () => {
 })
 
 test('J6 founder unexpected: when sign-in cannot be reached, the page says so in plain words', async ({ page }, info) => {
-  test.fail(true, 'UNI-4178: the page shows the browser text "Failed to fetch"')
   await page.goto('/auth/login?redirectTo=%2Ffounder%2Fcommand-centre')
   await page.getByRole('button', { name: 'Use email instead' }).click()
   await page.getByLabel('Email').fill('nobody@example.test')
@@ -250,6 +248,8 @@ test('J6 founder unexpected: when sign-in cannot be reached, the page says so in
   await expect(page.locator('button[type="submit"]')).toBeEnabled()
   await evidence(page, `J6-founder-${info.project.name}-unexpected`)
   await expect(page.locator('form')).not.toContainText(SERVER_WORDS)
+  // Marked here, not at the top, so any other fault above still fails the test.
+  test.fail(true, 'UNI-4178: the page shows the browser text "Failed to fetch"')
   await expect(page.getByText('Failed to fetch')).toHaveCount(0)
 })
 

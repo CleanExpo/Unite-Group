@@ -3,6 +3,7 @@ import path from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 
 import { VISUAL_ENV } from '../../playwright.visual.config'
+import { isolatedEnv, refuseEnvFiles } from './isolated-env'
 
 /**
  * Whole customer journeys on desktop, tablet and phone (UNI-4175, full-journey-audit skill).
@@ -19,6 +20,7 @@ const WEB_PORT = 3017 // 3013 visual, 3014 card
 const FAKE_KEY = 'fake-test-key-'.padEnd(60, 'x') // passes the env-guard length floor; not a real key
 const APP_DIR = path.resolve(__dirname, '../..')
 const build = process.env.JOURNEYS_SKIP_BUILD === '1' ? '' : 'pnpm run build && '
+refuseEnvFiles(APP_DIR)
 const reuseExistingServer = process.env.JOURNEYS_REUSE === '1'
 
 export default defineConfig({
@@ -43,23 +45,23 @@ export default defineConfig({
       command: 'node e2e/journeys/stand-in-store.mjs',
       cwd: APP_DIR,
       url: `http://127.0.0.1:${STORE_PORT}/__health`,
-      env: { STAND_IN_PORT: String(STORE_PORT) },
+      env: isolatedEnv(process.env, { STAND_IN_PORT: String(STORE_PORT) }),
       reuseExistingServer,
       timeout: 15_000,
     },
     {
-      command: `${build}pnpm exec next start -p ${WEB_PORT}`,
+      command: `${build}pnpm exec next start -H 127.0.0.1 -p ${WEB_PORT}`,
       cwd: APP_DIR,
       url: `http://localhost:${WEB_PORT}/contact`,
       reuseExistingServer,
       timeout: 900_000,
-      env: {
+      env: isolatedEnv(process.env, {
         ...VISUAL_ENV, // placeholder build env, never live secrets
         NEXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${STORE_PORT}`,
         NEXT_PUBLIC_SUPABASE_ANON_KEY: FAKE_KEY,
         SUPABASE_SERVICE_ROLE_KEY: FAKE_KEY,
         CARD_ENQUIRY_RECEIPT_ENABLED: '1',
-      },
+      }),
     },
   ],
 })
