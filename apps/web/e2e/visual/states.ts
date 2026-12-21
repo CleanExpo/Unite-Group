@@ -1,5 +1,7 @@
 import type { Locator, Page } from '@playwright/test'
 
+import { LEAD_UNCONFIRMED } from '../../src/lib/leads/lead-reply'
+
 /**
  * The fixed state list for /cards/order (See-Pick-Tweak, UNI-2996).
  *
@@ -126,8 +128,9 @@ export const STATES: State[] = [
       ctl.answer(500, { error: 'Fixture error: nothing was sent.' })
       await fillRequired(page)
       await submit(page).click()
+      // The visitor reads our own wording, never the server's text (UNI-4176).
       // Next's route announcer is also role="alert" once it mounts; match the form's own one.
-      await page.getByRole('alert').filter({ hasText: 'Fixture error: nothing was sent.' }).waitFor()
+      await page.getByRole('alert').filter({ hasText: LEAD_UNCONFIRMED }).waitFor()
       await page.mouse.move(1, 1)
     },
   },
@@ -135,7 +138,8 @@ export const STATES: State[] = [
     id: 'form-sent',
     kind: 'form',
     setup: async (page, ctl) => {
-      ctl.answer(200, { ok: true })
+      // What src/app/api/leads/route.ts answers for a stored lead; anything else is not a receipt.
+      ctl.answer(201, { id: 'fixture-lead' })
       await fillRequired(page)
       await submit(page).click()
       await page.getByRole('status').waitFor()
