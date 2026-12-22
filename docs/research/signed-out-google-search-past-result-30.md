@@ -2,9 +2,6 @@
 
 > **Status:** research record, 17/12/2026, for [UNI-4065](https://linear.app/unite-group/issue/UNI-4065/record-the-signed-out-google-search-wall-past-result-30). This note changes no product, subscription, or hostname. The operating limit is in the rank-tracker agent: do not read signed-out Google results past position 30, and do not treat a vendor rank of 31–100 as a live movement after 16/12/2026.
 
-
-Oldest open founder decision: **F2, 164 days** — “Click Connect Google in the CRM Integrations panel”, opened 06/07/2026. It blocks UNI-2329 and the founder half of UNI-2344.
-
 Source video: [Google Just Broke The Entire SEO Industry Overnight](https://www.youtube.com/watch?v=ESYUKlZw0C0) (Income Stream Surfers, 8:06). The useful claims are the live incognito test, the Semrush and DataForSEO statements, and the Gemini grounding price. The motive (“Google is herding everyone onto Grounding”) and “Google Ads API is completely free” are the creator’s inference, not a Google announcement. The channel is selling a Skool course in the same video.
 
 ## What is known
