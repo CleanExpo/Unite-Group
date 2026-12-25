@@ -42,6 +42,20 @@ export const PHOTO_OPTIONS = [
   'No, I need help with photos',
 ] as const
 
+/** Google can judge a whole site by its past, so we ask about a drop before planning any new pages. */
+export const GOOGLE_TRAFFIC_OPTIONS = [
+  'No, it has been steady',
+  'Yes, it has dropped',
+  'I do not have a website yet',
+  'Not sure',
+] as const
+
+export const PAST_SEO_OPTIONS = [
+  'No',
+  'Yes',
+  'Not sure',
+] as const
+
 export const BUDGET_BANDS = [
   'Under A$2,000',
   'A$2,000 to A$5,000',

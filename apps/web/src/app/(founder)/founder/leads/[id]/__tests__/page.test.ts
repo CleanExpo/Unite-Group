@@ -53,6 +53,24 @@ describe('authenticated enquiry view', () => {
     expect(html).not.toContain('<script>')
   })
 
+  it('shows the Google answers for a website intake, escaped, and says when one was not given', async () => {
+    const lead = (await mocks.maybeSingle()).data
+    mocks.maybeSingle.mockResolvedValue({ data: { ...lead, additional_data: { intake: {
+      ideal_customer: '<b>Homeowners in Ipswich</b>', google_traffic: 'Yes, it has dropped', past_seo: 7 } } }, error: null })
+    const html = renderToStaticMarkup(await page())
+    expect(mocks.select).toHaveBeenCalledWith(expect.stringContaining('additional_data'))
+    expect(html).toContain('&lt;b&gt;Homeowners in Ipswich&lt;/b&gt;')
+    expect(html).toContain('Yes, it has dropped')
+    expect(html).toMatch(/Recent jobs<\/dt><dd[^>]*>Not given/)
+    expect(html).toMatch(/paid links added before\?<\/dt><dd[^>]*>Not given/)
+  })
+
+  it.each([[null], [{}], [{ intake: 'text' }]])('adds no Google rows to other enquiries (%j)', async (additional_data) => {
+    const lead = (await mocks.maybeSingle()).data
+    mocks.maybeSingle.mockResolvedValue({ data: { ...lead, additional_data }, error: null })
+    expect(renderToStaticMarkup(await page())).not.toContain('Ideal customer')
+  })
+
   it('distinguishes missing records from failed reads without exposing provider errors', async () => {
     mocks.maybeSingle.mockResolvedValue({ data: null, error: null })
     await expect(page()).rejects.toThrow('not-found')

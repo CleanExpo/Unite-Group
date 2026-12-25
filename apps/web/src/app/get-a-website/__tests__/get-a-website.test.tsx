@@ -10,7 +10,7 @@ import GetAWebsitePage, { metadata } from '../page'
 import GetAWebsiteThanksPage, { metadata as thanksMetadata } from '../thanks/page'
 import { BookCall } from '../book-call'
 import { buildIntakeBody } from '../intake-form'
-import { BOOKING_URL, BUDGET_BANDS, CALL_TIMES, HERO_IMAGE, PHOTO_OPTIONS, STEPS, TIMELINES, type ImageSlot } from '../offer'
+import { BOOKING_URL, BUDGET_BANDS, CALL_TIMES, GOOGLE_TRAFFIC_OPTIONS, HERO_IMAGE, PAST_SEO_OPTIONS, PHOTO_OPTIONS, STEPS, TIMELINES, type ImageSlot } from '../offer'
 import { SlotImage } from '../slot-image'
 
 const html = renderToStaticMarkup(createElement(GetAWebsitePage))
@@ -28,12 +28,38 @@ function formWith(values: Record<string, string>) {
 
 describe('/get-a-website', () => {
   it('asks every question in the brief, including consent', () => {
-    for (const name of ['first_name', 'company', 'email', 'phone', 'current_site', 'services', 'goals', 'photos', 'photos_link', 'socials', 'budget_band', 'timeline', 'call_time', 'contact_consent', 'marketing_consent']) {
+    for (const name of ['first_name', 'company', 'email', 'phone', 'current_site', 'services', 'goals', 'photos', 'photos_link', 'socials', 'ideal_customer', 'recent_jobs', 'google_traffic', 'past_seo', 'budget_band', 'timeline', 'call_time', 'contact_consent', 'marketing_consent']) {
       expect(html).toContain(`name="${name}"`)
     }
-    for (const option of [...PHOTO_OPTIONS, ...BUDGET_BANDS, ...TIMELINES]) expect(words(html)).toContain(option)
+    for (const option of [...PHOTO_OPTIONS, ...GOOGLE_TRAFFIC_OPTIONS, ...PAST_SEO_OPTIONS, ...BUDGET_BANDS, ...TIMELINES]) expect(words(html)).toContain(option)
     for (const step of STEPS) expect(words(html)).toContain(step.title)
     expect(html).toContain('data-collection-notice="website-intake"')
+  })
+
+  it('never makes a Google question block the form', () => {
+    for (const name of ['ideal_customer', 'recent_jobs', 'google_traffic', 'past_seo']) {
+      const tag = html.match(new RegExp(`<(?:select|textarea)[^>]*name="${name}"[^>]*>`))?.[0]
+      expect(tag).toBeDefined()
+      expect(tag).not.toContain('required')
+    }
+    expect(html.match(/<select[^>]*name="budget_band"[^>]*>/)?.[0]).toContain('required')
+  })
+
+  it('asks for the type of job and a price range, not details that identify a customer', () => {
+    const label = html.match(/<label[^>]*for="recent_jobs"[^>]*>([^<]*)/)?.[1]
+    const tag = html.match(/<textarea[^>]*name="recent_jobs"[^>]*>/)?.[0]
+    expect(label).toBe('What kinds of jobs have you done recently, and at roughly what price? (optional)')
+    expect(tag).toContain('Please leave out suburbs, names and anything a customer told you.')
+    expect(tag).not.toMatch(/which suburb|what the customer asked/i)
+  })
+
+  // Phill 26/10/2026 (UNI-3034): no restoration or own-business content on the public Unite-Group website.
+  it('shows no restoration or own-business wording on the page, the thanks page or in their metadata', () => {
+    const banned = /restor|disaster|carsi|nrpg|synthex|trade\s*hall|training|water[\s-]*damage|flood|mould|dry[\s-]*out/i
+    const thanks = renderToStaticMarkup(createElement(GetAWebsiteThanksPage))
+    for (const text of [html, thanks, JSON.stringify([metadata, thanksMetadata])]) expect(text).not.toMatch(banned)
+    expect('Homeowners with a flooded room').toMatch(banned)
+    expect('Carpet water damage dry-out').toMatch(banned)
   })
 
   it('requires contact consent and leaves both consent boxes unticked', () => {
@@ -78,6 +104,10 @@ describe('/get-a-website', () => {
       photos: PHOTO_OPTIONS[0],
       photos_link: 'https://example.com/photos',
       socials: 'instagram.com/samplecafe',
+      ideal_customer: 'Office workers nearby',
+      recent_jobs: 'Catered a lunch for 40',
+      google_traffic: GOOGLE_TRAFFIC_OPTIONS[1],
+      past_seo: PAST_SEO_OPTIONS[2],
       budget_band: BUDGET_BANDS[4],
       timeline: TIMELINES[3],
       call_time: CALL_TIMES[0],
@@ -96,6 +126,10 @@ describe('/get-a-website', () => {
       photos: PHOTO_OPTIONS[0],
       photos_link: 'https://example.com/photos',
       socials: 'instagram.com/samplecafe',
+      ideal_customer: 'Office workers nearby',
+      recent_jobs: 'Catered a lunch for 40',
+      google_traffic: 'Yes, it has dropped',
+      past_seo: 'Not sure',
       budget_band: BUDGET_BANDS[4],
       timeline: TIMELINES[3],
       call_time: CALL_TIMES[0],
@@ -116,7 +150,8 @@ describe('/get-a-website', () => {
     const long = (n: number) => 'x'.repeat(n)
     const body = buildIntakeBody(formWith({
       current_site: long(256), services: long(1500), goals: long(1500), photos: PHOTO_OPTIONS[1],
-      photos_link: long(256), socials: long(256), budget_band: BUDGET_BANDS[2], timeline: TIMELINES[1], call_time: CALL_TIMES[3],
+      photos_link: long(256), socials: long(256), ideal_customer: long(500), recent_jobs: long(1500),
+      google_traffic: GOOGLE_TRAFFIC_OPTIONS[2], past_seo: PAST_SEO_OPTIONS[2], budget_band: BUDGET_BANDS[2], timeline: TIMELINES[1], call_time: CALL_TIMES[3],
     }), null)
     expect(body.message.length).toBeLessThanOrEqual(4000)
   })
