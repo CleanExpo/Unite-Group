@@ -1,6 +1,6 @@
 # Search-ready intake
 
-What to know before anyone plans a page. Record each answer as a row in `site.md` with its source; an unanswered one goes to `_gaps.md`. The website questionnaire at `/get-a-website` asks the client for the starred ones.
+What to know before anyone plans a page. Record each answer as a row in `site.md` with its source; an unanswered one goes to `_gaps.md`. The website questionnaire at `/get-a-website` starts the starred ones, but its four questions are optional. Still ask the client for the date of any drop, who did past SEO work and when, and permission to use each job and photo.
 
 | Key | Question |
 |---|---|
