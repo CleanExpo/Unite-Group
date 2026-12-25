@@ -148,8 +148,8 @@ export function IntakeForm() {
         <textarea id="ideal_customer" name="ideal_customer" rows={2} maxLength={500} placeholder="Homeowners in Ipswich with a flooded room who need help today" className={f.field} />
       </div>
       <div className={f.wide}>
-        <label htmlFor="recent_jobs" className={f.label}>Tell us about two or three recent jobs (optional)</label>
-        <textarea id="recent_jobs" name="recent_jobs" rows={3} maxLength={1500} placeholder="What you did, which suburb, the price, and what the customer asked. Please leave out names, street addresses and anything else that identifies a customer." className={f.field} />
+        <label htmlFor="recent_jobs" className={f.label}>What kinds of jobs have you done recently, and at roughly what price? (optional)</label>
+        <textarea id="recent_jobs" name="recent_jobs" rows={3} maxLength={1500} placeholder="Carpet water damage dry-out, A$1,000 to A$2,000. Please leave out suburbs, names and anything a customer told you." className={f.field} />
       </div>
       <Choice optional name="google_traffic" label="Have visits from Google dropped this year?" options={GOOGLE_TRAFFIC_OPTIONS} />
       <Choice optional name="past_seo" label="Has anyone added bulk pages, AI articles or paid links to your site?" options={PAST_SEO_OPTIONS} />

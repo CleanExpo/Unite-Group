@@ -45,6 +45,14 @@ describe('/get-a-website', () => {
     expect(html.match(/<select[^>]*name="budget_band"[^>]*>/)?.[0]).toContain('required')
   })
 
+  it('asks for the type of job and a price range, not details that identify a customer', () => {
+    const label = html.match(/<label[^>]*for="recent_jobs"[^>]*>([^<]*)/)?.[1]
+    const tag = html.match(/<textarea[^>]*name="recent_jobs"[^>]*>/)?.[0]
+    expect(label).toBe('What kinds of jobs have you done recently, and at roughly what price? (optional)')
+    expect(tag).toContain('Please leave out suburbs, names and anything a customer told you.')
+    expect(tag).not.toMatch(/which suburb|what the customer asked/i)
+  })
+
   it('requires contact consent and leaves both consent boxes unticked', () => {
     const contact = html.match(/<input[^>]*name="contact_consent"[^>]*>/)?.[0] ?? ''
     const marketing = html.match(/<input[^>]*name="marketing_consent"[^>]*>/)?.[0] ?? ''
