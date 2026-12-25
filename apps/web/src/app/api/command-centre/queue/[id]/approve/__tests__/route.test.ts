@@ -110,6 +110,16 @@ describe('POST /api/command-centre/queue/[id]/approve', () => {
     expect(applyApproval).toHaveBeenCalled()
   })
 
+  it('lets a queued task be approved again, which is how a held approval is saved', async () => {
+    vi.mocked(getUser).mockResolvedValue({ id: 'user-1' } as never)
+    vi.mocked(getTaskById).mockResolvedValue({ id: 'task-1', status: 'queued' } as never)
+    const res = await POST(req({ decision: 'approve' }), params)
+    expect(res.status).toBe(201)
+    expect(applyApproval).toHaveBeenCalledWith(
+      expect.objectContaining({ taskId: 'task-1', decision: 'approve', expectedStatus: 'queued' }),
+    )
+  })
+
   it.each(['done', 'failed', 'running', 'blocked'])(
     'REJECTS approving a %s task back to queued (UNI-2417 resurrection guard)',
     async (status) => {

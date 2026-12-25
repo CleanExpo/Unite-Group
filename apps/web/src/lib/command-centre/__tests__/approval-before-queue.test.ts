@@ -181,7 +181,10 @@ describe('decisions that race', () => {
     await settle(decide('approve', 'awaiting_approval'))
 
     expect((await decide('reject', 'awaiting_approval')).conflict).toBe(true)
+    // Also when it was made on the current status: queued to failed is not an approval move.
+    expect((await decide('reject', 'queued')).conflict).toBe(true)
     expect(approvals()).toHaveLength(0)
+    expect(task().status).toBe('queued')
     expect(await claim()).toBeNull()
   })
 

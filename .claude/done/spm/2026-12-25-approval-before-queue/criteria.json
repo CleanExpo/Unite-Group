@@ -15,7 +15,7 @@
     {
       "id": "C3",
       "text": "AC-4: delivery approval files are unchanged and the command-centre library tests pass.",
-      "recipe": "export PATH=\"$HOME/.nvm/versions/node/v24.14.1/bin:$PATH\" && git diff --quiet e50910bf918418f403b843a0a023d140a0d7de83 HEAD -- apps/web/src/lib/command-centre/delivery-store.ts apps/web/src/lib/command-centre/delivery-prepare.ts && cd apps/web && node node_modules/vitest/vitest.mjs run src/lib/command-centre",
+      "recipe": "export PATH=\"$HOME/.nvm/versions/node/v24.14.1/bin:$PATH\" && git diff --quiet origin/main...HEAD -- apps/web/src/lib/command-centre/delivery-store.ts apps/web/src/lib/command-centre/delivery-prepare.ts && cd apps/web && node node_modules/vitest/vitest.mjs run src/lib/command-centre",
       "timeout": 900
     },
     {
@@ -39,7 +39,7 @@
     {
       "id": "C7",
       "text": "AC-6: no migration, no dependency change and no software hand-off file is in the change.",
-      "recipe": "git diff --quiet e50910bf918418f403b843a0a023d140a0d7de83 HEAD -- apps/web/supabase supabase apps/web/package.json apps/web/pnpm-lock.yaml apps/web/src/lib/command-centre/lanes",
+      "recipe": "git diff --quiet origin/main...HEAD -- apps/web/supabase supabase apps/web/package.json apps/web/pnpm-lock.yaml apps/web/src/lib/command-centre/lanes",
       "timeout": 60
     },
     {

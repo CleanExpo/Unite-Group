@@ -487,7 +487,8 @@ export function QueueBoard() {
           (a, b) => (Date.parse(b.updated_at) > Date.parse(a.updated_at) ? b : a),
           group.items[0]!,
         )
-        const shown = group.items.slice(0, DECK_LIST_CAP)
+        // A held task needs its repeat button, so the lane limit never hides one.
+        const shown = group.items.filter((task, i) => i < DECK_LIST_CAP || task.approvalState?.state === 'held')
         return (
         <DeckDetails
           key={group.status}

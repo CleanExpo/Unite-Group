@@ -63,6 +63,16 @@ describe('QueueBoard approval state', () => {
     expect(lane.queryByRole('button', { name: /again/ })).toBeNull()
   })
 
+  it('shows every held task, past the lane limit, so each can be approved again', async () => {
+    const saved = Array.from({ length: 9 }, (_, n) => ({ ...task, id: `saved-${n}`, title: `Saved ${n}`, approvalState: { state: 'saved', decision: 'approve' } }))
+    const held = ['held-1', 'held-2'].map((id) => ({ ...task, id, title: id, approvalState: { state: 'held', decision: 'approve' } }))
+    vi.spyOn(global, 'fetch').mockResolvedValue(response({ tasks: [...saved, ...held] }))
+    render(<QueueBoard />)
+    const lane = await openLane('queued')
+    expect(lane.getAllByRole('button', { name: 'Approve again' })).toHaveLength(2)
+    expect(lane.queryByText('Saved 8')).toBeNull()
+  })
+
   it('after a failed save, keeps the message and shows the held row with a working repeat button', async () => {
     let moved = false
     const message = 'The task is approved, but the approval record did not save.'
