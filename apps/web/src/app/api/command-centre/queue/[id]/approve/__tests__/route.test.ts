@@ -12,6 +12,7 @@ vi.mock('@/lib/command-centre/approvals', () => ({
 import { getUser } from '@/lib/supabase/server'
 import { getTaskById } from '@/lib/command-centre/tasks'
 import { applyApproval } from '@/lib/command-centre/approvals'
+import { ApprovalSaveError } from '@/lib/command-centre/approval-decision'
 import { POST } from '../route'
 
 const params = { params: Promise.resolve({ id: 'task-1' }) }
@@ -51,6 +52,29 @@ describe('POST /api/command-centre/queue/[id]/approve', () => {
     expect(res.status).toBe(201)
     const body = await res.json()
     expect(body.decision).toBe('approve')
+  })
+
+  it.each([
+    ['approve', true, /will not start until you approve it again/],
+    ['reject', true, /repeat the same decision/i],
+    ['reject', false, /was not applied/],
+  ])('tells the founder what happened when a record does not save: %s, applied %s', async (decision, applied, message) => {
+    vi.mocked(getUser).mockResolvedValue({ id: 'user-1' } as never)
+    vi.mocked(getTaskById).mockResolvedValue({ id: 'task-1', status: 'awaiting_approval' } as never)
+    vi.mocked(applyApproval).mockRejectedValueOnce(
+      new ApprovalSaveError('task-1', 'decision-1', 'approval', applied, new Error('private database detail')),
+    )
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const res = await POST(req({ decision }), params)
+    const body = await res.json()
+    expect(res.status).toBe(500)
+    expect(body.code).toBe('decision_not_saved')
+    expect(body.error).toMatch(message)
+    expect(JSON.stringify(body)).not.toContain('private database detail')
+    expect(logged).toHaveBeenCalledWith(
+      expect.anything(), expect.anything(), { taskId: 'task-1', decisionId: 'decision-1', copy: 'approval' },
+    )
+    logged.mockRestore()
   })
 
   it.each(['approve', 'reject', 'edit', 'defer'])(

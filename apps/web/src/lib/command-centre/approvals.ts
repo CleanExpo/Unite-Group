@@ -8,21 +8,35 @@
 // created lazily inside each accessor (matching tasks.ts). All rows are
 // founder-scoped by RLS (founder_id = auth.uid()).
 
+import { randomUUID } from 'node:crypto'
 import { createClient } from '@/lib/supabase/server'
 import {
   appendTaskEvent,
-  updateTaskStatusGuarded,
-  getTaskById,
+  appendTaskEventOnce,
+  updateTaskRowGuarded,
+  CC_TASKS_TABLE,
   type SupabaseLike,
-  type GuardedUpdateClientLike,
+  type RowGuardedClientLike,
   type TaskStatus,
   type CommandCentreTask,
 } from './tasks'
+import {
+  APPROVAL_DECISION_KEY,
+  ApprovalSaveError,
+  CC_APPROVALS_TABLE,
+  FOUNDER_APPROVER,
+  decisionToStatus,
+  readStoredDecision,
+  recordMatchesDecision,
+  type ApprovalDecision,
+  type StoredDecision,
+} from './approval-decision'
+import { isDeliveryMission } from './delivery-types'
+import { isLegalTransition } from './task-transitions'
+
+export { CC_APPROVALS_TABLE, decisionToStatus, type ApprovalDecision }
 
 // ─── Types (mirror the SQL schema) ────────────────────────────────────────────
-
-/** cc_approvals.decision CHECK (approve/reject/edit/defer). */
-export type ApprovalDecision = 'approve' | 'reject' | 'edit' | 'defer'
 
 /** An approval decision row (cc_approvals). */
 export interface Approval {
@@ -49,10 +63,9 @@ export interface RecordApprovalInput {
   boardVerdict?: string | null
   /**
    * UNI-2436 TOCTOU guard: the task status the caller read immediately before
-   * calling. When present and the decision implies a transition, the status
-   * write is made conditional on the task still holding this value (guarded
-   * conditional update); a zero-row result is surfaced as a conflict instead of
-   * clobbering a newer status. Omitted (legacy callers) → unconditional update.
+   * calling. When present, a decision that implies a transition is applied only
+   * while the task still holds this value; otherwise it is a conflict. Omitted
+   * (legacy callers) → the status applyApproval reads itself.
    */
   expectedStatus?: TaskStatus
 }
@@ -61,30 +74,6 @@ export interface ListApprovalsFilter {
   founderId: string
   taskId: string
   limit?: number
-}
-
-// Table name constant — single source of truth, asserted by tests.
-export const CC_APPROVALS_TABLE = 'cc_approvals'
-
-/**
- * Map an approval decision to the resulting task status.
- *  - approve → queued   (promoted into the actionable queue)
- *  - reject  → failed   (closed out, audited)
- *  - defer   → blocked  (parked; can be revisited)
- *  - edit    → null     (stays as-is; the note is recorded, no transition)
- * Pure + exported so the mapping is unit-tested without any DB.
- */
-export function decisionToStatus(decision: ApprovalDecision): TaskStatus | null {
-  switch (decision) {
-    case 'approve':
-      return 'queued'
-    case 'reject':
-      return 'failed'
-    case 'defer':
-      return 'blocked'
-    case 'edit':
-      return null
-  }
 }
 
 // ─── Accessors ────────────────────────────────────────────────────────────────
@@ -131,97 +120,214 @@ export async function listApprovalsForTask(
 
 export interface ApplyApprovalResult {
   /**
-   * The recorded approval row, or null on a conflict — on a lost TOCTOU race the
-   * decision was NOT applied, so no cc_approvals audit row is written for it
-   * (UNI-2436: an approval intent must not be recorded for a transition that did
-   * not happen).
+   * The recorded approval row, or null on a conflict — the decision was NOT
+   * applied, so no cc_approvals audit row is written for it (UNI-2436: an approval
+   * intent must not be recorded for a transition that did not happen).
    */
   approval: Approval | null
   /**
    * The updated task, or null if the decision implied no status change (edit) or
-   * the guarded write lost a TOCTOU race (see `conflict`).
+   * was not applied (see `conflict`).
    */
   task: CommandCentreTask | null
   /**
-   * UNI-2436 — true when the decision implied a status transition but the task's
-   * status had already changed since the caller read it (the guarded conditional
-   * write matched zero rows). The caller surfaces this as a 409 and must NOT treat
-   * the decision as applied. No approval row is recorded for a conflicted decision.
+   * UNI-2436 — true when the decision implied a status transition that did not
+   * happen: the task is missing, is a delivery mission, no longer holds the status
+   * the caller read, or may not legally make the move. The caller surfaces this as
+   * a 409 and must NOT treat the decision as applied.
    */
   conflict: boolean
 }
 
+const NOT_APPLIED: ApplyApprovalResult = { approval: null, task: null, conflict: true }
+
+/** Times to start again when another write reaches the row first. */
+const APPLY_ATTEMPTS = 3
+
+/** Unlike getTaskById, only a missing row is null. A failed read throws. */
+async function readTask(
+  db: SupabaseLike,
+  input: { founderId: string; taskId: string },
+): Promise<CommandCentreTask | null> {
+  const { data, error } = await db
+    .from(CC_TASKS_TABLE)
+    .select('*')
+    .eq('founder_id', input.founderId)
+    .eq('id', input.taskId)
+    .single()
+  if (error?.code === 'PGRST116') return null
+  if (error) throw new Error(`applyApproval read failed: ${error.message}`)
+  if (!data) throw new Error('applyApproval read returned no row and no error')
+  return data as CommandCentreTask
+}
+
 /**
- * Apply an approval decision end-to-end:
- *   1. transition the task status when the decision implies one — ALWAYS via a
- *      guarded conditional write (never an unconditional clobber),
- *   2. only if that succeeds (or the decision implies no transition), record the
- *      decision in cc_approvals and append an immutable 'approved' task event.
- * On a lost TOCTOU race the decision is not applied and nothing is recorded, so
- * the audit trail never shows an approval for a transition that did not happen.
+ * Save the two records of a decision the task already carries. Safe to repeat:
+ * each has a key derived from the decision, so a copy that exists is kept.
+ *
+ * The cc_approvals row is LAST. It is what makes a queued task claimable, so once
+ * a runner can see the task nothing about its approval is still missing.
+ *
+ * Returns null when a different record already holds this decision's id.
+ */
+async function saveDecisionRecords(
+  db: SupabaseLike,
+  input: { founderId: string; taskId: string; decision: StoredDecision; decisionApplied: boolean },
+): Promise<Approval | null> {
+  const { founderId, taskId, decision } = input
+
+  try {
+    await appendTaskEventOnce(
+      {
+        founderId,
+        taskId,
+        eventKey: `approval:${decision.id}`,
+        type: 'approved',
+        actor: decision.approver,
+        payload: {
+          decision: decision.decision,
+          note: decision.note,
+          new_status: decision.newStatus,
+          board_verdict: decision.boardVerdict,
+          approval_id: decision.id,
+        },
+      },
+      db,
+    )
+  } catch (cause) {
+    throw new ApprovalSaveError(taskId, decision.id, 'event', input.decisionApplied, cause)
+  }
+
+  const notSaved = (cause: unknown) =>
+    new ApprovalSaveError(taskId, decision.id, 'approval', input.decisionApplied, cause)
+  const { data, error } = await db
+    .from(CC_APPROVALS_TABLE)
+    .insert({
+      id: decision.id,
+      founder_id: founderId,
+      task_id: taskId,
+      decision: decision.decision,
+      approver: decision.approver,
+      note: decision.note,
+      at: decision.at,
+    })
+    .select('*')
+    .single()
+  let row = data
+  if (error) {
+    if (error.code !== '23505') throw notSaved(new Error(error.message))
+    // The id is taken: read it back rather than assume it is this decision.
+    const existing = await db
+      .from(CC_APPROVALS_TABLE)
+      .select('*')
+      .eq('founder_id', founderId)
+      .eq('id', decision.id)
+      .single()
+    if (existing.error && existing.error.code !== 'PGRST116') throw notSaved(new Error(existing.error.message))
+    row = existing.data
+  } else if (!row) {
+    throw notSaved(new Error('insert returned no row and no error'))
+  }
+  return recordMatchesDecision(row, { founderId, taskId, decision }) ? (row as Approval) : null
+}
+
+/**
+ * Apply an approval decision end-to-end.
+ *
+ * A decision that moves the task is written WITH the new status, in one update
+ * conditional on the row being unchanged since it was read. Its audit event and
+ * cc_approvals row are then saved as copies. If a copy fails this throws
+ * ApprovalSaveError and the task is held — not claimable, see
+ * ./approval-decision.ts — until the same decision is repeated, which saves only
+ * what is missing. If the update does not happen, nothing is recorded.
+ *
+ * `edit` moves nothing: it records the note and its event, as before.
  */
 export async function applyApproval(
   input: RecordApprovalInput,
   client?: SupabaseLike,
 ): Promise<ApplyApprovalResult> {
   const db = client ?? ((await createClient()) as unknown as SupabaseLike)
+  const { founderId, taskId, decision } = input
+  const approver = input.approver ?? FOUNDER_APPROVER
+  const newStatus = decisionToStatus(decision)
+  if (decision === 'edit' || !newStatus) return recordEdit(input, db)
 
-  const nextStatus = decisionToStatus(input.decision)
-  let task: CommandCentreTask | null = null
+  for (let attempt = 1; attempt <= APPLY_ATTEMPTS; attempt += 1) {
+    const current = await readTask(db, { founderId, taskId })
+    // A delivery mission's consent names an exact frozen specification and is
+    // saved by the delivery store; this path must never write one.
+    if (!current || isDeliveryMission(current)) return NOT_APPLIED
 
-  if (nextStatus) {
-    // UNI-2436 TOCTOU guard: only transition while the task still holds the
-    // expected status. The write is ALWAYS conditional — when the caller did not
-    // supply `expectedStatus` (legacy callers), read the current status and guard
-    // on that, so no code path ever performs an unconditional clobber.
-    let expected = input.expectedStatus
-    if (!expected) {
-      const current = await getTaskById(
-        { founderId: input.founderId, taskId: input.taskId },
-        db,
-      )
-      if (!current) {
-        return { approval: null, task: null, conflict: true }
+    const mayMove =
+      (input.expectedStatus === undefined || current.status === input.expectedStatus) &&
+      isLegalTransition(current.status, newStatus, 'approval')
+    const stored = readStoredDecision(current)
+    // The same decision again: a retry after a failed save, or the loser of a tie.
+    const repeats =
+      stored.state === 'ok' &&
+      stored.decision.decision === decision &&
+      stored.decision.approver === approver &&
+      stored.decision.newStatus === current.status
+    if (!repeats && !mayMove) return NOT_APPLIED
+
+    if (stored.state === 'ok') {
+      // Also reached for a different, earlier decision, which must be on record
+      // before this one replaces it.
+      const approval = await saveDecisionRecords(db, {
+        founderId, taskId, decision: stored.decision, decisionApplied: repeats,
+      })
+      if (repeats && approval) return { approval, task: current, conflict: false }
+      if (!approval) {
+        console.error(`applyApproval: the record of decision ${stored.decision.id} on task ${taskId} does not match it; replacing`)
       }
-      expected = current.status
+    } else if (stored.state === 'malformed') {
+      console.error(`applyApproval: unreadable stored decision on task ${taskId}; replacing`)
     }
+    if (!mayMove) return NOT_APPLIED
 
-    task = await updateTaskStatusGuarded(
-      {
-        founderId: input.founderId,
-        taskId: input.taskId,
-        status: nextStatus,
-        expectedStatus: expected,
-      },
-      db as unknown as GuardedUpdateClientLike,
+    const made: StoredDecision = {
+      id: randomUUID(),
+      decision,
+      approver,
+      note: input.note ?? null,
+      boardVerdict: input.boardVerdict ?? null,
+      at: new Date().toISOString(),
+      fromStatus: current.status,
+      newStatus,
+    }
+    const task = await updateTaskRowGuarded(
+      current,
+      { status: newStatus, metadata: { ...current.metadata, [APPROVAL_DECISION_KEY]: made } },
+      db as unknown as RowGuardedClientLike,
     )
-    // A zero-row (null) result means the status changed (or the row vanished)
-    // between the read and this write — a lost race. Do NOT record the approval
-    // or event for a transition that did not happen.
-    if (!task) {
-      return { approval: null, task: null, conflict: true }
+    if (!task) continue // another write reached the row first: read it again
+
+    const approval = await saveDecisionRecords(db, { founderId, taskId, decision: made, decisionApplied: true })
+    if (!approval) {
+      throw new ApprovalSaveError(taskId, made.id, 'approval', true, new Error('a different record holds this id'))
     }
+    return { approval, task, conflict: false }
   }
+  return NOT_APPLIED
+}
 
-  // The transition succeeded (or this is a no-transition 'edit'): record the
-  // audited decision, then append the immutable event.
+async function recordEdit(input: RecordApprovalInput, db: SupabaseLike): Promise<ApplyApprovalResult> {
   const approval = await recordApproval(input, db)
-
   await appendTaskEvent(
     {
       founderId: input.founderId,
       taskId: input.taskId,
       type: 'approved',
-      actor: input.approver ?? 'founder',
+      actor: input.approver ?? FOUNDER_APPROVER,
       payload: {
         decision: input.decision,
         note: input.note ?? null,
-        new_status: nextStatus,
+        new_status: null,
         board_verdict: input.boardVerdict ?? null,
       },
     },
     db,
   )
-
-  return { approval, task, conflict: false }
+  return { approval, task: null, conflict: false }
 }

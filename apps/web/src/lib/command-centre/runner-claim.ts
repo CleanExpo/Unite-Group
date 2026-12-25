@@ -18,6 +18,7 @@ import type { AgentEventInput } from './agent-events'
 import { RUNNER_AGENT_NAME } from './runner-identity'
 import { isDeliveryMission, readDeliveryMetadata } from './delivery-types'
 import { getApprovedDelivery, verifyDeliveryApproval } from './delivery-store'
+import { checkApprovals, type ApprovalLookupClientLike, type HeldReason } from './approval-decision'
 import { missionClaimVerdict, type MissionClaim } from '@/lib/mission-authority/runner-boundary'
 
 export const CC_TASKS_TABLE = 'cc_tasks'
@@ -89,14 +90,51 @@ export interface ClaimNextQueuedTaskInput {
   taskId?: string
   /** How many queued candidates to attempt per poll (races skip to the next). */
   candidateLimit?: number
+  /**
+   * Told which queued tasks were passed over because their approval is not saved,
+   * so a caller can tell held work from an empty queue. Called on every poll that
+   * reads the queue, with an empty list when nothing is held.
+   */
+  onHeld?: (held: HeldTask[]) => void
+}
+
+export interface HeldTask {
+  id: string
+  reason: HeldReason
+}
+
+/**
+ * Queued rows read per poll. Wider than the attempt limit so held tasks, which
+ * cost no attempt, cannot hide approved work behind them.
+ */
+const QUEUE_SCAN_LIMIT = 100
+
+// The last held set logged by this server process, so a polling runner does not
+// repeat the same warning every few seconds.
+let lastHeldLogged = ''
+
+function reportHeld(held: HeldTask[], scanned: number): void {
+  const key = held.map((task) => `${task.id}:${task.reason}`).sort().join(',')
+  if (key === lastHeldLogged) return
+  lastHeldLogged = key
+  if (held.length === 0) return
+  console.warn('approval_held', {
+    count: held.length,
+    tasks: held,
+    ...(scanned >= QUEUE_SCAN_LIMIT ? { scanFull: true } : {}),
+  })
 }
 
 /**
  * Claim the highest-priority queued task for this runner. Candidates are
  * ordered P0-first then oldest-first; each is claimed with a conditional
- * update that only succeeds while the row is still 'queued', so a lost race
- * simply falls through to the next candidate. Returns null when the queue is
- * empty (or every candidate was claimed by someone else first).
+ * update that only succeeds while the row is unchanged, so a lost race simply
+ * falls through to the next candidate. Returns null when nothing is claimable:
+ * the queue is empty, every candidate was claimed by someone else first, or what
+ * is left is held (see `onHeld`).
+ *
+ * UNI-2436: `queued` alone is not approval. An ordinary task must also carry a
+ * founder approval whose record is saved. Throws when that cannot be read.
  */
 export async function claimNextQueuedTask(
   client: RunnerClaimClientLike,
@@ -113,14 +151,27 @@ export async function claimNextQueuedTask(
   const { data, error } = await candidatesQuery
     .order('priority', { ascending: true })
     .order('created_at', { ascending: true })
-    .limit(limit)
+    .limit(QUEUE_SCAN_LIMIT)
   if (error) throw new Error(`claimNextQueuedTask candidates failed: ${error.message}`)
 
-  const candidates = (data as CommandCentreTask[]) ?? []
+  const queued = (data as CommandCentreTask[]) ?? []
+  const candidates = queued.filter((candidate) => input.taskId === undefined || candidate.id === input.taskId)
+  const checks = await checkApprovals(client as unknown as ApprovalLookupClientLike, {
+    founderId: input.founderId,
+    tasks: candidates.filter((candidate) => !isDeliveryMission(candidate)),
+  })
+  const held = candidates.flatMap(({ id }): HeldTask[] => {
+    const check = checks.get(id)
+    return check?.state === 'held' ? [{ id, reason: check.reason }] : []
+  })
+  reportHeld(held, queued.length)
+  input.onHeld?.(held)
 
+  let attempts = 0
   for (const candidate of candidates) {
-    if (input.taskId !== undefined && candidate.id !== input.taskId) continue
     const deliveryMission = isDeliveryMission(candidate)
+    if (!deliveryMission && checks.get(candidate.id)?.state !== 'saved') continue
+    if ((attempts += 1) > limit) break
     const delivery = deliveryMission ? readDeliveryMetadata(candidate) : null
     const approvedDelivery = deliveryMission ? getApprovedDelivery(candidate) : null
     // A queued status alone is insufficient: the exact frozen specification
@@ -154,10 +205,9 @@ export async function claimNextQueuedTask(
       .eq('founder_id', input.founderId)
       .eq('id', candidate.id)
       .eq('status', 'queued') // the atomic guard — zero rows means a lost race
-    if (delivery) {
-      claim = claim.eq('updated_at', candidate.updated_at)
-        .eq('metadata->delivery->>revision', String(delivery.revision))
-    }
+      // The row whose approval was checked is the row that is claimed.
+      .eq('updated_at', candidate.updated_at)
+    if (delivery) claim = claim.eq('metadata->delivery->>revision', String(delivery.revision))
     const { data: claimed, error: claimError } = await claim.select('*')
     if (claimError) throw new Error(`claimNextQueuedTask claim failed: ${claimError.message}`)
 

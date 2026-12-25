@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import {
   decisionToStatus,
   recordApproval,
@@ -7,7 +7,8 @@ import {
   CC_APPROVALS_TABLE,
   type ApprovalDecision,
 } from '@/lib/command-centre/approvals'
-import { CC_TASKS_TABLE, CC_TASK_EVENTS_TABLE, type SupabaseLike } from '@/lib/command-centre/tasks'
+import type { SupabaseLike } from '@/lib/command-centre/tasks'
+import { createMemoryDb } from './cc-memory-db'
 
 // Recording mock supporting insert/select/update chains, with per-table results.
 function makeMock(resultsByTable: Record<string, { data: unknown; error: { message: string } | null }>) {
@@ -133,150 +134,138 @@ describe('listApprovalsForTask', () => {
 })
 
 describe('applyApproval', () => {
+  function setUp(values: Record<string, unknown> = {}) {
+    const db = createMemoryDb()
+    db.seed('cc_tasks', { id: 't1', founder_id: 'f1', status: 'awaiting_approval', external_ref: null, metadata: { kept: 1 }, ...values })
+    return db
+  }
+
   it('approve → records approval, transitions task to queued, appends event', async () => {
-    const approvalRow = { id: 'a1', founder_id: 'f1', task_id: 't1', decision: 'approve', approver: 'founder', note: null, at: 'now' }
-    const taskRow = { id: 't1', founder_id: 'f1', status: 'queued' }
-    const { client, calls } = makeMock({
-      [CC_APPROVALS_TABLE]: { data: approvalRow, error: null },
-      [CC_TASKS_TABLE]: { data: taskRow, error: null },
-      [CC_TASK_EVENTS_TABLE]: { data: { id: 'e1' }, error: null },
+    const db = setUp()
+
+    const { approval, task, conflict } = await applyApproval({ founderId: 'f1', taskId: 't1', decision: 'approve' }, db.client)
+
+    expect(conflict).toBe(false)
+    expect(approval).toEqual(db.rows('cc_approvals')[0])
+    expect(approval).toMatchObject({ founder_id: 'f1', task_id: 't1', decision: 'approve', approver: 'founder', note: null })
+    // the status and the decision land in the same write, beside what was there
+    expect(task).toEqual(db.rows('cc_tasks')[0])
+    expect(task).toMatchObject({
+      status: 'queued',
+      metadata: {
+        kept: 1,
+        approvalDecision: { id: approval?.id, decision: 'approve', fromStatus: 'awaiting_approval', newStatus: 'queued' },
+      },
     })
-
-    const { approval, task } = await applyApproval({ founderId: 'f1', taskId: 't1', decision: 'approve' }, client)
-
-    expect(approval).toEqual(approvalRow)
-    expect(task).toEqual(taskRow)
-    // cc_tasks was updated to 'queued'
-    const taskUpdate = calls.find((c) => c.table === 'cc_tasks' && c.op === 'update')
-    expect(taskUpdate?.inserted).toEqual({ status: 'queued' })
-    // an immutable 'approved' event was appended
-    const event = calls.find((c) => c.table === 'cc_task_events' && c.op === 'insert')
-    expect(event?.inserted).toMatchObject({ type: 'approved', founder_id: 'f1', task_id: 't1' })
+    expect(db.calls.filter((call) => call.table === 'cc_tasks' && call.op === 'update')).toHaveLength(1)
+    // an immutable 'approved' event was appended, and the approval row is last
+    expect(db.rows('cc_task_events')).toMatchObject([{ type: 'approved', founder_id: 'f1', task_id: 't1', actor: 'founder' }])
+    expect(db.calls.at(-1)).toEqual({ table: 'cc_approvals', op: 'insert' })
   })
 
   it('edit → records approval + event but does NOT transition the task', async () => {
-    const { client, calls } = makeMock({
-      [CC_APPROVALS_TABLE]: { data: { id: 'a1', decision: 'edit' }, error: null },
-      [CC_TASK_EVENTS_TABLE]: { data: { id: 'e1' }, error: null },
-    })
+    const db = setUp()
 
-    const { task } = await applyApproval({ founderId: 'f1', taskId: 't1', decision: 'edit' as ApprovalDecision }, client)
+    const { task } = await applyApproval({ founderId: 'f1', taskId: 't1', decision: 'edit' as ApprovalDecision }, db.client)
 
     expect(task).toBeNull()
-    expect(calls.some((c) => c.table === 'cc_tasks' && c.op === 'update')).toBe(false)
-    expect(calls.some((c) => c.table === 'cc_task_events' && c.op === 'insert')).toBe(true)
+    expect(db.calls.some((call) => call.table === 'cc_tasks')).toBe(false)
+    expect(db.rows('cc_task_events')).toHaveLength(1)
   })
 
   // UNI-2378 E2E finding 3 — the decision event carries the persisted Senior
   // Board verdict it was made against (null when no board review ran).
-  it('records the board verdict in the audit event payload when provided', async () => {
-    const { client, calls } = makeMock({
-      [CC_APPROVALS_TABLE]: { data: { id: 'a1', decision: 'approve' }, error: null },
-      [CC_TASKS_TABLE]: { data: { id: 't1', status: 'queued' }, error: null },
-      [CC_TASK_EVENTS_TABLE]: { data: { id: 'e1' }, error: null },
-    })
+  it.each([['HOLD'], [null]])('records the board verdict %s in the audit event payload', async (boardVerdict) => {
+    const db = setUp()
 
-    await applyApproval(
-      { founderId: 'f1', taskId: 't1', decision: 'approve', boardVerdict: 'HOLD' },
-      client,
+    await applyApproval({ founderId: 'f1', taskId: 't1', decision: 'approve', boardVerdict }, db.client)
+
+    expect(db.rows('cc_task_events')[0].payload).toMatchObject({
+      decision: 'approve', new_status: 'queued', board_verdict: boardVerdict,
+    })
+  })
+
+  // UNI-2436 — the write only lands while the task is exactly as it was read, so
+  // no approval or event is recorded for a transition that did not happen.
+  it('surfaces a conflict and records nothing when the task no longer holds expectedStatus (UNI-2436 TOCTOU)', async () => {
+    const db = setUp({ status: 'blocked' })
+
+    const result = await applyApproval(
+      { founderId: 'f1', taskId: 't1', decision: 'approve', expectedStatus: 'awaiting_approval' }, db.client,
     )
 
-    const event = calls.find((c) => c.table === 'cc_task_events' && c.op === 'insert')
-    expect(event?.inserted).toMatchObject({ payload: expect.objectContaining({ board_verdict: 'HOLD' }) })
+    expect(result).toEqual({ approval: null, task: null, conflict: true })
+    expect(db.calls).toEqual([{ table: 'cc_tasks', op: 'select' }])
   })
 
-  it('defaults board_verdict to null when no verdict is supplied', async () => {
-    const { client, calls } = makeMock({
-      [CC_APPROVALS_TABLE]: { data: { id: 'a1', decision: 'approve' }, error: null },
-      [CC_TASKS_TABLE]: { data: { id: 't1', status: 'queued' }, error: null },
-      [CC_TASK_EVENTS_TABLE]: { data: { id: 'e1' }, error: null },
-    })
+  it('gives up as a conflict, recording nothing, when other writes keep reaching the task first', async () => {
+    const db = setUp()
+    const client = db.client as unknown as { from(table: string): { update(values: unknown): { eq(c: string, v: string): PromiseLike<unknown> } } }
+    const touch = async () => { await client.from('cc_tasks').update({ title: 'touched' }).eq('id', 't1') }
+    // Each interfering write is itself an update, so the pauses are set one at a time.
+    const pauses = [0, 1, 2].map(() => ({ fired: false }))
+    const arm = (n: number) => {
+      if (n === pauses.length) return
+      pauses[n] = db.pauseNext('cc_tasks', 'update', async () => { await touch(); arm(n + 1) })
+    }
+    arm(0)
 
-    await applyApproval({ founderId: 'f1', taskId: 't1', decision: 'approve' }, client)
+    const result = await applyApproval({ founderId: 'f1', taskId: 't1', decision: 'approve' }, db.client)
 
-    const event = calls.find((c) => c.table === 'cc_task_events' && c.op === 'insert')
-    expect(event?.inserted).toMatchObject({ payload: expect.objectContaining({ board_verdict: null }) })
+    expect(pauses.every((pause) => pause.fired)).toBe(true)
+    expect(result.conflict).toBe(true)
+    expect(db.rows('cc_approvals')).toHaveLength(0)
+    expect(db.rows('cc_task_events')).toHaveLength(0)
   })
 
-  // UNI-2436 — when the caller supplies `expectedStatus`, the transition is a
-  // status-GUARDED conditional write (WHERE ... AND status = expected), so it only
-  // lands while the task still holds the status the caller read.
-  it('approve with expectedStatus does a guarded write and returns the task on success', async () => {
-    const taskRow = { id: 't1', founder_id: 'f1', status: 'queued' }
-    const inserts: string[] = []
-    let guardedFilters: Array<[string, unknown]> = []
-    const client = {
-      from(table: string) {
-        return {
-          insert() {
-            inserts.push(table)
-            const data = table === 'cc_approvals' ? { id: 'a1', decision: 'approve' } : { id: 'e1' }
-            return { select: () => ({ single: () => Promise.resolve({ data, error: null }) }) }
-          },
-          update() {
-            const filters: Array<[string, unknown]> = []
-            const eq = (c: string, v: unknown) => {
-              filters.push([c, v])
-              return {
-                eq,
-                select: () => {
-                  guardedFilters = filters
-                  return Promise.resolve({ data: [taskRow], error: null })
-                },
-              }
-            }
-            return { eq }
-          },
-        }
+  it('says which record failed, and whether the decision itself took effect', async () => {
+    const db = setUp()
+    db.failNext('cc_task_events', 'insert')
+    const approve = () => applyApproval({ founderId: 'f1', taskId: 't1', decision: 'approve' }, db.client)
+    await expect(approve()).rejects.toMatchObject({ name: 'ApprovalSaveError', copy: 'event', decisionApplied: true, taskId: 't1' })
+
+    db.failNext('cc_approvals', 'insert')
+    await expect(approve()).rejects.toMatchObject({ name: 'ApprovalSaveError', copy: 'approval', decisionApplied: true })
+    await expect(approve()).resolves.toMatchObject({ conflict: false })
+  })
+
+  it('does not apply a new decision while the earlier one still cannot be saved', async () => {
+    const db = setUp()
+    db.failNext('cc_approvals', 'insert')
+    await expect(applyApproval({ founderId: 'f1', taskId: 't1', decision: 'approve' }, db.client)).rejects.toThrow()
+    const client = db.client as unknown as { from(table: string): { update(values: unknown): { eq(c: string, v: string): PromiseLike<unknown> } } }
+    await client.from('cc_tasks').update({ status: 'awaiting_approval' }).eq('id', 't1')
+
+    db.failNext('cc_approvals', 'insert')
+    await expect(applyApproval({ founderId: 'f1', taskId: 't1', decision: 'reject' }, db.client))
+      .rejects.toMatchObject({ name: 'ApprovalSaveError', decisionApplied: false })
+    expect(db.rows('cc_tasks')[0].status).toBe('awaiting_approval')
+  })
+
+  it.each([
+    ['unreadable', { decision: 'approve' }, null],
+    ['contradicted by the record that holds its id', undefined, { decision: 'reject' }],
+  ])('replaces a stored decision that is %s', async (_name, stored, record) => {
+    const id = '00000000-0000-4000-8000-00000000abcd'
+    const db = setUp({
+      status: 'queued',
+      metadata: {
+        approvalDecision: stored ?? {
+          id, decision: 'approve', approver: 'founder', note: null, boardVerdict: null,
+          at: '2026-12-24T00:00:00.000Z', fromStatus: 'awaiting_approval', newStatus: 'queued',
+        },
       },
-    } as unknown as SupabaseLike
+    })
+    if (record) db.seed('cc_approvals', { id, founder_id: 'f1', task_id: 't1', approver: 'founder', note: null, ...record })
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
 
-    const { task, conflict } = await applyApproval(
-      { founderId: 'f1', taskId: 't1', decision: 'approve', expectedStatus: 'awaiting_approval' },
-      client,
-    )
+    const { approval, conflict } = await applyApproval({ founderId: 'f1', taskId: 't1', decision: 'approve' }, db.client)
 
     expect(conflict).toBe(false)
-    expect(task).toEqual(taskRow)
-    // the write filtered on the expected current status — the atomic guard
-    expect(guardedFilters).toContainEqual(['status', 'awaiting_approval'])
-    // the 'approved' audit event is appended only after a successful transition
-    expect(inserts).toContain('cc_task_events')
-  })
-
-  it('approve with expectedStatus surfaces a conflict and writes no event when the guarded write matches zero rows (UNI-2436 TOCTOU)', async () => {
-    const inserts: string[] = []
-    const client = {
-      from(table: string) {
-        return {
-          insert() {
-            inserts.push(table)
-            return {
-              select: () => ({
-                single: () => Promise.resolve({ data: { id: 'a1', decision: 'approve' }, error: null }),
-              }),
-            }
-          },
-          update() {
-            const eq = () => ({ eq, select: () => Promise.resolve({ data: [], error: null }) })
-            return { eq }
-          },
-        }
-      },
-    } as unknown as SupabaseLike
-
-    const { task, conflict } = await applyApproval(
-      { founderId: 'f1', taskId: 't1', decision: 'approve', expectedStatus: 'awaiting_approval' },
-      client,
-    )
-
-    expect(conflict).toBe(true)
-    expect(task).toBeNull()
-    // UNI-2436: on a lost race the decision was NOT applied, so NEITHER the
-    // cc_approvals audit row NOR the 'approved' event is written — the audit trail
-    // never shows an approval for a transition that did not happen.
-    expect(inserts).not.toContain('cc_approvals')
-    expect(inserts).not.toContain('cc_task_events')
+    expect(approval?.id).not.toBe(id)
+    expect(db.rows('cc_tasks')[0].metadata).toMatchObject({ approvalDecision: { id: approval?.id } })
+    expect(logged).toHaveBeenCalledOnce()
+    logged.mockRestore()
   })
 })
 

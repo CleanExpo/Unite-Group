@@ -1,0 +1,52 @@
+{
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "The engineering requirements for the exact spec pass their gate.",
+      "recipe": "python3 \"$HOME/.claude/skills/engineering-requirements/scripts/engineering_gate.py\" --spec .claude/done/spm/2026-12-25-approval-before-queue/spec.md",
+      "timeout": 60
+    },
+    {
+      "id": "C2",
+      "text": "AC-1, AC-2, AC-3: regression tests fail by assertion on the old source and pass on the new; preserved tests pass on both.",
+      "recipe": "python3 .claude/done/spm/2026-12-25-approval-before-queue/prove_old_fails.py",
+      "timeout": 900
+    },
+    {
+      "id": "C3",
+      "text": "AC-4: delivery approval files are unchanged and the command-centre library tests pass.",
+      "recipe": "export PATH=\"$HOME/.nvm/versions/node/v24.14.1/bin:$PATH\" && git diff --quiet e50910bf918418f403b843a0a023d140a0d7de83 HEAD -- apps/web/src/lib/command-centre/delivery-store.ts apps/web/src/lib/command-centre/delivery-prepare.ts && cd apps/web && node node_modules/vitest/vitest.mjs run src/lib/command-centre",
+      "timeout": 900
+    },
+    {
+      "id": "C4",
+      "text": "AC-5: type-check and lint pass on Node 24.14.1.",
+      "recipe": "export PATH=\"$HOME/.nvm/versions/node/v24.14.1/bin:$PATH\" && cd apps/web && pnpm run type-check && pnpm run lint",
+      "timeout": 1200
+    },
+    {
+      "id": "C5",
+      "text": "AC-5: the full test suite passes on Node 24.14.1.",
+      "recipe": "export PATH=\"$HOME/.nvm/versions/node/v24.14.1/bin:$PATH\" && cd apps/web && pnpm test",
+      "timeout": 2400
+    },
+    {
+      "id": "C6",
+      "text": "AC-5: the production build passes on Node 24.14.1.",
+      "recipe": "export PATH=\"$HOME/.nvm/versions/node/v24.14.1/bin:$PATH\" && cd apps/web && node node_modules/next/dist/bin/next build --webpack",
+      "timeout": 2400
+    },
+    {
+      "id": "C7",
+      "text": "AC-6: no migration, no dependency change and no software hand-off file is in the change.",
+      "recipe": "git diff --quiet e50910bf918418f403b843a0a023d140a0d7de83 HEAD -- apps/web/supabase supabase apps/web/package.json apps/web/pnpm-lock.yaml apps/web/src/lib/command-centre/lanes",
+      "timeout": 60
+    },
+    {
+      "id": "C8",
+      "text": "AC-7: the sessions route refuses a held task, and the board marks it and offers the repeat button.",
+      "recipe": "export PATH=\"$HOME/.nvm/versions/node/v24.14.1/bin:$PATH\" && cd apps/web && node node_modules/vitest/vitest.mjs run src/app/api/command-centre 'src/app/(founder)/founder/command-centre'",
+      "timeout": 900
+    }
+  ]
+}

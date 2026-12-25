@@ -10,6 +10,7 @@
 
 import { createHash } from 'node:crypto'
 import { isDeliveryMission } from './delivery-types'
+import { assertNoApprovalDecision } from './approval-decision'
 import { acceptanceText, checkDoneAllowed } from '@/lib/mission-authority/done-invariant'
 
 import { createClient } from '@/lib/supabase/server'
@@ -245,6 +246,7 @@ export async function createTask(
   if (!ALLOWED_INITIAL_STATUSES.includes(initialStatus)) {
     throw new IllegalInitialStatusError(initialStatus)
   }
+  assertNoApprovalDecision(input.metadata)
 
   const db = client ?? ((await createClient()) as unknown as SupabaseLike)
 
@@ -643,30 +645,73 @@ async function completeTaskGuarded(
   return rows[0] ?? null
 }
 
+// A conditional update on the exact row that was read. A database trigger changes
+// updated_at on every cc_tasks update, so comparing it means "nothing has written
+// this row since".
+export interface RowGuardedClientLike {
+  from(table: string): {
+    update(values: unknown): {
+      eq(column: string, value: unknown): {
+        eq(column: string, value: unknown): {
+          eq(column: string, value: unknown): {
+            eq(column: string, value: unknown): {
+              select(columns?: string): PromiseLike<{ data: unknown; error: { message: string } | null }>
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/** Write to a task only if its row is unchanged since `current` was read; null when it is not. */
+export async function updateTaskRowGuarded(
+  current: Pick<CommandCentreTask, 'id' | 'founder_id' | 'status' | 'updated_at'>,
+  values: Partial<Pick<CommandCentreTask, 'status' | 'metadata'>>,
+  db: RowGuardedClientLike,
+): Promise<CommandCentreTask | null> {
+  const { data, error } = await db
+    .from(CC_TASKS_TABLE)
+    .update(values)
+    .eq('founder_id', current.founder_id)
+    .eq('id', current.id)
+    .eq('status', current.status)
+    .eq('updated_at', current.updated_at)
+    .select('*')
+  if (error) throw new Error(`updateTaskRowGuarded failed: ${error.message}`)
+  if (!Array.isArray(data)) throw new Error('updateTaskRowGuarded returned no row data')
+  return (data as CommandCentreTask[])[0] ?? null
+}
+
+/** Times mergeTaskMetadata starts again when another write reaches the row first. */
+const MERGE_ATTEMPTS = 3
+
 /**
  * Shallow-merge `patch` into a task's metadata JSONB by (founder_id, id).
  * Returns the updated row, or null when no matching row exists.
+ *
+ * The write is conditional on the row being unchanged since it was read, and is
+ * merged again onto the newer row when it is not. Without that, a slow edit puts
+ * back the metadata it first read and erases whatever was saved in between,
+ * including an approval decision. Throws when it keeps losing.
  * The `client` argument is for testing — production callers omit it.
  */
 export async function mergeTaskMetadata(
   input: { founderId: string; taskId: string; patch: Record<string, unknown> },
   client?: SupabaseLike,
 ): Promise<CommandCentreTask | null> {
+  assertNoApprovalDecision(input.patch)
   const db = client ?? ((await createClient()) as unknown as SupabaseLike)
-  const existing = await getTaskById({ founderId: input.founderId, taskId: input.taskId }, db)
-  if (!existing) return null
-  if (isDeliveryMission(existing)) throw new Error('Delivery mission metadata requires the guarded delivery store')
-  const merged = { ...existing.metadata, ...input.patch }
-  const { data, error } = await db
-    .from(CC_TASKS_TABLE)
-    .update({ metadata: merged })
-    .eq('founder_id', input.founderId)
-    .eq('id', input.taskId)
-    .select('*')
-    .single()
-  if (error) {
-    if (!data) return null
-    throw new Error(`mergeTaskMetadata failed: ${error.message}`)
+  for (let attempt = 1; attempt <= MERGE_ATTEMPTS; attempt += 1) {
+    const existing = await getTaskById({ founderId: input.founderId, taskId: input.taskId }, db)
+    if (!existing) return null
+    if (isDeliveryMission(existing)) throw new Error('Delivery mission metadata requires the guarded delivery store')
+    const updated = await updateTaskRowGuarded(
+      existing,
+      { metadata: { ...existing.metadata, ...input.patch } },
+      db as unknown as RowGuardedClientLike,
+    )
+    if (updated) return updated
   }
-  return (data as CommandCentreTask) ?? null
+  throw new Error(`mergeTaskMetadata failed: task ${input.taskId} kept changing`)
 }

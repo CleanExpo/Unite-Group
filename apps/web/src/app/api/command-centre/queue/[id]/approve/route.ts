@@ -2,9 +2,12 @@
 //
 // CC-11 — Approvals lane. POST a decision against a queue task:
 //   { decision: 'approve'|'reject'|'edit'|'defer', note?: string }
-//     → records the decision in cc_approvals,
-//     → transitions the task (approve→queued, reject→failed, defer→blocked; edit→no change),
-//     → appends an immutable 'approved' audit event.
+//     → transitions the task (approve→queued, reject→failed, defer→blocked; edit→no change)
+//       and stores the decision on it, in one write,
+//     → appends an immutable 'approved' audit event,
+//     → records the decision in cc_approvals.
+// If a record does not save, the task is held and the same decision can be
+// repeated to finish saving it (500, code 'decision_not_saved').
 // Auth-gated (Supabase getUser → 401); founder-scoped by RLS. 404 if the task
 // isn't the founder's.
 //
@@ -16,6 +19,7 @@ import { NextResponse } from 'next/server'
 import { getUser } from '@/lib/supabase/server'
 import { getTaskById } from '@/lib/command-centre/tasks'
 import { applyApproval, decisionToStatus, type ApprovalDecision } from '@/lib/command-centre/approvals'
+import { ApprovalSaveError } from '@/lib/command-centre/approval-decision'
 import { isLegalTransition } from '@/lib/command-centre/task-transitions'
 import { isDeliveryMission } from '@/lib/command-centre/delivery-types'
 
@@ -117,6 +121,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
     return NextResponse.json(result, { status: 201 })
   } catch (err) {
+    if (err instanceof ApprovalSaveError) {
+      const message = !err.decisionApplied
+        ? 'An earlier decision on this task could not be saved, so this one was not applied. Try again.'
+        : decision === 'approve'
+          ? 'The task is approved, but the approval record did not save. The task will not start until you approve it again.'
+          : 'The decision took effect, but its record did not save. Repeat the same decision to save it.'
+      return NextResponse.json(
+        {
+          error: sanitiseError(err, message, { taskId: err.taskId, decisionId: err.decisionId, copy: err.copy }),
+          code: 'decision_not_saved',
+        },
+        { status: 500 },
+      )
+    }
     return NextResponse.json(
       { error: sanitiseError(err, 'Failed to apply approval') },
       { status: 500 },
