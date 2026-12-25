@@ -53,6 +53,15 @@ describe('/get-a-website', () => {
     expect(tag).not.toMatch(/which suburb|what the customer asked/i)
   })
 
+  // Phill 26/10/2026 (UNI-3034): no restoration or own-business content on the public Unite-Group website.
+  it('shows no restoration or own-business wording on the page, the thanks page or in their metadata', () => {
+    const banned = /restor|disaster|carsi|nrpg|synthex|trade\s*hall|training|water[\s-]*damage|flood|mould|dry[\s-]*out/i
+    const thanks = renderToStaticMarkup(createElement(GetAWebsiteThanksPage))
+    for (const text of [html, thanks, JSON.stringify([metadata, thanksMetadata])]) expect(text).not.toMatch(banned)
+    expect('Homeowners with a flooded room').toMatch(banned)
+    expect('Carpet water damage dry-out').toMatch(banned)
+  })
+
   it('requires contact consent and leaves both consent boxes unticked', () => {
     const contact = html.match(/<input[^>]*name="contact_consent"[^>]*>/)?.[0] ?? ''
     const marketing = html.match(/<input[^>]*name="marketing_consent"[^>]*>/)?.[0] ?? ''

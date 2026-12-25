@@ -145,11 +145,11 @@ export function IntakeForm() {
       <h3 className={`${f.wide} ${s.formHeading}`}>Getting found on Google</h3>
       <div className={f.wide}>
         <label htmlFor="ideal_customer" className={f.label}>Who is your ideal customer, and where are they? (optional)</label>
-        <textarea id="ideal_customer" name="ideal_customer" rows={2} maxLength={500} placeholder="Homeowners in Ipswich with a flooded room who need help today" className={f.field} />
+        <textarea id="ideal_customer" name="ideal_customer" rows={2} maxLength={500} placeholder="Office workers near Ipswich who want lunch delivered" className={f.field} />
       </div>
       <div className={f.wide}>
         <label htmlFor="recent_jobs" className={f.label}>What kinds of jobs have you done recently, and at roughly what price? (optional)</label>
-        <textarea id="recent_jobs" name="recent_jobs" rows={3} maxLength={1500} placeholder="Carpet water damage dry-out, A$1,000 to A$2,000. Please leave out suburbs, names and anything a customer told you." className={f.field} />
+        <textarea id="recent_jobs" name="recent_jobs" rows={3} maxLength={1500} placeholder="Office lunch catering, A$300 to A$500. Please leave out suburbs, names and anything a customer told you." className={f.field} />
       </div>
       <Choice optional name="google_traffic" label="Have visits from Google dropped this year?" options={GOOGLE_TRAFFIC_OPTIONS} />
       <Choice optional name="past_seo" label="Has anyone added bulk pages, AI articles or paid links to your site?" options={PAST_SEO_OPTIONS} />
