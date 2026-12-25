@@ -26,8 +26,8 @@ Google says to wait a full week after a core update completes, then compare with
 | Focus the site on one audience and need | Agrees: a site should have a primary purpose, and content should show first-hand knowledge ([helpful content](https://developers.google.com/search/docs/fundamentals/creating-helpful-content)) | Ask for the one main customer at intake |
 | Mass AI pages sink a site | Agrees on the outcome, not the cause: many pages without added value is scaled content abuse, whoever or whatever wrote them ([spam policies](https://developers.google.com/search/docs/essentials/spam-policies)) | Ask about past bulk pages; a person checks every page |
 | Bought links and directory blasts hurt | Agrees: link spam | Ask about past links |
-| Do not swap the place name and call it a new page | Agrees: doorway abuse | Already enforced by `anti_scale.py` |
-| Do not fake authors | Agrees: say who made it and how | Already enforced by `seo-gate` |
+| Do not swap the place name and call it a new page | Agrees: doorway abuse | `keyword-map` runs `anti_scale.py`, which needs a verified job for the area. It compares page text only when given `--draft`, so a person still checks for copies |
+| Do not fake authors | Agrees: say who made it and how | `seo-gate` needs a visible author name that matches the schema. It cannot tell whether that person is real, so a person confirms the author |
 | Start with about three pages for ready buyers, then grow | No number published | Adopted as a house rule, labelled as ours |
 | Delete pages with no clicks for six months | **Disagrees:** deletion is a last resort, for content that cannot be saved | Improve, then merge, then delete |
 | Branded searches protect a site | Not confirmed as a ranking factor | Good business, not a promise |
