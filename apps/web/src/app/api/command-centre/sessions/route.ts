@@ -5,8 +5,9 @@
 //   GET  ?taskId=…                       → list a task's sessions
 //
 // Governance guard: a session may only be started for a task whose status is
-// `queued` (i.e. it has passed the Board + approval). Proposed/blocked/failed/
-// done tasks cannot be executed. The web app does NOT run anything — it records
+// `queued` AND, for an ordinary task, whose founder approval is saved
+// (UNI-2436: `queued` alone is not approval). Proposed/blocked/failed/done tasks
+// cannot be executed. The web app does NOT run anything — it records
 // session state; the external executor reports back via PATCH + logs_ref.
 // Auth-gated (getUser → 401); founder-scoped by RLS.
 
@@ -14,6 +15,8 @@ import { sanitiseError } from '@/lib/error-reporting'
 import { NextResponse } from 'next/server'
 import { createClient, getUser } from '@/lib/supabase/server'
 import { getTaskById } from '@/lib/command-centre/tasks'
+import { checkApprovals, type ApprovalLookupClientLike } from '@/lib/command-centre/approval-decision'
+import { isDeliveryMission } from '@/lib/command-centre/delivery-types'
 import { startSession, listSessionsForTask, SESSION_SURFACES, type SessionSurface } from '@/lib/command-centre/sessions'
 import type { AgentEventsClientLike } from '@/lib/command-centre/agent-events'
 import { loadRunnerHeartbeat } from '@/lib/command-centre/runner-heartbeat'
@@ -95,6 +98,34 @@ export async function POST(request: Request) {
       { error: `Cannot start a session: task status is "${task.status}" (must be "queued" / approved)` },
       { status: 409 },
     )
+  }
+
+  if (!isDeliveryMission(task)) {
+    try {
+      const client = (await createClient()) as unknown as ApprovalLookupClientLike
+      const checks = await checkApprovals(client, { founderId: user.id, tasks: [task] })
+      if (checks.get(task.id)?.state !== 'saved') {
+        return NextResponse.json(
+          { error: 'Cannot start a session: this task has no saved approval. Approve it again, then start it.' },
+          { status: 409 },
+        )
+      }
+      // The approval was checked against the row read above, so that must still
+      // be the row. A small gap remains before the insert below; closing it needs
+      // a database function.
+      const latest = await getTaskById({ founderId: user.id, taskId })
+      if (latest?.status !== task.status || latest.updated_at !== task.updated_at) {
+        return NextResponse.json(
+          { error: 'The task changed while its approval was being checked; re-read and retry' },
+          { status: 409 },
+        )
+      }
+    } catch (err) {
+      return NextResponse.json(
+        { error: sanitiseError(err, 'Failed to check the approval') },
+        { status: 500 },
+      )
+    }
   }
 
   try {

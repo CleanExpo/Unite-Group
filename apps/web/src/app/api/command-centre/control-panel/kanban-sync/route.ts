@@ -13,9 +13,9 @@ import { NextResponse } from 'next/server'
 import { getUser, createClient } from '@/lib/supabase/server'
 import {
   listTasks,
-  CC_TASKS_TABLE,
+  updateTaskRowGuarded,
   type CommandCentreTask,
-  type SupabaseLike,
+  type RowGuardedClientLike,
 } from '@/lib/command-centre/tasks'
 
 export const dynamic = 'force-dynamic'
@@ -163,25 +163,24 @@ export async function POST(request: Request) {
     const all = await listTasks({ founderId: user.id, limit: 100 })
     const toUpdate = all.filter((t) => taskIds.includes(t.id))
 
+    const synced: string[] = []
     if (toUpdate.length > 0) {
-      const db = (await createClient()) as unknown as SupabaseLike
+      const db = (await createClient()) as unknown as RowGuardedClientLike
       for (const task of toUpdate) {
-        const nextMetadata = {
-          ...(task.metadata as Record<string, unknown>),
-          kanban_synced_at: syncedAt,
+        // Writes back the whole metadata object, so only onto the row it was read
+        // from: a stale copy would undo an approval saved in between (UNI-2436).
+        // A task that changed is left out, and is still due for the next sync.
+        let updated: CommandCentreTask | null
+        try {
+          updated = await updateTaskRowGuarded(task, { metadata: { ...task.metadata, kanban_synced_at: syncedAt } }, db)
+        } catch {
+          return json({ error: 'cc_update_failed' }, 500)
         }
-        const { error } = await db
-          .from(CC_TASKS_TABLE)
-          .update({ metadata: nextMetadata })
-          .eq('founder_id', user.id)
-          .eq('id', task.id)
-          .select('id')
-          .single()
-        if (error) return json({ error: 'cc_update_failed' }, 500)
+        if (updated) synced.push(task.id)
       }
     }
 
-    return json({ ok: true, syncedAt, taskIds: toUpdate.map((t) => t.id) })
+    return json({ ok: true, syncedAt, taskIds: synced })
   } catch {
     return json({ error: 'cc_unavailable' }, 503)
   }

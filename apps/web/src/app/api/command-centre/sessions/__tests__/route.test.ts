@@ -15,6 +15,7 @@ import { getUser, createClient } from '@/lib/supabase/server'
 import { getTaskById } from '@/lib/command-centre/tasks'
 import { listSessionsForTask, startSession } from '@/lib/command-centre/sessions'
 import { loadRunnerHeartbeat } from '@/lib/command-centre/runner-heartbeat'
+import { createMemoryDb } from '@/lib/command-centre/__tests__/cc-memory-db'
 import { GET, POST } from '../route'
 
 function postReq(body: object) {
@@ -95,14 +96,71 @@ describe('POST /api/command-centre/sessions', () => {
     expect(body.error).toMatch(/proposed/)
   })
 
-  it('starts session and returns 201', async () => {
-    vi.mocked(getUser).mockResolvedValue({ id: 'user-1' } as any)
-    vi.mocked(getTaskById).mockResolvedValue({ id: 'task-1', status: 'queued' } as any)
-    vi.mocked(startSession).mockResolvedValue({ id: 'sess-1', status: 'running' } as any)
+  describe('for a queued task', () => {
+    const approvalId = '00000000-0000-4000-8000-000000000001'
+    const queued = {
+      id: 'task-1', status: 'queued', updated_at: 'read-1',
+      metadata: {
+        approvalDecision: {
+          id: approvalId, decision: 'approve', approver: 'founder', note: null, boardVerdict: null,
+          at: '2026-12-24T00:00:00.000Z', fromStatus: 'awaiting_approval', newStatus: 'queued',
+        },
+      },
+    }
+    let db: ReturnType<typeof createMemoryDb>
+    const saveApproval = () =>
+      db.seed('cc_approvals', { id: approvalId, founder_id: 'user-1', task_id: 'task-1', decision: 'approve', approver: 'founder' })
+    const start = () => POST(postReq({ taskId: 'task-1', surface: 'local' }))
 
-    const res = await POST(postReq({ taskId: 'task-1', surface: 'local' }))
-    expect(res.status).toBe(201)
-    const body = await res.json()
-    expect(body.session.id).toBe('sess-1')
+    beforeEach(() => {
+      db = createMemoryDb()
+      vi.mocked(getUser).mockResolvedValue({ id: 'user-1' } as never)
+      vi.mocked(createClient).mockResolvedValue(db.client)
+      vi.mocked(getTaskById).mockReset().mockResolvedValue(queued as never)
+      vi.mocked(startSession).mockResolvedValue({ id: 'sess-1', status: 'running' } as never)
+    })
+
+    it('starts session and returns 201 when its approval is saved', async () => {
+      saveApproval()
+      const res = await start()
+      expect(res.status).toBe(201)
+      expect((await res.json()).session.id).toBe('sess-1')
+    })
+
+    it.each([
+      ['its approval did not save', queued],
+      ['it carries no decision', { ...queued, metadata: {} }],
+    ])('returns 409 and starts nothing when %s', async (_name, task) => {
+      vi.mocked(getTaskById).mockResolvedValue(task as never)
+      const res = await start()
+      expect(res.status).toBe(409)
+      expect((await res.json()).error).toMatch(/no saved approval.*Approve it again/)
+      expect(startSession).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['status', { ...queued, status: 'blocked' }],
+      ['row', { ...queued, updated_at: 'read-2' }],
+    ])('returns 409 and starts nothing when the %s changes during the check', async (_name, later) => {
+      saveApproval()
+      vi.mocked(getTaskById).mockReset().mockResolvedValueOnce(queued as never).mockResolvedValue(later as never)
+      expect((await start()).status).toBe(409)
+      expect(startSession).not.toHaveBeenCalled()
+    })
+
+    it('returns 500 and starts nothing when the approval cannot be read', async () => {
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+      saveApproval()
+      db.failNext('cc_approvals', 'select')
+      expect((await start()).status).toBe(500)
+      expect(startSession).not.toHaveBeenCalled()
+      logged.mockRestore()
+    })
+
+    it('leaves a delivery mission to its own approval, as before', async () => {
+      vi.mocked(getTaskById).mockResolvedValue({ ...queued, external_ref: 'delivery:request-1', metadata: {} } as never)
+      expect((await start()).status).toBe(201)
+      expect(db.calls).toEqual([])
+    })
   })
 })

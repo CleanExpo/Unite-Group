@@ -97,6 +97,7 @@ describe('POST /api/agents/runner/claim', () => {
     expect(claimNextQueuedTask).toHaveBeenCalledWith(expect.anything(), {
       founderId: 'founder-1',
       runnerId: 'mac-mini-runner',
+      onHeld: expect.any(Function),
     })
     expect(appendTaskEvent).toHaveBeenCalledWith(
       expect.objectContaining({ taskId: 'task-1', type: 'started', actor: 'mac-mini-runner' }),
@@ -122,6 +123,21 @@ describe('POST /api/agents/runner/claim', () => {
       expect.objectContaining({ type: 'started', payload: expect.objectContaining({ resumed: true, next_action: 'repair' }) }),
       expect.anything(),
     )
+  })
+
+  it('says how many tasks are held, so held work does not look like an empty queue', async () => {
+    vi.mocked(claimNextQueuedTask).mockImplementation(async (_client, input) => {
+      input.onHeld?.([{ id: 't1', reason: 'row_missing' }, { id: 't2', reason: 'no_decision' }])
+      return null
+    })
+    const res = await POST(req(validBody, `Bearer ${SECRET}`))
+    expect(await res.json()).toEqual({ task: null, held: 2 })
+
+    vi.mocked(claimNextQueuedTask).mockImplementation(async (_client, input) => {
+      input.onHeld?.([])
+      return null
+    })
+    expect(await (await POST(req(validBody, `Bearer ${SECRET}`))).json()).toEqual({ task: null })
   })
 
   it('returns task: null on an empty queue without an audit event (200)', async () => {
@@ -179,7 +195,7 @@ describe('POST /api/agents/runner/claim', () => {
     expect(await res.json()).toEqual({ task: null })
     expect(resumeOwnMission).not.toHaveBeenCalled()
     expect(claimNextQueuedTask).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      founderId: 'founder-1', runnerId: validBody.runnerId, taskId,
+      founderId: 'founder-1', runnerId: validBody.runnerId, taskId, onHeld: expect.any(Function),
     })
     expect(releaseClaimedTask).not.toHaveBeenCalled()
     expect(appendTaskEvent).not.toHaveBeenCalled()
@@ -200,7 +216,7 @@ describe('POST /api/agents/runner/claim', () => {
     expect(await initial.json()).toEqual({ task })
     expect(resumeOwnMission).not.toHaveBeenCalled()
     expect(claimNextQueuedTask).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      founderId: 'founder-1', runnerId: validBody.runnerId, taskId,
+      founderId: 'founder-1', runnerId: validBody.runnerId, taskId, onHeld: expect.any(Function),
     })
     expect(appendTaskEvent).toHaveBeenCalledTimes(1)
     expect(appendTaskEvent).toHaveBeenCalledWith(expect.objectContaining({

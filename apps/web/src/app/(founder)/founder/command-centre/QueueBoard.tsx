@@ -34,6 +34,25 @@ interface QueueTask {
   project_key: string | null
   updated_at: string
   metadata?: Record<string, unknown>
+  /** Ordinary tasks only: whether the decision behind this status is on record. */
+  approvalState?: { state: 'saved' | 'held' | 'unknown'; decision: Decision }
+}
+
+/** Only a saved approval may start. Tasks without the field are delivery missions, which the server checks itself. */
+function canStart(task: QueueTask): boolean {
+  return task.status === 'queued' && (task.approvalState === undefined || task.approvalState.state === 'saved')
+}
+
+function approvalLabel(task: QueueTask): string | null {
+  if (task.approvalState?.state === 'unknown') return 'Approval status unknown'
+  if (task.approvalState?.state !== 'held') return null
+  return task.approvalState.decision === 'approve' ? 'Approval not saved' : 'Decision not saved'
+}
+
+const REPEAT_LABEL: Record<Decision, string> = {
+  approve: 'Approve again',
+  defer: 'Defer again',
+  reject: 'Reject again',
 }
 
 /** Board verdict persisted on the task by POST /api/command-centre/board (metadata.board). */
@@ -110,6 +129,9 @@ export function QueueBoard() {
   const [tasks, setTasks] = useState<QueueTask[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  // A decision that took effect without its record. Kept apart from `error`,
+  // which means the list itself is stale and takes every action offline.
+  const [unsaved, setUnsaved] = useState<string | null>(null)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [valOpen, setValOpen] = useState<string | null>(null)
   const [valData, setValData] = useState<Record<string, ValidationCell>>({})
@@ -180,6 +202,7 @@ export function QueueBoard() {
     if (busyId) return
     setBusyId(taskId)
     setError(null)
+    setUnsaved(null)
     try {
       const res = await fetch(`/api/command-centre/queue/${taskId}/approve`, {
         method: 'POST',
@@ -188,8 +211,15 @@ export function QueueBoard() {
         body: JSON.stringify({ decision }),
       })
       if (!res.ok) {
-        setError(await readError(res, `Could not ${decision} task`))
-        return
+        const failure = (await res.json().catch(() => null)) as { error?: string; code?: string } | null
+        const message = failure?.error || `Could not ${decision} task (HTTP ${res.status})`
+        if (failure?.code !== 'decision_not_saved') {
+          setError(message)
+          return
+        }
+        // The task has moved, so its old buttons are gone. Reload to show the
+        // row that carries the repeat button.
+        setUnsaved(message)
       }
       // Re-read the queue so every group reflects the new status truthfully.
       await loadQueue()
@@ -434,6 +464,12 @@ export function QueueBoard() {
         </div>
       )}
 
+      {unsaved && (
+        <div className={styles.error} role="alert">
+          {unsaved}
+        </div>
+      )}
+
       {staleRead && <StaleReadNotice source="Command Centre queue" actionsDisabled />}
 
       {!loading && tasks.length === 0 && !error && (
@@ -451,7 +487,8 @@ export function QueueBoard() {
           (a, b) => (Date.parse(b.updated_at) > Date.parse(a.updated_at) ? b : a),
           group.items[0]!,
         )
-        const shown = group.items.slice(0, DECK_LIST_CAP)
+        // A held task needs its repeat button, so the lane limit never hides one.
+        const shown = group.items.filter((task, i) => i < DECK_LIST_CAP || task.approvalState?.state === 'held')
         return (
         <DeckDetails
           key={group.status}
@@ -478,6 +515,9 @@ export function QueueBoard() {
                           board: {boardVerdictOf(task)}
                         </span>
                       )}
+                      {approvalLabel(task) && (
+                        <span className={styles.tag} data-risk="high">{approvalLabel(task)}</span>
+                      )}
                     </span>
                   </div>
 
@@ -498,6 +538,16 @@ export function QueueBoard() {
                     >
                       {sessOpen === task.id ? 'Hide sessions' : 'Sessions'}
                     </button>
+                    {task.approvalState?.state === 'held' && (
+                      <button
+                        type="button"
+                        className={`${styles.action} ${styles[task.approvalState.decision]}`}
+                        onClick={() => void decide(task.id, task.approvalState!.decision)}
+                        disabled={busyId !== null || staleRead}
+                      >
+                        {REPEAT_LABEL[task.approvalState.decision]}
+                      </button>
+                    )}
                     {ACTIONABLE.has(task.status) && (
                       <>
                         <button
@@ -533,7 +583,7 @@ export function QueueBoard() {
                 {sessOpen === task.id && (
                   <SessionsView
                     cell={sessData[task.id]}
-                    canStart={task.status === 'queued'}
+                    canStart={canStart(task)}
                     // Start / pause / resume / complete / fail all act on a
                     // task whose status came from the failed read.
                     busy={sessBusy || staleRead}
@@ -545,7 +595,7 @@ export function QueueBoard() {
                   <strong>Founder controls</strong>
                   <span>Requests are logged. Release actions stay gated.</span>
                   <div className={styles.mobileControlGrid}>
-                    {task.status === 'queued' && <button className={`${styles.action} ${styles.approve}`} disabled={sessBusy || staleRead} onClick={() => void startSession(task.id)}>Start</button>}
+                    {canStart(task) && <button className={`${styles.action} ${styles.approve}`} disabled={sessBusy || staleRead} onClick={() => void startSession(task.id)}>Start</button>}
                     {task.status === 'running' && <button className={styles.valToggle} disabled={sessBusy || staleRead} onClick={() => void pauseRunningSession(task.id)}>Pause</button>}
                     {task.status === 'failed' && <button className={styles.valToggle} disabled={busyId !== null || staleRead} onClick={() => void retryTask(task.id)}>Retry</button>}
                     {ACTIONABLE.has(task.status) && <button className={`${styles.action} ${styles.approve}`} disabled={busyId !== null || staleRead} onClick={() => void decide(task.id, 'approve')}>Approve</button>}

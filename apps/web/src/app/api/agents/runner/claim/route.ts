@@ -408,6 +408,7 @@ export async function POST(request: Request) {
       }
     }
     const resumed = task !== null
+    let held = 0
     if (!task && parsed.data.resumeOnly) return NextResponse.json({ task: null }, { status: 200 })
     if (!task) {
       inFlight = await countRunning(client as unknown as RunnerClaimClientLike, founderId)
@@ -419,6 +420,7 @@ export async function POST(request: Request) {
         founderId,
         runnerId: parsed.data.runnerId,
         ...(parsed.data.taskId !== undefined ? { taskId: parsed.data.taskId } : {}),
+        onHeld: (tasks) => { held = tasks.length },
       })
     }
 
@@ -557,7 +559,8 @@ export async function POST(request: Request) {
       )
     }
 
-    return NextResponse.json({ task }, { status: 200 })
+    // Held work is not an empty queue: say how many tasks await a saved approval.
+    return NextResponse.json({ task, ...(held > 0 ? { held } : {}) }, { status: 200 })
   } catch (err) {
     return NextResponse.json(
       { error: sanitiseError(err, 'Failed to claim a task') },

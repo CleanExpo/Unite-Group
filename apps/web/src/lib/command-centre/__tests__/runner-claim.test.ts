@@ -10,9 +10,27 @@ import {
 } from '../runner-claim'
 import { CC_TASK_EVENTS_TABLE } from '../tasks'
 
+/** A queued task and the cc_approvals row that makes it claimable. */
+function approved(id: string, n: number) {
+  const approvalId = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+  return {
+    id,
+    status: 'queued',
+    updated_at: `read-${id}`,
+    metadata: {
+      approvalDecision: {
+        id: approvalId, decision: 'approve', approver: 'founder', note: null, boardVerdict: null,
+        at: '2026-12-24T00:00:00.000Z', fromStatus: 'awaiting_approval', newStatus: 'queued',
+      },
+    },
+    record: { id: approvalId, founder_id: 'f1', task_id: id, decision: 'approve', approver: 'founder' },
+  }
+}
+
 // A programmable mock that records every update's values + filters and returns
 // scripted results: first the candidate select, then one result per update.
-function mockClient(candidates: Array<{ id: string }>, updateResults: unknown[][]) {
+// A candidate's `record`, when it has one, is its saved approval row.
+function mockClient(candidates: Array<{ id: string; record?: unknown }>, updateResults: unknown[][]) {
   const updates: Array<{ values: Record<string, unknown>; filters: Array<[string, unknown]> }> = []
   let updateCall = 0
 
@@ -25,6 +43,7 @@ function mockClient(candidates: Array<{ id: string }>, updateResults: unknown[][
             if (column === 'status' && value === 'running') readingRunning = true
             return chain
           },
+          in: () => Promise.resolve({ data: candidates.flatMap((row) => row.record ?? []), error: null }),
           order: () => chain,
           limit: () => Promise.resolve({
             data: readingRunning ? [{ id: 't1', status: 'running', metadata: {}, claimed_by: 'runner-a' }] : candidates,
@@ -56,9 +75,11 @@ function mockClient(candidates: Array<{ id: string }>, updateResults: unknown[][
 }
 
 describe('claimNextQueuedTask', () => {
+  afterEach(() => vi.restoreAllMocks())
+
   it('claims the first candidate with a status-guarded conditional update', async () => {
     const row = { id: 't1', status: 'running', claimed_by: 'runner-a' }
-    const { client, updates } = mockClient([{ id: 't1' }], [[row]])
+    const { client, updates } = mockClient([approved('t1', 1)], [[row]])
 
     const claimed = await claimNextQueuedTask(client, { founderId: 'f1', runnerId: 'runner-a' })
 
@@ -70,11 +91,13 @@ describe('claimNextQueuedTask', () => {
     // the atomic guard: the update filters on status='queued'
     expect(updates[0].filters).toContainEqual(['status', 'queued'])
     expect(updates[0].filters).toContainEqual(['founder_id', 'f1'])
+    // and on the exact row whose approval was checked
+    expect(updates[0].filters).toContainEqual(['updated_at', 'read-t1'])
   })
 
   it('falls through to the next candidate when a race is lost (zero rows)', async () => {
     const row = { id: 't2', status: 'running', claimed_by: 'runner-a' }
-    const { client, updates } = mockClient([{ id: 't1' }, { id: 't2' }], [[], [row]])
+    const { client, updates } = mockClient([approved('t1', 1), approved('t2', 2)], [[], [row]])
 
     const claimed = await claimNextQueuedTask(client, { founderId: 'f1', runnerId: 'runner-a' })
 
@@ -90,9 +113,37 @@ describe('claimNextQueuedTask', () => {
   })
 
   it('returns null when every candidate is lost to races', async () => {
-    const { client } = mockClient([{ id: 't1' }, { id: 't2' }], [[], []])
+    const { client, updates } = mockClient([approved('t1', 1), approved('t2', 2)], [[], []])
     const claimed = await claimNextQueuedTask(client, { founderId: 'f1', runnerId: 'runner-a' })
     expect(claimed).toBeNull()
+    expect(updates).toHaveLength(2)
+  })
+
+  it('stops after candidateLimit attempts, not counting held tasks', async () => {
+    const queue = [{ id: 'held' }, approved('t1', 1), approved('t2', 2), approved('t3', 3)]
+    const { client, updates } = mockClient(
+      queue.map((row) => ({ status: 'queued', metadata: {}, ...row })), [[], [], []],
+    )
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await claimNextQueuedTask(client, { founderId: 'f1', runnerId: 'runner-a', candidateLimit: 2 })
+    expect(updates.map((update) => update.filters.find(([column]) => column === 'id')?.[1])).toEqual(['t1', 't2'])
+  })
+
+  it('reports held tasks on every poll and warns only when the held set changes', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const onHeld = vi.fn()
+    const poll = (ids: string[]) =>
+      claimNextQueuedTask(
+        mockClient(ids.map((id) => ({ id, status: 'queued', metadata: {} })), []).client,
+        { founderId: 'f1', runnerId: 'runner-a', onHeld },
+      )
+    await poll(['h1'])
+    await poll(['h1'])
+    await poll(['h1', 'h2'])
+    await poll([])
+    expect(onHeld.mock.calls.map(([held]) => held.length)).toEqual([1, 1, 2, 0])
+    expect(onHeld.mock.calls[0][0]).toEqual([{ id: 'h1', reason: 'no_decision' }])
+    expect(warn.mock.calls.map(([event, detail]) => [event, detail.count])).toEqual([['approval_held', 1], ['approval_held', 2]])
   })
 
   it('throws on a candidate-query error', async () => {
