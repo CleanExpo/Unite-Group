@@ -35,8 +35,6 @@ const nextConfig = {
   transpilePackages: ['@cleanexpo/premium-visuals'],
 
   experimental: {
-    // Enable optimized compilation
-    optimizeCss: true,
     // Phase 10: Extended package import optimization for better tree-shaking
     // Note: zustand removed to avoid conflict with serverExternalPackages (Turbopack requirement)
     optimizePackageImports: [

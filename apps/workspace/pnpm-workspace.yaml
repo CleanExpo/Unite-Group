@@ -12,3 +12,5 @@ overrides:
   http-cache-semantics: "4.3.0"
   shell-quote: "1.11.0"
   source-map-js: "1.2.2"
+  es-toolkit: "1.54.0"
+  hast-util-from-html: "2.1.0"
