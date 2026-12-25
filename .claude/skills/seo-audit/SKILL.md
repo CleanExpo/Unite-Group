@@ -18,5 +18,6 @@ Limits:
 - Report only what you opened, and quote it. Re-open the page behind each finding before you finish. Anything not measured is listed once as not measured.
 - Do not recommend FAQPage or HowTo markup: Google stopped showing those results. Check any other time-sensitive search rule with `live-verify`.
 - Pages that differ only by a place name: recommend merging, never rewriting each one.
+- After a traffic drop, follow the order in the `client-intake` skill's `references/search-ready.md`. Improve or merge before recommending deletion.
 
 Output: one list, most important first, each with the page, what is wrong, the proof and the fix.

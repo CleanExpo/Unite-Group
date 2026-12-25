@@ -1,9 +1,9 @@
 ---
 type: index
 name: research
-description: OKF index — 8 concepts, 0 subfolders
+description: OKF index — 9 concepts, 0 subfolders
 okf_version: "0.1"
-updated: 2026-12-17
+updated: 2026-12-25
 ---
 
 <!-- okf:generated -->
@@ -13,6 +13,7 @@ _Read this first. Lists every concept + subfolder here so an agent loads only wh
 
 ## Concepts
 - [[autonomous-operating-model]] — Autonomous Operating Model — how the system runs FOR Phill, without Phill
+- [[google-updates-client-intake-2026-12-25]] — Google updates and client intake, December 2026 — what Google says, what hit sites show, what the intake now asks
 - [[llm-code-generation-roots]] — LLM Code-Generation Roots — the evidence record behind the Ground-Truth Standard
 - [[local-agentic-harness-ornith-lmstudio]] — Local Agentic-Harness Assessment — Mac mini M4 (10-core, 24 GB)
 - [[openshell-agentic-blueprint]] — Unite-Group Nexus → A Self-Improving Software-Engineering Company

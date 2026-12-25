@@ -98,6 +98,13 @@ describe('POST /api/leads', () => {
       expect(leadInsert().additional_data.intake.timeline).toHaveLength(256)
     })
 
+    it('keeps the four Google answers and caps each one', async () => {
+      await POST(req({ ...INTAKE, intake: {
+        ideal_customer: 'a'.repeat(900), recent_jobs: 'b'.repeat(5000), google_traffic: 'Yes, it has dropped', past_seo: 'Not sure' } }))
+      expect(leadInsert().additional_data.intake).toEqual({
+        ideal_customer: 'a'.repeat(500), recent_jobs: 'b'.repeat(1500), google_traffic: 'Yes, it has dropped', past_seo: 'Not sure' })
+    })
+
     it.each([[undefined], [false], ['true']])('refuses contact_consent %s and saves nothing', async (consent) => {
       const res = await POST(req({ ...INTAKE, contact_consent: consent }))
       expect(res.status).toBe(400)

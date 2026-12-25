@@ -6,6 +6,23 @@ import { noIndexPageMetadata } from '@/lib/page-metadata'
 
 export const dynamic = 'force-dynamic'
 
+/** Website questionnaire answers that are not repeated in the message. */
+const SEARCH_ANSWERS = [
+  ['ideal_customer', 'Ideal customer'],
+  ['recent_jobs', 'Recent jobs'],
+  ['google_traffic', 'Have visits from Google dropped this year?'],
+  ['past_seo', 'Bulk pages, AI articles or paid links added before?'],
+] as const
+
+function searchAnswers(additionalData: unknown): [string, string | null][] {
+  const intake = (additionalData as { intake?: unknown } | null)?.intake
+  if (!intake || typeof intake !== 'object') return []
+  return SEARCH_ANSWERS.map(([key, label]) => {
+    const answer = (intake as Record<string, unknown>)[key]
+    return [label, typeof answer === 'string' ? answer : null]
+  })
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const metadata = noIndexPageMetadata({
@@ -26,7 +43,7 @@ export default async function EnquiryPage({ params, searchParams }: {
   if (!UUID_RE.test(id) || user.id !== getFounderUserId()) notFound()
 
   const { data: lead, error } = await supabase.from('crm_leads')
-    .select('id, first_name, last_name, company, email, phone, message, interests, captured_at')
+    .select('id, first_name, last_name, company, email, phone, message, interests, captured_at, additional_data')
     .eq('founder_id', user.id).eq('id', id).maybeSingle()
   if (error) throw new Error('Could not load enquiry')
   if (!lead) notFound()
@@ -38,6 +55,7 @@ export default async function EnquiryPage({ params, searchParams }: {
     ['Phone', lead.phone],
     ['Ask', lead.interests],
     ['Message', lead.message],
+    ...searchAnswers(lead.additional_data),
     ['Received', new Date(lead.captured_at).toLocaleString('en-AU', { timeZone: 'Australia/Brisbane' })],
   ]
 

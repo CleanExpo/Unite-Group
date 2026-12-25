@@ -10,7 +10,7 @@ import { reveal } from '@/lib/ui/reveal'
 import { CollectionNotice } from '@/public/collection-notice'
 import f from '@/app/grow/grow-form.module.css'
 
-import { BUDGET_BANDS, CALL_TIMES, INTAKE_SOURCE, OFFER_ID, PHOTO_OPTIONS, THANKS_PATH, TIMELINES } from './offer'
+import { BUDGET_BANDS, CALL_TIMES, GOOGLE_TRAFFIC_OPTIONS, INTAKE_SOURCE, OFFER_ID, PAST_SEO_OPTIONS, PHOTO_OPTIONS, THANKS_PATH, TIMELINES } from './offer'
 import s from './get-a-website.module.css'
 
 type Status = { kind: 'idle' } | { kind: 'sending' } | { kind: 'error'; message: string }
@@ -25,10 +25,15 @@ export function buildIntakeBody(form: FormData, referrer: string | null) {
     photos: value('photos'),
     photos_link: value('photos_link'),
     socials: value('socials'),
+    ideal_customer: value('ideal_customer'),
+    recent_jobs: value('recent_jobs'),
+    google_traffic: value('google_traffic'),
+    past_seo: value('past_seo'),
     budget_band: value('budget_band'),
     timeline: value('timeline'),
     call_time: value('call_time'),
   }
+  // The four Google answers stay out of the summary: it is near its 4000 character cap. The enquiry page shows them.
   const summary = [
     `Offer: ${OFFER_ID}`,
     intake.current_site && `Current website: ${intake.current_site}`,
@@ -57,12 +62,12 @@ export function buildIntakeBody(form: FormData, referrer: string | null) {
   }
 }
 
-function Choice({ name, label, options }: { name: string; label: string; options: readonly string[] }) {
+function Choice({ name, label, options, optional = false }: { name: string; label: string; options: readonly string[]; optional?: boolean }) {
   return (
     <div>
-      <label htmlFor={name} className={f.label}>{label}</label>
-      <select id={name} name={name} required defaultValue="" className={f.field}>
-        <option value="" disabled>Choose one</option>
+      <label htmlFor={name} className={f.label}>{label}{optional && ' (optional)'}</label>
+      <select id={name} name={name} required={!optional} defaultValue="" className={f.field}>
+        <option value="" disabled={!optional}>Choose one</option>
         {options.map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
     </div>
@@ -136,6 +141,18 @@ export function IntakeForm() {
         <label htmlFor="socials" className={f.label}>Your social media pages (optional)</label>
         <input id="socials" name="socials" maxLength={256} placeholder="Facebook, Instagram, LinkedIn" className={f.field} />
       </div>
+
+      <h3 className={`${f.wide} ${s.formHeading}`}>Getting found on Google</h3>
+      <div className={f.wide}>
+        <label htmlFor="ideal_customer" className={f.label}>Who is your ideal customer, and where are they? (optional)</label>
+        <textarea id="ideal_customer" name="ideal_customer" rows={2} maxLength={500} placeholder="Homeowners in Ipswich with a flooded room who need help today" className={f.field} />
+      </div>
+      <div className={f.wide}>
+        <label htmlFor="recent_jobs" className={f.label}>Tell us about two or three recent jobs (optional)</label>
+        <textarea id="recent_jobs" name="recent_jobs" rows={3} maxLength={1500} placeholder="What you did, which suburb, the price, and what the customer asked. Please leave out customer names." className={f.field} />
+      </div>
+      <Choice optional name="google_traffic" label="Have visits from Google dropped this year?" options={GOOGLE_TRAFFIC_OPTIONS} />
+      <Choice optional name="past_seo" label="Has anyone added bulk pages, AI articles or paid links to your site?" options={PAST_SEO_OPTIONS} />
 
       <h3 className={`${f.wide} ${s.formHeading}`}>Budget and timing</h3>
       <Choice name="budget_band" label="Your budget" options={BUDGET_BANDS} />
