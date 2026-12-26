@@ -249,8 +249,8 @@ export default function PrivacyPolicyPage() {
             When a deletion request is actioned, our founder, Phill McGurk, first removes the
             alert delivery log and activity timeline entries for your enquiries (the delivery log holds only an
             internal reference and a keyed value used to spot repeat enquiries), removes any alert shown inside the
-            Application for a new website request, and checks that no such alert is left. Our founder then deletes the
-            enquiry record and the enquiry alert email copy from the alert mailbox, subject to legal retention requirements. You can ask to see, correct or delete your information at any time by emailing{' '}
+            Application for a new website request, and checks that no such alert is left. Our founder then deletes
+            every enquiry made from your email address and the enquiry alert email copies from the alert mailbox, subject to legal retention requirements. You can ask to see, correct or delete your information at any time by emailing{' '}
             <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
           </p>
         </Section>

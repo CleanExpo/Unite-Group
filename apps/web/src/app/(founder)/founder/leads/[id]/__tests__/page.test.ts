@@ -89,7 +89,7 @@ describe('authenticated enquiry view', () => {
 
   it('gives the erasure steps in order and says what each run found', async () => {
     const steps = renderToStaticMarkup(await page()).replace(/\s+/g, ' ')
-    expect(steps).toContain('run this first, run it a second time and check that it finds no in-app alerts, then delete the enquiry')
+    expect(steps).toContain('run this first, run it a second time and check that it finds no in-app alerts, then delete every enquiry from this email address and their alert emails')
     const first = renderToStaticMarkup(await page(ID, { erased: '1', alerts: '2', unmatched: '0' }))
     expect(first).toContain('In-app alerts removed: 2. Run this again')
     expect(first).not.toContain('no matching enquiry')

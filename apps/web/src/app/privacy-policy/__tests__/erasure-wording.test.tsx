@@ -8,12 +8,12 @@ import PrivacyPolicyPage from '../page'
 describe('privacy policy erasure wording', () => {
   const html = renderToStaticMarkup(<PrivacyPolicyPage />).replace(/\s+/g, ' ')
   it('names each thing the erasure step removes', () => {
-    for (const phrase of ['deletes the enquiry record', 'alert delivery log', 'activity timeline entries', 'removes any alert shown inside the Application for a new website request', 'alert mailbox']) {
+    for (const phrase of ['deletes every enquiry made from your email address', 'alert delivery log', 'activity timeline entries', 'removes any alert shown inside the Application for a new website request', 'alert mailbox']) {
       expect(html).toContain(phrase)
     }
   })
   it('gives the steps in the order that works: an alert is matched through its enquiry, so the enquiry goes last', () => {
-    expect(html).toMatch(/removes any alert shown inside.*checks that no such alert is left.*then deletes the enquiry record/)
+    expect(html).toMatch(/removes any alert shown inside.*checks that no such alert is left.*then deletes every enquiry made from your email address/)
   })
   it('promises nothing the erasure function does not delete', () => {
     const sql = readFileSync('supabase/migrations/20261025000000_alert_erasure.sql', 'utf8')

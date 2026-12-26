@@ -87,8 +87,9 @@ export default async function EnquiryPage({ params, searchParams }: {
           itself or the alert email in the mailbox (search the mailbox for the enquiry reference).
         </p>
         <p className="mt-2 text-xs" style={{ color: 'var(--color-text-muted)' }}>
-          For a deletion request: run this first, run it a second time and check that it finds no in-app alerts, then delete the enquiry and
-          the alert email. Once the enquiry is deleted, its in-app alert can no longer be matched.
+          For a deletion request: run this first, run it a second time and check that it finds no in-app alerts, then delete every
+          enquiry from this email address and their alert emails. The result shows how many enquiries there are. Once an enquiry is deleted,
+          its in-app alert can no longer be matched.
         </p>
         <button type="submit" className="mt-2 rounded-sm border px-3 py-1 text-sm" style={{ borderColor: 'var(--color-border)' }}>
           Erase alert and timeline records
