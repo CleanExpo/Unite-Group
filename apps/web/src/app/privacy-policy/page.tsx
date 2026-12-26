@@ -12,7 +12,7 @@ export const metadata: Metadata = publicPageMetadata({
     'How Unite Group handles personal information for the Unite-Group Application operated by Unite-Group Nexus Pty Ltd.',
 })
 
-const LAST_UPDATED = '25 October 2026'
+const LAST_UPDATED = '26 December 2026'
 const CONTACT_EMAIL = 'contact@unite-group.in'
 const COMPANY = COMPANY_NAME
 const APP_URL = 'https://unite-group.in'
@@ -216,23 +216,41 @@ export default function PrivacyPolicyPage() {
             Business Profile) to prepare the audit.
           </p>
           <p>
+            When you ask for a new website at{' '}
+            <a href={`${APP_URL}/get-a-website`}>{APP_URL}/get-a-website</a>, we collect your name, business
+            name, email address, and optionally your phone number and current website address. We also collect your
+            answers about what you sell, what you want the website to do, your photos, any link to them, your social
+            media pages, your budget and timing, and whether you would like a call. You can also choose to tell us who your ideal
+            customer is, the kinds of jobs you have done recently and their rough prices, whether your visits from
+            Google have dropped, and whether bulk pages, AI articles or paid links were added to your site. Please do
+            not include details that identify your customers. We use this information to look at your business and your
+            current website, prepare a plan and quote, and reply to your enquiry. We store it in our customer database
+            and show an alert inside the Application with your business name, or your first name if you gave no
+            business name. We do not send this enquiry through SendGrid.
+          </p>
+          <p>
+            With every enquiry we also save how you reached us, which consent boxes you ticked, and the IP address and
+            browser details sent with the form.
+          </p>
+          <p>
             We send you marketing emails only if you tick the marketing box. You can unsubscribe from any
             marketing email, or email{' '}
             <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>, and we will stop.
           </p>
           <p>
             We store enquiries in our customer database (hosted with Supabase), which only {COMPANY} staff can
-            access. We also send your first name, business name and the package requested through SendGrid
+            access. Except for new website requests, we also send your first name, business name and the package requested through SendGrid
             to our alert mailbox, with a sign-in link to the enquiry. Contact details and your message
             stay in the Application. SendGrid processes this alert overseas; the email copy is retained
             according to the alert mailbox account settings. We do not sell your information. We keep enquiry records for as long as needed to respond and
             follow up, unless you ask us to delete them sooner.
           </p>
           <p>
-            When a deletion request is actioned, our founder, Phill McGurk, deletes the enquiry record,
-            removes its alert delivery log and activity timeline entries (the delivery log holds only an
-            internal reference and a keyed value used to spot repeat enquiries), and deletes the enquiry
-            alert email copy from the alert mailbox, subject to legal retention requirements. You can ask to see, correct or delete your information at any time by emailing{' '}
+            When a deletion request is actioned, our founder, Phill McGurk, first removes the
+            alert delivery log and activity timeline entries for your enquiries (the delivery log holds only an
+            internal reference and a keyed value used to spot repeat enquiries), removes any alert shown inside the
+            Application for a new website request, and checks that no such alert is left. Our founder then deletes
+            every enquiry made from your email address and the enquiry alert email copies from the alert mailbox, subject to legal retention requirements. You can ask to see, correct or delete your information at any time by emailing{' '}
             <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
           </p>
         </Section>

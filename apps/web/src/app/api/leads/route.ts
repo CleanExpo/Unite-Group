@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { notify, saveNotification } from '@/lib/notifications'
+import { BUDGET_BANDS, CALL_TIMES, GOOGLE_TRAFFIC_OPTIONS, PAST_SEO_OPTIONS, PHOTO_OPTIONS, TIMELINES } from '@/app/get-a-website/offer'
 import {
   buildCrmActivityTimelineEvent,
   buildCrmTimelineAgentActionInsert,
@@ -72,12 +73,23 @@ const INTAKE_FIELDS: Record<string, number> = {
   call_time: MAX_SHORT_FIELD,
 }
 
+/** Answers picked from a list: anything else is dropped, so a direct request cannot store its own text here. */
+const INTAKE_CHOICES: Record<string, readonly string[]> = {
+  photos: PHOTO_OPTIONS,
+  google_traffic: GOOGLE_TRAFFIC_OPTIONS,
+  past_seo: PAST_SEO_OPTIONS,
+  budget_band: BUDGET_BANDS,
+  timeline: TIMELINES,
+  call_time: CALL_TIMES,
+}
+
 function cleanIntake(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const answers: Record<string, string> = {}
   for (const [key, max] of Object.entries(INTAKE_FIELDS)) {
     const answer = clean((value as Record<string, unknown>)[key], max)
-    if (answer) answers[key] = answer
+    if (!answer || (INTAKE_CHOICES[key] && !INTAKE_CHOICES[key].includes(answer))) continue
+    answers[key] = answer
   }
   return answers
 }
@@ -91,9 +103,11 @@ function errorLabel(error: unknown): string {
 
 function clean(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null
-  const trimmed = value.trim()
-  if (!trimmed) return null
-  return trimmed.slice(0, max)
+  // Postgres cannot store a NUL character or half of a surrogate pair, so either would fail the whole insert.
+  // The cut at max can leave half an emoji, so unpaired halves are removed after it,
+  // and the second trim stops a value of only broken halves and spaces counting as an answer.
+  const trimmed = value.replaceAll('\u0000', '').trim()
+  return trimmed.slice(0, max).replace(/\p{Surrogate}/gu, '').trim() || null
 }
 
 type ServiceClient = ReturnType<typeof createServiceClient>

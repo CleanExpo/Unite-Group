@@ -45,11 +45,20 @@ describe('/get-a-website', () => {
     expect(html.match(/<select[^>]*name="budget_band"[^>]*>/)?.[0]).toContain('required')
   })
 
+  it('limits the two typed Google answers to what the server keeps', () => {
+    for (const [name, max] of [['ideal_customer', 500], ['recent_jobs', 1500]]) {
+      expect(html.match(new RegExp(`<textarea[^>]*name="${name}"[^>]*>`))?.[0]).toMatch(new RegExp(`maxLength="${max}"`, 'i'))
+    }
+  })
+
   it('asks for the type of job and a price range, not details that identify a customer', () => {
     const label = html.match(/<label[^>]*for="recent_jobs"[^>]*>([^<]*)/)?.[1]
     const tag = html.match(/<textarea[^>]*name="recent_jobs"[^>]*>/)?.[0]
     expect(label).toBe('What kinds of jobs have you done recently, and at roughly what price? (optional)')
-    expect(tag).toContain('Please leave out suburbs, names and anything a customer told you.')
+    // Visible under the box, so it stays on screen once someone starts typing.
+    expect(html).toMatch(/<p id="recent_jobs_hint"[^>]*>Please leave out suburbs, names and anything a customer told you\.<\/p>/)
+    expect(tag).toContain('aria-describedby="recent_jobs_hint"')
+    expect(tag).not.toContain('Please leave out')
     expect(tag).not.toMatch(/which suburb|what the customer asked/i)
   })
 

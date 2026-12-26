@@ -65,7 +65,7 @@ describe('authenticated enquiry view', () => {
     expect(html).toMatch(/paid links added before\?<\/dt><dd[^>]*>Not given/)
   })
 
-  it.each([[null], [{}], [{ intake: 'text' }]])('adds no Google rows to other enquiries (%j)', async (additional_data) => {
+  it.each([[null], [{}], [{ intake: 'text' }], [{ intake: ['text'] }]])('adds no Google rows to other enquiries (%j)', async (additional_data) => {
     const lead = (await mocks.maybeSingle()).data
     mocks.maybeSingle.mockResolvedValue({ data: { ...lead, additional_data }, error: null })
     expect(renderToStaticMarkup(await page())).not.toContain('Ideal customer')
@@ -85,5 +85,16 @@ describe('authenticated enquiry view', () => {
     const done = renderToStaticMarkup(await page(ID, { erased: '2' }))
     expect(done).toContain('Alert and timeline records erased for 2 enquiries')
     expect(renderToStaticMarkup(await page(ID, { erased: '<b>x</b>' }))).not.toContain('<b>x</b>')
+  })
+
+  it('gives the erasure steps in order and says what each run found', async () => {
+    const steps = renderToStaticMarkup(await page()).replace(/\s+/g, ' ')
+    expect(steps).toContain('run this first, run it a second time and check that it finds no in-app alerts, then delete every enquiry from this email address and their alert emails')
+    const first = renderToStaticMarkup(await page(ID, { erased: '1', alerts: '2', unmatched: '0' }))
+    expect(first).toContain('In-app alerts removed: 2. Run this again')
+    expect(first).not.toContain('no matching enquiry')
+    const second = renderToStaticMarkup(await page(ID, { erased: '1', alerts: '0', unmatched: '3' }))
+    expect(second).toContain('No in-app alerts were found')
+    expect(second).toContain('In-app alerts with no matching enquiry: 3.')
   })
 })

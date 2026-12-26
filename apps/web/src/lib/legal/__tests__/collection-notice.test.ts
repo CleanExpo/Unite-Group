@@ -51,7 +51,7 @@ const forms = Object.keys(COLLECTION_PURPOSES) as CollectionNoticeForm[]
 const PURPOSE_BACKING: Array<[CollectionNoticeForm, string, string[]]> = [
   ['grow', SECTION_10, ['run the audit you asked for', 'send you the results', 'reply to your enquiry']],
   ['home', SECTION_10, ['reply to your enquiry']],
-  ['website-intake', SECTION_10, ['reply to your enquiry']],
+  ['website-intake', SECTION_10, ['look at your business and your current website', 'prepare a plan and quote', 'reply to your enquiry']],
   ['card-enquiry', SECTION_10, ['reply to your enquiry']],
   ['card-profile-enquiry', SECTION_13_1, ['store it', 'where we can', 'pass it to the card owner by email']],
   ['card-intake', SECTION_13_1, ['supply, host and support your card']],
@@ -131,7 +131,7 @@ describe('collection notice parity with the privacy policy', () => {
     expect(COLLECTION_PURPOSES).toEqual({
       grow: 'to run the free audit you asked for, send you the results and reply to your enquiry',
       home: 'to reply to your enquiry',
-      'website-intake': 'to reply to your enquiry',
+      'website-intake': 'to look at your business and your current website, prepare a plan and quote, and reply to your enquiry',
       'card-enquiry': 'to reply to your enquiry',
       'card-profile-enquiry': 'to store it and, where we can, pass it to the card owner by email',
       'card-intake': 'to supply, host and support your card',

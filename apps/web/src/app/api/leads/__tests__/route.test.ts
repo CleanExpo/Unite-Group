@@ -93,16 +93,43 @@ describe('POST /api/leads', () => {
     })
 
     it('caps a long answer', async () => {
-      await POST(req({ ...INTAKE, intake: { goals: 'x'.repeat(5000), timeline: 'y'.repeat(500) } }))
+      await POST(req({ ...INTAKE, intake: { goals: 'x'.repeat(5000), socials: 'y'.repeat(500) } }))
       expect(leadInsert().additional_data.intake.goals).toHaveLength(1500)
-      expect(leadInsert().additional_data.intake.timeline).toHaveLength(256)
+      expect(leadInsert().additional_data.intake.socials).toHaveLength(256)
     })
 
-    it('keeps the four Google answers and caps each one', async () => {
+    it('keeps the four Google answers and caps the typed ones', async () => {
       await POST(req({ ...INTAKE, intake: {
-        ideal_customer: 'a'.repeat(900), recent_jobs: 'b'.repeat(5000), google_traffic: 'c'.repeat(300), past_seo: 'd'.repeat(300) } }))
+        ideal_customer: 'a'.repeat(900), recent_jobs: 'b'.repeat(5000), google_traffic: 'Yes, it has dropped', past_seo: 'Not sure' } }))
       expect(leadInsert().additional_data.intake).toEqual({
-        ideal_customer: 'a'.repeat(500), recent_jobs: 'b'.repeat(1500), google_traffic: 'c'.repeat(256), past_seo: 'd'.repeat(256) })
+        ideal_customer: 'a'.repeat(500), recent_jobs: 'b'.repeat(1500), google_traffic: 'Yes, it has dropped', past_seo: 'Not sure' })
+    })
+
+    it('drops a choice that is not one of the listed options', async () => {
+      await POST(req({ ...INTAKE, intake: { goals: 'More bookings', photos: 'x', google_traffic: 'my own text', past_seo: 'yes', budget_band: '1', timeline: 'now', call_time: 'noon' } }))
+      expect(leadInsert().additional_data.intake).toEqual({ goals: 'More bookings' })
+    })
+
+    it('never stores half an emoji, whether the cut or the sender made it', async () => {
+      await POST(req({ ...INTAKE, first_name: 'Jane \ud83d', message: `${'m'.repeat(3999)}😀`, intake: {
+        goals: `${'x'.repeat(1499)}😀`, services: `${'y'.repeat(1498)}😀 more`, socials: '\ude00' } }))
+      const lead = leadInsert()
+      expect(lead.first_name).toBe('Jane')
+      expect(lead.message).toBe('m'.repeat(3999))
+      expect(lead.additional_data.intake).toEqual({ goals: 'x'.repeat(1499), services: `${'y'.repeat(1498)}😀` })
+      expect(JSON.stringify(lead)).not.toMatch(/\\ud[89a-f]/i)
+    })
+
+    it.each(['\ud83d \ude00', '\ud83d', ' \u0000 '])('refuses a name that is blank once unusable characters are removed (%j)', async (first_name) => {
+      expect((await POST(req({ ...INTAKE, first_name }))).status).toBe(400)
+      expect(inserts).toEqual([])
+    })
+
+    it('strips NUL characters, which the database cannot store, from every field', async () => {
+      const res = await POST(req({ ...INTAKE, first_name: 'Ja\u0000ne', message: '\u0000', intake: { goals: '\u0000 More\u0000 bookings', services: '\u0000' } }))
+      expect(res.status).toBe(201)
+      expect(leadInsert()).toMatchObject({ first_name: 'Jane', message: null })
+      expect(leadInsert().additional_data.intake).toEqual({ goals: 'More bookings' })
     })
 
     it.each([[undefined], [false], ['true']])('refuses contact_consent %s and saves nothing', async (consent) => {

@@ -16,7 +16,7 @@ const SEARCH_ANSWERS = [
 
 function searchAnswers(additionalData: unknown): [string, string | null][] {
   const intake = (additionalData as { intake?: unknown } | null)?.intake
-  if (!intake || typeof intake !== 'object') return []
+  if (!intake || typeof intake !== 'object' || Array.isArray(intake)) return []
   return SEARCH_ANSWERS.map(([key, label]) => {
     const answer = (intake as Record<string, unknown>)[key]
     return [label, typeof answer === 'string' ? answer : null]
@@ -32,14 +32,17 @@ export const metadata = noIndexPageMetadata({
 })
 export default async function EnquiryPage({ params, searchParams }: {
   params: Promise<{ id: string }>
-  searchParams?: Promise<{ erased?: string }>
+  searchParams?: Promise<{ erased?: string; alerts?: string; unmatched?: string }>
 }) {
   const supabase = await createClient()
   const { data: { user }, error: authError } = await supabase.auth.getUser()
   if (authError || !user) redirect('/auth/login')
 
   const { id } = await params
-  const erased = Number.parseInt((await searchParams)?.erased ?? '', 10)
+  const query = await searchParams
+  const erased = Number.parseInt(query?.erased ?? '', 10)
+  const alerts = Number.parseInt(query?.alerts ?? '', 10)
+  const unmatched = Number.parseInt(query?.unmatched ?? '', 10)
   if (!UUID_RE.test(id) || user.id !== getFounderUserId()) notFound()
 
   const { data: lead, error } = await supabase.from('crm_leads')
@@ -73,12 +76,20 @@ export default async function EnquiryPage({ params, searchParams }: {
       {Number.isInteger(erased) && erased > 0 && (
         <p className="mt-6 text-sm" role="status">
           Alert and timeline records erased for {erased} {erased === 1 ? 'enquiry' : 'enquiries'}.
+          {alerts > 0 && ` In-app alerts removed: ${alerts}. Run this again to confirm none are left.`}
+          {alerts === 0 && ' No in-app alerts were found for this email address.'}
+          {unmatched > 0 && ` In-app alerts with no matching enquiry: ${unmatched}. This tool cannot tell whose they are, so check them in your notifications.`}
         </p>
       )}
       <form method="post" action={`/api/founder/leads/${lead.id}/erase-alert-data`} className="mt-8">
         <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-          Removes the alert log and activity timeline entries for every enquiry from this email address. It does not delete the enquiry
+          Removes the alert log, in-app alerts and activity timeline entries for every enquiry from this email address. It does not delete the enquiry
           itself or the alert email in the mailbox (search the mailbox for the enquiry reference).
+        </p>
+        <p className="mt-2 text-xs" style={{ color: 'var(--color-text-muted)' }}>
+          For a deletion request: run this first, run it a second time and check that it finds no in-app alerts, then delete every
+          enquiry from this email address and their alert emails. The result shows how many enquiries there are. Once an enquiry is deleted,
+          its in-app alert can no longer be matched.
         </p>
         <button type="submit" className="mt-2 rounded-sm border px-3 py-1 text-sm" style={{ borderColor: 'var(--color-border)' }}>
           Erase alert and timeline records

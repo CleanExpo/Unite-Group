@@ -37,6 +37,13 @@
   color: var(--pub-ink);
 }
 
+.hint {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--pub-ink-soft);
+}
+
 .bookCall {
   max-width: 620px;
   margin-top: 2rem;
