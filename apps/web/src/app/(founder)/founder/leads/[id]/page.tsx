@@ -16,7 +16,7 @@ const SEARCH_ANSWERS = [
 
 function searchAnswers(additionalData: unknown): [string, string | null][] {
   const intake = (additionalData as { intake?: unknown } | null)?.intake
-  if (!intake || typeof intake !== 'object') return []
+  if (!intake || typeof intake !== 'object' || Array.isArray(intake)) return []
   return SEARCH_ANSWERS.map(([key, label]) => {
     const answer = (intake as Record<string, unknown>)[key]
     return [label, typeof answer === 'string' ? answer : null]

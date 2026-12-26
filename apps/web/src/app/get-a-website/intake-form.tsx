@@ -149,7 +149,8 @@ export function IntakeForm() {
       </div>
       <div className={f.wide}>
         <label htmlFor="recent_jobs" className={f.label}>What kinds of jobs have you done recently, and at roughly what price? (optional)</label>
-        <textarea id="recent_jobs" name="recent_jobs" rows={3} maxLength={1500} placeholder="Office lunch catering, A$300 to A$500. Please leave out suburbs, names and anything a customer told you." className={f.field} />
+        <textarea id="recent_jobs" name="recent_jobs" rows={3} maxLength={1500} placeholder="Office lunch catering, A$300 to A$500" aria-describedby="recent_jobs_hint" className={f.field} />
+        <p id="recent_jobs_hint" className={s.hint}>Please leave out suburbs, names and anything a customer told you.</p>
       </div>
       <Choice optional name="google_traffic" label="Have visits from Google dropped this year?" options={GOOGLE_TRAFFIC_OPTIONS} />
       <Choice optional name="past_seo" label="Has anyone added bulk pages, AI articles or paid links to your site?" options={PAST_SEO_OPTIONS} />

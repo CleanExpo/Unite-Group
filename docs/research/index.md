@@ -1,7 +1,7 @@
 ---
 type: index
 name: research
-description: OKF index — 9 concepts, 0 subfolders
+description: OKF index — 10 concepts, 0 subfolders
 okf_version: "0.1"
 updated: 2026-12-25
 ---

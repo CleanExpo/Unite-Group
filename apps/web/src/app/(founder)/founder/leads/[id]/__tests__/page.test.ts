@@ -65,7 +65,7 @@ describe('authenticated enquiry view', () => {
     expect(html).toMatch(/paid links added before\?<\/dt><dd[^>]*>Not given/)
   })
 
-  it.each([[null], [{}], [{ intake: 'text' }]])('adds no Google rows to other enquiries (%j)', async (additional_data) => {
+  it.each([[null], [{}], [{ intake: 'text' }], [{ intake: ['text'] }]])('adds no Google rows to other enquiries (%j)', async (additional_data) => {
     const lead = (await mocks.maybeSingle()).data
     mocks.maybeSingle.mockResolvedValue({ data: { ...lead, additional_data }, error: null })
     expect(renderToStaticMarkup(await page())).not.toContain('Ideal customer')

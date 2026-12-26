@@ -11,6 +11,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { notify, saveNotification } from '@/lib/notifications'
+import { GOOGLE_TRAFFIC_OPTIONS, PAST_SEO_OPTIONS } from '@/app/get-a-website/offer'
 import {
   buildCrmActivityTimelineEvent,
   buildCrmTimelineAgentActionInsert,
@@ -72,12 +73,19 @@ const INTAKE_FIELDS: Record<string, number> = {
   call_time: MAX_SHORT_FIELD,
 }
 
+/** Answers picked from a list: anything else is dropped, so a direct request cannot store its own text here. */
+const INTAKE_CHOICES: Record<string, readonly string[]> = {
+  google_traffic: GOOGLE_TRAFFIC_OPTIONS,
+  past_seo: PAST_SEO_OPTIONS,
+}
+
 function cleanIntake(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
   const answers: Record<string, string> = {}
   for (const [key, max] of Object.entries(INTAKE_FIELDS)) {
     const answer = clean((value as Record<string, unknown>)[key], max)
-    if (answer) answers[key] = answer
+    if (!answer || (INTAKE_CHOICES[key] && !INTAKE_CHOICES[key].includes(answer))) continue
+    answers[key] = answer
   }
   return answers
 }
@@ -91,7 +99,8 @@ function errorLabel(error: unknown): string {
 
 function clean(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null
-  const trimmed = value.trim()
+  // Postgres text and jsonb cannot hold a NUL character, so one would fail the whole insert.
+  const trimmed = value.replaceAll('\u0000', '').trim()
   if (!trimmed) return null
   return trimmed.slice(0, max)
 }
