@@ -48,6 +48,15 @@ describe('legal pages: the Markdown copy carries the HTML wording', () => {
     expect(absent).toEqual([])
   })
 
+  it.each([
+    ['privacy policy', <PrivacyPolicyPage key="p" />, privacyPolicyMarkdown],
+    ['terms of service', <TermsOfServicePage key="t" />, termsOfServiceMarkdown],
+  ] as const)('%s has the same last-updated date in both copies', (_name, page, markdown) => {
+    const date = plain(renderToStaticMarkup(page).replace(/<[^>]+>/g, ' ')).match(/Last updated: (\d{1,2} \w+ \d{4})/)?.[1]
+    expect(date).toBeDefined()
+    expect(markdown()).toContain(`Last updated: ${date}.`)
+  })
+
   it('terms of service has every paragraph and list item of the HTML page', () => {
     const absent = missing(renderToStaticMarkup(<TermsOfServicePage />), termsOfServiceMarkdown())
     expect(absent).toEqual([])

@@ -42,8 +42,8 @@ export const COLLECTION_PURPOSES: Record<CollectionNoticeForm, string> = {
   grow: 'to run the free audit you asked for, send you the results and reply to your enquiry',
   // Section 10: "reply to your enquiry".
   home: 'to reply to your enquiry',
-  // Section 10: "reply to your enquiry".
-  'website-intake': 'to reply to your enquiry',
+  // Section 10: "look at your business and your current website, prepare a plan and quote, and reply to your enquiry".
+  'website-intake': 'to look at your business and your current website, prepare a plan and quote, and reply to your enquiry',
   // Section 10: "reply to your enquiry". The form is a pre-purchase enquiry ("Nothing has been charged"),
   // so the 13.1 buyer purpose "contact you about your order" is not claimed here.
   'card-enquiry': 'to reply to your enquiry',

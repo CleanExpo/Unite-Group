@@ -77,7 +77,7 @@ export default async function EnquiryPage({ params, searchParams }: {
       )}
       <form method="post" action={`/api/founder/leads/${lead.id}/erase-alert-data`} className="mt-8">
         <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-          Removes the alert log and activity timeline entries for every enquiry from this email address. It does not delete the enquiry
+          Removes the alert log, in-app alerts and activity timeline entries for every enquiry from this email address. It does not delete the enquiry
           itself or the alert email in the mailbox (search the mailbox for the enquiry reference).
         </p>
         <button type="submit" className="mt-2 rounded-sm border px-3 py-1 text-sm" style={{ borderColor: 'var(--color-border)' }}>

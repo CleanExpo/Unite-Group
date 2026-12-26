@@ -1,10 +1,12 @@
 // Founder-only erasure of what the app keeps about an enquiry outside crm_leads:
-// its alert delivery log rows (by lead id and by keyed duplicate hash) and its
-// crm_timeline agent_actions rows, for every enquiry made with the same email.
-// Matching every enquiry from the address happens in ONE founder-scoped SQL call
+// its alert delivery log rows (by lead id and by keyed duplicate hash), its
+// crm_timeline agent_actions rows and its in-app website request alerts, for every
+// enquiry made with the same email. For the log and timeline, matching every enquiry from the address happens in ONE founder-scoped SQL call
 // (erase_lead_alert_data_for_email: exact lower(email) equality, no API row cap,
 // one transaction), never in the API layer, where PostgREST's ilike treats '*' as a
 // wildcard and a select stops at the row cap.
+// The in-app alerts are erased first (eraseIntakeAlerts), so a failure there reports
+// nothing as erased and the whole step can be run again.
 // It does NOT delete crm_leads and it cannot delete the alert email in the mailbox;
 // both stay manual steps named in the privacy policy.
 
@@ -14,6 +16,7 @@ import { createServiceClient } from '@/lib/supabase/service'
 import { getFounderUserId } from '@/lib/auth/founder-user-id'
 import { dedupKey } from '@/lib/notifications/dedup-key'
 import { allPackageLabels } from '@/lib/notifications/lead-alert'
+import { eraseIntakeAlerts } from '@/lib/notifications/erase-intake-alerts'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,6 +39,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       .select('id, email').eq('founder_id', founder).eq('id', id).maybeSingle()
     if (leadError) throw leadError
     if (!lead?.email) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+    await eraseIntakeAlerts(client, founder, String(lead.email))
 
     // The keyed hash lower-cases the email, so one key per package covers every enquiry
     // from this address, including log rows whose lead was already deleted.

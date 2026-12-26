@@ -8,7 +8,7 @@ import PrivacyPolicyPage from '../page'
 describe('privacy policy erasure wording', () => {
   const html = renderToStaticMarkup(<PrivacyPolicyPage />).replace(/\s+/g, ' ')
   it('names each thing the erasure step removes', () => {
-    for (const phrase of ['deletes the enquiry record', 'alert delivery log', 'activity timeline entries', 'alert mailbox']) {
+    for (const phrase of ['deletes the enquiry record', 'alert delivery log', 'activity timeline entries', 'removes any alert shown inside the Application for a new website request', 'alert mailbox']) {
       expect(html).toContain(phrase)
     }
   })
@@ -16,5 +16,7 @@ describe('privacy policy erasure wording', () => {
     const sql = readFileSync('supabase/migrations/20261025000000_alert_erasure.sql', 'utf8')
     expect(sql).toContain('delete from public.alert_delivery_log')
     expect(sql).toContain('delete from public.agent_actions')
+    // The in-app alert is deleted by the route itself; its behaviour is tested beside the route.
+    expect(readFileSync('src/app/api/founder/leads/[id]/erase-alert-data/route.ts', 'utf8')).toContain('await eraseIntakeAlerts(')
   })
 })

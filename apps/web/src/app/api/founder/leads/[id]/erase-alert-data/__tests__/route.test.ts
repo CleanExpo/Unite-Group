@@ -19,6 +19,11 @@ const call = (id = ID) => POST(new Request(`https://app.example.invalid/api/foun
 
 type Lead = { id: string; email: string; interests: string | null; founder_id: string; additional_data?: Record<string, unknown> }
 let leads: Lead[]
+type Alert = { id: string; founder_id: string; type: string; payload: unknown }
+let alerts: Alert[]
+let alertError: 'select' | 'delete' | null
+const alert = (id: string, leadId: string, extra: Partial<Alert> = {}): Alert =>
+  ({ id, founder_id: founder, type: 'new_website_intake', payload: { leadId, businessName: 'Sample Cafe' }, ...extra })
 /** Lead ids whose alert data the database actually erased, whichever function the route called. */
 let erasedIds: Set<string>
 let clientPatterns: string[]
@@ -56,6 +61,8 @@ beforeEach(() => {
   vi.clearAllMocks()
   erasedIds = new Set()
   clientPatterns = []
+  alerts = []
+  alertError = null
   vi.stubEnv('FOUNDER_USER_ID', founder)
   vi.stubEnv('ALERT_DEDUP_SECRET', SECRET)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -65,10 +72,20 @@ beforeEach(() => {
     { id: OTHER, email: 'buyer@example.invalid', interests: null, founder_id: founder },
     { id: STRANGER, email: 'someone@example.invalid', interests: null, founder_id: founder },
   ]
-  mocks.from.mockImplementation(() => {
-    let rows = leads
+  mocks.from.mockImplementation((table: string) => {
+    let rows: any[] = table === 'founder_notifications' ? alerts : leads
+    let deleting = false
+    const run = () => {
+      if (table === 'founder_notifications' && alertError === (deleting ? 'delete' : 'select')) return { data: null, error: { name: 'PostgrestError' } }
+      if (deleting) alerts = alerts.filter((row) => !rows.includes(row))
+      return { data: rows.slice(0, ROW_CAP), error: null }
+    }
     const q: any = {
       select: () => q,
+      delete: () => { deleting = true; return q },
+      in: (column: string, values: unknown[]) => { rows = rows.filter((row: any) => values.includes(row[column])); return q },
+      order: (column: string) => { rows = [...rows].sort((a, b) => (a[column] < b[column] ? -1 : 1)); return q },
+      range: (from: number, to: number) => { rows = rows.slice(from, to + 1); return q },
       eq: (column: string, value: unknown) => { rows = rows.filter((row: any) => row[column] === value); return q },
       ilike: (column: string, value: string) => {
         clientPatterns.push(value)
@@ -80,7 +97,7 @@ beforeEach(() => {
         return u
       },
       maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
-      then: (resolve: any, reject: any) => Promise.resolve({ data: rows.slice(0, ROW_CAP), error: null }).then(resolve, reject),
+      then: (resolve: any, reject: any) => Promise.resolve(run()).then(resolve, reject),
     }
     return q
   })
@@ -121,6 +138,33 @@ describe('POST erase-alert-data', () => {
     expect(response.status).toBe(303)
     expect(response.headers.get('location')).toContain(`/founder/leads/${ID}?erased=2`)
     expect([...erasedIds].sort()).toEqual([ID, OTHER])
+  })
+
+  it('deletes the in-app website request alerts for every enquiry from the same email, and no others', async () => {
+    alerts = [
+      alert('n1', ID), alert('n2', OTHER), alert('n3', STRANGER),
+      alert('n4', ID, { type: 'portal_change' }), alert('n5', ID, { founder_id: 'another-founder' }),
+      alert('n6', 'not-a-uuid'), alert('n7', ID, { payload: null }),
+    ]
+    expect((await call()).status).toBe(303)
+    expect(alerts.map((row) => row.id)).toEqual(['n3', 'n4', 'n5', 'n6', 'n7'])
+  })
+
+  it('finds an in-app alert beyond the API row cap', async () => {
+    alerts = [
+      ...Array.from({ length: ROW_CAP + 200 }, (_, i) => alert(`a${String(i).padStart(5, '0')}`, STRANGER)),
+      alert('z-last', ID),
+    ]
+    expect((await call()).status).toBe(303)
+    expect(alerts).toHaveLength(ROW_CAP + 200)
+    expect(alerts.some((row) => row.id === 'z-last')).toBe(false)
+  })
+
+  it.each(['select', 'delete'] as const)('reports a failure, not success, when the in-app alert %s fails', async (step) => {
+    alerts = [alert('n1', ID)]
+    alertError = step
+    expect((await call()).status).toBe(500)
+    expect(mocks.rpc).not.toHaveBeenCalled()
   })
 
   it('a literal-star address never erases another person whose address the star would match', async () => {
