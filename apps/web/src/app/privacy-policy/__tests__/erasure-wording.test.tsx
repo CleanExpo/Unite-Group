@@ -12,6 +12,9 @@ describe('privacy policy erasure wording', () => {
       expect(html).toContain(phrase)
     }
   })
+  it('gives the steps in the order that works: an alert is matched through its enquiry, so the enquiry goes last', () => {
+    expect(html).toMatch(/removes any alert shown inside.*checks that no such alert is left.*then deletes the enquiry record/)
+  })
   it('promises nothing the erasure function does not delete', () => {
     const sql = readFileSync('supabase/migrations/20261025000000_alert_erasure.sql', 'utf8')
     expect(sql).toContain('delete from public.alert_delivery_log')

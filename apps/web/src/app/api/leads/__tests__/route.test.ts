@@ -114,10 +114,15 @@ describe('POST /api/leads', () => {
       await POST(req({ ...INTAKE, first_name: 'Jane \ud83d', message: `${'m'.repeat(3999)}😀`, intake: {
         goals: `${'x'.repeat(1499)}😀`, services: `${'y'.repeat(1498)}😀 more`, socials: '\ude00' } }))
       const lead = leadInsert()
-      expect(lead.first_name.trim()).toBe('Jane')
+      expect(lead.first_name).toBe('Jane')
       expect(lead.message).toBe('m'.repeat(3999))
       expect(lead.additional_data.intake).toEqual({ goals: 'x'.repeat(1499), services: `${'y'.repeat(1498)}😀` })
       expect(JSON.stringify(lead)).not.toMatch(/\\ud[89a-f]/i)
+    })
+
+    it.each(['\ud83d \ude00', '\ud83d', ' \u0000 '])('refuses a name that is blank once unusable characters are removed (%j)', async (first_name) => {
+      expect((await POST(req({ ...INTAKE, first_name }))).status).toBe(400)
+      expect(inserts).toEqual([])
     })
 
     it('strips NUL characters, which the database cannot store, from every field', async () => {

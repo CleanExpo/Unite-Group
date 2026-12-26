@@ -86,4 +86,15 @@ describe('authenticated enquiry view', () => {
     expect(done).toContain('Alert and timeline records erased for 2 enquiries')
     expect(renderToStaticMarkup(await page(ID, { erased: '<b>x</b>' }))).not.toContain('<b>x</b>')
   })
+
+  it('gives the erasure steps in order and says what each run found', async () => {
+    const steps = renderToStaticMarkup(await page()).replace(/\s+/g, ' ')
+    expect(steps).toContain('run this first, run it a second time and check that it finds no in-app alerts, then delete the enquiry')
+    const first = renderToStaticMarkup(await page(ID, { erased: '1', alerts: '2', unmatched: '0' }))
+    expect(first).toContain('In-app alerts removed: 2. Run this again')
+    expect(first).not.toContain('no matching enquiry')
+    const second = renderToStaticMarkup(await page(ID, { erased: '1', alerts: '0', unmatched: '3' }))
+    expect(second).toContain('No in-app alerts were found')
+    expect(second).toContain('In-app alerts with no matching enquiry: 3.')
+  })
 })

@@ -7,6 +7,8 @@
 // wildcard and a select stops at the row cap.
 // The in-app alerts are erased first (eraseIntakeAlerts), so a failure there reports
 // nothing as erased and the whole step can be run again.
+// Run it before the enquiry is deleted: an alert is matched through its enquiry. The result
+// page shows how many alerts were removed, so a second run can confirm none are left.
 // It does NOT delete crm_leads and it cannot delete the alert email in the mailbox;
 // both stay manual steps named in the privacy policy.
 
@@ -40,7 +42,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (leadError) throw leadError
     if (!lead?.email) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-    await eraseIntakeAlerts(client, founder, String(lead.email))
+    const alerts = await eraseIntakeAlerts(client, founder, String(lead.email))
 
     // The keyed hash lower-cases the email, so one key per package covers every enquiry
     // from this address, including log rows whose lead was already deleted.
@@ -54,7 +56,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
     const erased = Number(row.leads_erased)
     if (!Number.isInteger(erased) || erased < 1) throw new Error('UnexpectedEraseResult')
-    return NextResponse.redirect(new URL(`/founder/leads/${id}?erased=${erased}`, request.url), 303)
+    return NextResponse.redirect(new URL(`/founder/leads/${id}?erased=${erased}&alerts=${alerts.removed}&unmatched=${alerts.unmatched}`, request.url), 303)
   } catch (error) {
     const detail = error as { name?: unknown } | null
     console.error('[erase-alert-data] failed:', typeof detail?.name === 'string' ? detail.name : 'Error')

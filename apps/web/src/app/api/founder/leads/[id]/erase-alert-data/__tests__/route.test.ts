@@ -22,6 +22,8 @@ let leads: Lead[]
 type Alert = { id: string; founder_id: string; type: string; payload: unknown }
 let alerts: Alert[]
 let alertError: 'select' | 'delete' | null
+/** Runs once, straight after the first page of alerts is read: another erasure at the same time. */
+let onAlertPage: (() => void) | null
 const alert = (id: string, leadId: string, extra: Partial<Alert> = {}): Alert =>
   ({ id, founder_id: founder, type: 'new_website_intake', payload: { leadId, businessName: 'Sample Cafe' }, ...extra })
 /** Lead ids whose alert data the database actually erased, whichever function the route called. */
@@ -63,6 +65,7 @@ beforeEach(() => {
   clientPatterns = []
   alerts = []
   alertError = null
+  onAlertPage = null
   vi.stubEnv('FOUNDER_USER_ID', founder)
   vi.stubEnv('ALERT_DEDUP_SECRET', SECRET)
   vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -76,6 +79,7 @@ beforeEach(() => {
     let rows: any[] = table === 'founder_notifications' ? alerts : leads
     let deleting = false
     const run = () => {
+      if (table === 'founder_notifications' && !deleting) queueMicrotask(() => { onAlertPage?.(); onAlertPage = null })
       if (table === 'founder_notifications' && alertError === (deleting ? 'delete' : 'select')) return { data: null, error: { name: 'PostgrestError' } }
       if (deleting) alerts = alerts.filter((row) => !rows.includes(row))
       return { data: rows.slice(0, ROW_CAP), error: null }
@@ -85,7 +89,8 @@ beforeEach(() => {
       delete: () => { deleting = true; return q },
       in: (column: string, values: unknown[]) => { rows = rows.filter((row: any) => values.includes(row[column])); return q },
       order: (column: string) => { rows = [...rows].sort((a, b) => (a[column] < b[column] ? -1 : 1)); return q },
-      range: (from: number, to: number) => { rows = rows.slice(from, to + 1); return q },
+      limit: (count: number) => { rows = rows.slice(0, count); return q },
+      gt: (column: string, value: any) => { rows = rows.filter((row: any) => row[column] > value); return q },
       eq: (column: string, value: unknown) => { rows = rows.filter((row: any) => row[column] === value); return q },
       ilike: (column: string, value: string) => {
         clientPatterns.push(value)
@@ -158,6 +163,22 @@ describe('POST erase-alert-data', () => {
     expect((await call()).status).toBe(303)
     expect(alerts).toHaveLength(ROW_CAP + 200)
     expect(alerts.some((row) => row.id === 'z-last')).toBe(false)
+  })
+
+  it('misses no alert when another erasure removes earlier ones between pages', async () => {
+    alerts = [...Array.from({ length: 700 }, (_, i) => alert(`a${String(i).padStart(5, '0')}`, STRANGER)), alert('b-mine', ID)]
+    alerts[500] = alert('a00500', ID)
+    onAlertPage = () => { alerts = alerts.slice(300) }
+    expect((await call()).status).toBe(303)
+    expect(alerts.filter((row) => (row.payload as { leadId: string }).leadId === ID)).toEqual([])
+  })
+
+  it('reports how many alerts it removed, finds none on a second run, and counts those whose enquiry is gone', async () => {
+    const gone = '00000000-0000-4000-8000-000000000009'
+    alerts = [alert('n1', ID), alert('n2', OTHER), alert('n3', STRANGER), alert('n4', gone), alert('n5', ID, { payload: null })]
+    expect((await call()).headers.get('location')).toContain('?erased=2&alerts=2&unmatched=2')
+    expect((await call()).headers.get('location')).toContain('?erased=2&alerts=0&unmatched=2')
+    expect(alerts.map((row) => row.id)).toEqual(['n3', 'n4', 'n5'])
   })
 
   it.each(['select', 'delete'] as const)('reports a failure, not success, when the in-app alert %s fails', async (step) => {

@@ -104,9 +104,10 @@ function errorLabel(error: unknown): string {
 function clean(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null
   // Postgres cannot store a NUL character or half of a surrogate pair, so either would fail the whole insert.
-  // The cut at max can leave half an emoji, so unpaired halves are removed after it.
+  // The cut at max can leave half an emoji, so unpaired halves are removed after it,
+  // and the second trim stops a value of only broken halves and spaces counting as an answer.
   const trimmed = value.replaceAll('\u0000', '').trim()
-  return trimmed.slice(0, max).replace(/\p{Surrogate}/gu, '') || null
+  return trimmed.slice(0, max).replace(/\p{Surrogate}/gu, '').trim() || null
 }
 
 type ServiceClient = ReturnType<typeof createServiceClient>
