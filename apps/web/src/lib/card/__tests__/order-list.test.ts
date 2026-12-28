@@ -40,6 +40,20 @@ describe('loadCardOrders', () => {
     expect(eqs).toContainEqual(['card_orders', 'founder_id', 'founder-1'])
   })
 
+  it('still lists the orders before the migration adds the two columns', async () => {
+    const seen: string[] = []
+    const chain: Record<string, unknown> = {
+      select: (columns: string) => (seen.push(columns), chain),
+      limit: async () => seen.length === 1
+        ? { data: null, error: { code: '42703' } }
+        : { data: [{ id: 'o', created_at: '2026-12-29T00:00:00Z', tier: 'ready', livemode: true, customer_name: 'CARD HOLDER', card_order_intakes: { name: 'Sample Client', business: null } }], error: null },
+    }
+    for (const m of ['eq', 'in', 'order']) chain[m] = () => chain
+    const orders = await loadCardOrders({ from: () => chain } as unknown as SupabaseClient, 'founder-1')
+    expect(orders).toMatchObject([{ id: 'o', state: 'building', contactId: null, slug: null }])
+    expect(seen[1]).not.toContain('card_slug')
+  })
+
   it('throws when the read fails, so it never looks like no orders', async () => {
     await expect(loadCardOrders(client({ card_orders: { data: null, error: { code: '42501' } } }).db, 'f')).rejects.toThrow('42501')
   })

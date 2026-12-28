@@ -3,10 +3,12 @@
 //   node scripts/card-journey/journey.mjs            signs its own payment event (proves our side only, NOT a payment)
 //   node scripts/card-journey/journey.mjs --stripe   pays on Stripe's own checkout page with its test card
 // Pictures and result.json land in $OUT (default: the stack's run directory).
+import { execFileSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { chromium, expect } from '@playwright/test'
 import Stripe from 'stripe'
@@ -16,6 +18,7 @@ const env = Object.fromEntries(readFileSync(join(RUN, 'journey.env'), 'utf8').tr
 const OUT = process.env.OUT ?? join(RUN, 'proof')
 const REAL = process.argv.includes('--stripe')
 const PUBLIC = 'https://unite-group.in' // where Stripe sends the buyer back; answered by the local copy instead
+const stack = (what) => execFileSync('bash', [fileURLToPath(new URL('stack.sh', import.meta.url)), what], { stdio: 'pipe' })
 mkdirSync(OUT, { recursive: true })
 
 const tag = randomBytes(3).toString('hex')
@@ -37,6 +40,7 @@ const signedPayment = async (id, email) => {
   const signature = Stripe.webhooks.generateTestHeaderString({ payload, secret: env.WEBHOOK_SECRET })
   return fetch(`${env.APP}/api/webhooks/stripe-cards`, { method: 'POST', headers: { 'stripe-signature': signature, 'content-type': 'application/json' }, body: payload })
 }
+const counts = async () => { const n = async (t, c) => (await db(`${t}?select=${c}`)).length; return [await n('contacts', 'id'), await n('card_profiles', 'card_slug'), await n('card_owners', 'card_slug')] }
 const sendDetails = async (page, who) => {
   await page.waitForFunction(() => { const f = document.querySelector('form'); return !!f && Object.keys(f).some((k) => k.startsWith('__reactProps')) })
   await page.getByLabel('Your name').fill(who.name)
@@ -134,13 +138,35 @@ try {
     step('the same payment event delivered twice was accepted once')
   }
   await page.goto(`${env.APP}/cards/thanks?session_id=${session}`)
+  const before = await counts()
   expect(await sendDetails(page, buyer)).toBe(409)
-  const orders = await db(`card_orders?stripe_session_id=eq.${session}&select=id,contact_id,card_slug,livemode`)
-  const contacts = await db(`contacts?email=eq.${encodeURIComponent(buyer.email)}&select=id,status,source`)
-  const drafts = await db(`card_profiles?card_slug=eq.${slug}&select=card_slug,published_at`)
+  const orders = await db(`card_orders?stripe_session_id=eq.${session}&select=id,contact_id,card_slug,livemode,card_order_intakes(name,business,email)`)
+  const contacts = await db(`contacts?email=eq.${encodeURIComponent(buyer.email)}&select=id,status,source,phone`)
+  const drafts = await db(`card_profiles?email=eq.${encodeURIComponent(buyer.email)}&select=card_slug,published_at`)
+  expect(await counts()).toEqual(before)
   expect(orders).toHaveLength(1); expect(contacts).toHaveLength(1); expect(drafts).toEqual([{ card_slug: slug, published_at: null }])
   expect(orders[0]).toMatchObject({ contact_id: contacts[0].id, card_slug: slug, livemode: false })
+  expect([orders[0].card_order_intakes].flat()).toEqual([{ name: buyer.name, business: buyer.business, email: buyer.email }])
+  expect(contacts[0]).toMatchObject({ status: 'client', source: 'card_order_test', phone: buyer.phone })
   step('sending the details twice made no second client and no second card')
+
+  // the database cannot build the next buyer's card: their details must be kept, and the scheduled repair must finish the job
+  const late = { ...buyer, name: `Remy Buyer ${tag}`, email: `remy.${tag}@example.com` }
+  const lateSession = `cs_test_late${tag}`
+  const lateOrder = async () => (await db(`card_orders?stripe_session_id=eq.${lateSession}&select=contact_id,card_slug,card_order_intakes(name)`))[0]
+  stack('break')
+  try {
+    expect((await signedPayment(lateSession, late.email)).status).toBe(200)
+    await page.goto(`${env.APP}/cards/thanks?session_id=${lateSession}`)
+    expect([200, 202]).toContain(await sendDetails(page, late))
+    const waiting = await lateOrder()
+    expect(waiting.card_slug).toBeNull(); expect([waiting.card_order_intakes].flat()).toHaveLength(1)
+  } finally { stack('mend') }
+  const cron = await fetch(`${env.APP}/api/cron/card-builds`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } })
+  expect(cron.status).toBe(200)
+  const repaired = await lateOrder()
+  expect(repaired.card_slug).toBeTruthy(); expect(repaired.contact_id).toBeTruthy()
+  step('a build that failed was finished by the scheduled repair, with nothing lost')
 
   writeFileSync(join(OUT, 'result.json'), JSON.stringify({ at: new Date().toISOString(), payment: REAL ? 'stripe test mode' : 'self-signed, not a payment', session, buyer, order: orders[0], contact: contacts[0], draft: drafts[0], steps }, null, 2))
   console.log(`PASS (${REAL ? 'Stripe test payment' : 'self-signed event, NOT proof of payment'}) pictures in ${OUT}`)

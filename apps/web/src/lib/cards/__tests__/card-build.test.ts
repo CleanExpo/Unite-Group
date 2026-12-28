@@ -19,9 +19,10 @@ function db(rows: unknown[], rpc: (id: string) => unknown, listError: unknown = 
   for (const m of ['select', 'is', 'in', 'or', 'order']) chain[m] = vi.fn((...a: unknown[]) => (filters.push([m, ...a]), chain))
   chain.limit = vi.fn(async () => ({ data: listError ? null : rows, error: listError }))
   const markEq = vi.fn(async () => ({ error: null }))
-  const update = vi.fn(() => ({ eq: markEq }))
+  const attempted = vi.fn(async (_column: string, _ids: string[]) => ({ error: null as unknown }))
+  const update = vi.fn((_values: Record<string, string>) => ({ eq: markEq, in: attempted }))
   const call = vi.fn(async (_fn: string, args: { p_order_id: string }) => rpc(args.p_order_id))
-  return { admin: { from: vi.fn(() => ({ ...chain, update })), rpc: call } as unknown as Admin, filters, update, markEq, call }
+  return { admin: { from: vi.fn(() => ({ ...chain, update })), rpc: call } as unknown as Admin, filters, update, markEq, attempted, call }
 }
 const row = (id: string, minutesOld: number, extra = {}) => ({
   id, livemode: true, card_build_alerted_at: null, card_order_intakes: { created_at: new Date(NOW - minutesOld * 60_000).toISOString() }, ...extra,
@@ -82,12 +83,27 @@ describe('repairUnbuiltCards', () => {
     expect(sendEmail).not.toHaveBeenCalled()
   })
 
+  it('tries the least recently tried first and records the attempt, so fifty stuck orders cannot strand a new one', async () => {
+    const { admin, filters, update, attempted } = db([row('a', 5), row('b', 5)], () => OK)
+    await repairUnbuiltCards(admin, NOW)
+    const orders = filters.filter(([m]) => m === 'order')
+    expect(orders[0]).toEqual(['order', 'card_build_attempted_at', { ascending: true, nullsFirst: true }])
+    expect(update).toHaveBeenCalledWith({ card_build_attempted_at: new Date(NOW).toISOString() })
+    expect(attempted).toHaveBeenCalledWith('id', ['a', 'b'])
+  })
+
+  it('still builds when the attempt cannot be recorded', async () => {
+    const { admin, attempted } = db([row('a', 5)], () => OK)
+    attempted.mockResolvedValueOnce({ error: { code: '42501' } })
+    expect((await repairUnbuiltCards(admin, NOW)).built).toBe(1)
+  })
+
   it('tells the founder once when an order stays stuck', async () => {
     const stuck = ALERT_AFTER_MS / 60_000 + 1
     const { admin, update, markEq } = db([row('new', stuck), row('told', stuck, { card_build_alerted_at: '2026-12-28T00:00:00Z' })], () => ({ data: null, error: { code: '23514' } }))
     await repairUnbuiltCards(admin, NOW)
     expect(sendEmail).toHaveBeenCalledTimes(1)
-    expect(update).toHaveBeenCalledTimes(1)
+    expect(update.mock.calls.filter(([v]) => 'card_build_alerted_at' in v)).toHaveLength(1)
     expect(markEq).toHaveBeenCalledWith('id', 'new')
   })
 
@@ -95,7 +111,7 @@ describe('repairUnbuiltCards', () => {
     vi.mocked(sendEmail).mockResolvedValueOnce(null)
     const { admin, update } = db([row('new', 60)], () => ({ data: null, error: { code: '23514' } }))
     await repairUnbuiltCards(admin, NOW)
-    expect(update).not.toHaveBeenCalled()
+    expect(update.mock.calls.filter(([v]) => 'card_build_alerted_at' in v)).toHaveLength(0)
   })
 
   it('is quiet before the migration is applied and loud when the list cannot be read', async () => {

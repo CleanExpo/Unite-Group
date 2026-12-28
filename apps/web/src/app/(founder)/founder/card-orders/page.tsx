@@ -19,7 +19,7 @@ export const metadata = noIndexPageMetadata({
 const STATE_LABEL: Record<CardOrderState, string> = {
   awaiting_details: 'Waiting for the buyer’s details',
   building: 'Details in, card being made (retried every 15 minutes)',
-  check_email: 'Draft ready. No contact made: the buyer’s email was not confirmed by Stripe',
+  check_email: 'Draft ready. A contact already has this email but Stripe did not confirm it, so the contact was left alone',
   draft_ready: 'Draft ready',
 }
 

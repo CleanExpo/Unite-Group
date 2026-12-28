@@ -42,11 +42,13 @@ insert into fx values
   ('ref_20', :A, 'Admin',         null,                 'admin@example.invalid',  null),   -- names that are reserved card addresses
   ('ref_21', :A, 'API',           null,                 'api@example.invalid',    null),
   ('ref_22', :A, 'Studio',        null,                 'studio@example.invalid', null),
-  ('ref_23', :A, 'Sample',        null,                 'samplename@example.invalid', null);
--- customer_email is what Stripe saw at checkout: the intake email for every order except ref_17 (none) and ref_18 (another)
+  ('ref_23', :A, 'Sample',        null,                 'samplename@example.invalid', null),
+  ('ref_24', :A, 'Nomail Buyer',  null,                 'nomail@example.invalid', null),   -- no Stripe email, and nobody holds this one
+  ('ref_25', :A, 'Other Mail',    null,                 'othermail@example.invalid', null);   -- paid with a different email, and nobody holds this one
+-- customer_email is what Stripe saw at checkout: the intake email for every order except ref_17 and ref_24 (none), ref_18 and ref_25 (another)
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_name, customer_email, amount_total, currency, livemode)
   select founder, ref, 'cs_' || ref, 'evt_' || ref, 'ready', nm,
-         case ref when 'ref_17' then null when 'ref_18' then 'imposter@example.invalid' else mail end, 24900, 'aud', true from fx;
+         case when ref in ('ref_17', 'ref_24') then null when ref in ('ref_18', 'ref_25') then 'imposter@example.invalid' else mail end, 24900, 'aud', true from fx;
 insert into card_order_intakes (order_id, founder_id, name, business, email, where_met)
   select o.id, fx.founder, fx.nm, fx.biz, fx.mail, fx.met from fx join card_orders o on o.reference = fx.ref
   where fx.ref <> 'ref_9';                                   -- ref_9 deliberately has an order and NO intake yet
@@ -141,7 +143,7 @@ declare r record;
 begin
   select * into r from card_intake_to_client(ord_id('ref_11'));
   assert (select status from contacts where id = r.contact_id) = 'client', 'the live "lead" status becomes client';
-  assert (select first_name || '/' || last_name from contacts where id = r.contact_id) = 'Live/Lead', 'a nameless existing contact gets the split name';
+  assert (select first_name || '/' || last_name from contacts where id = r.contact_id) is null, 'a real contact''s blanks are left for the founder: matching emails do not prove who typed them';
   select * into r from card_intake_to_client(ord_id('ref_12'));
   assert (select status from contacts where id = r.contact_id) = 'client' and (select first_name from contacts where id = r.contact_id) = 'Already', 'an existing client stays client with its own name';
   select * into r from card_intake_to_client(ord_id('ref_13'));
@@ -156,8 +158,8 @@ begin
   assert (select count(*) from crm_contacts) = (select n from crm_before), 'crm_contacts is never written';
 end $$;
 
--- 4c. an unverified email cannot reach the CRM: with no Stripe email, or a different one, the draft card is built and nothing
---     in contacts is created or changed (the intake email is typed by whoever holds the order link)
+-- 4c. an unverified email cannot reach someone else's contact: with no Stripe email, or a different one, the draft card is built and a
+--     contact already holding that email is neither changed nor linked (the intake email is typed by whoever holds the order link)
 do $$
 declare r record; v record; v_before record;
 begin
@@ -172,6 +174,14 @@ begin
   assert (select count(*) from contacts where lower(email) = 'victim@example.invalid') = 1, 'no contact is created for it';
   assert (select count(*) from card_orders where reference in ('ref_17', 'ref_18') and contact_id is null and card_slug is not null) = 2,
     'both orders keep contact_id empty for the founder to review';
+  -- a buyer nobody holds yet needs no manual step, whatever Stripe gave
+  select * into r from card_intake_to_client(ord_id('ref_24'));
+  select * into v from contacts where email = 'nomail@example.invalid';
+  assert r.contact_id = v.id and v.status = 'client' and v.metadata->>'card_email_unconfirmed' = 'true', 'no Stripe email: a new client, marked unconfirmed';
+  select * into r from card_intake_to_client(ord_id('ref_25'));
+  select * into v from contacts where email = 'othermail@example.invalid';
+  assert r.contact_id = v.id and v.status = 'client' and v.metadata->>'card_email_unconfirmed' = 'true', 'different Stripe email: a new client, marked unconfirmed';
+  assert not (select metadata ? 'card_email_unconfirmed' from contacts where email = 'sample@example.invalid'), 'a matching email is not marked';
 end $$;
 
 -- 4d. an existing contact whose stored email carries spaces is the same person: reused and promoted, not duplicated
@@ -267,14 +277,15 @@ end $$;
 reset role;
 
 -- 8. test payments, staff-card payments, staff-shaped names and the phone in the buyer's details
-insert into contacts (founder_id, first_name, email, status, source)
-  values (:A, 'Real', 'reallead@example.invalid', 'lead', 'website_form');
+insert into contacts (founder_id, first_name, email, status, source, phone)
+  values (:A, 'Real', 'reallead@example.invalid', 'lead', 'website_form', null), (:A, 'Holder', 'holder@example.invalid', 'lead', 'website_form', null);
 create temp table fy (ref text, tier text, live boolean, nm text, mail text, details text);
 insert into fy values
   ('t_1', 'ready',  false, 'Test Buyer', 'testbuyer@example.invalid', 'Test Buyer, Director, 0491 570 006, example.invalid'),
   ('t_2', 'custom', false, 'Real Lead',  'reallead@example.invalid',  'ABN 12 345 678 901'),
-  ('t_3', 'ready',  true,  'Test Buyer', 'testbuyer@example.invalid', 'Call +61 2 5550 1234 any time'),
+  ('t_3', 'ready',  true,  'Realname Person', 'testbuyer@example.invalid', 'Call +61 2 5550 1234 any time'),
   ('t_4', 'ready',  true,  'S 0123456789abcdef', 'staffy@example.invalid', '(02) 5550 1234'),
+  ('t_7', 'ready',  true,  'Someone Else', 'holder@example.invalid', '0491 570 006'),
   ('t_5', 'extra_business', true, 'Staff Seats', 'seats@example.invalid', null);
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
   select :A, ref, 'cs_' || ref, 'evt_' || ref, tier, mail, 24900, 'aud', live from fy;
@@ -302,12 +313,17 @@ begin
   select * into c from contacts where id = r3.contact_id;
   assert (select count(*) from contacts where email = 'testbuyer@example.invalid') = 1, 'the real purchase reuses the test contact';
   assert c.source = 'card_order' and not (c.metadata ? 'card_test'), 'a real purchase clears the test mark';
-  assert c.phone = '0491 570 006', 'a phone the client already has is kept';
+  assert c.first_name || '/' || c.last_name || '/' || c.phone = 'Realname/Person/+61 2 5550 1234', 'the real details replace the test ones';
   assert (select phone from card_profiles where card_slug = r3.card_slug) = '+61 2 5550 1234', 'an international number is kept';
 
   select * into r from card_intake_to_client(ord_id('t_4'));
   assert r.card_slug = 's-0123456789abcdef-2', 'a staff-card shaped slug would be unreadable at /c/, got ' || r.card_slug;
   assert (select phone from card_profiles where card_slug = r.card_slug) = '(02) 5550 1234', 'a bracketed area code is kept';
+
+  select * into r from card_intake_to_client(ord_id('t_7'));
+  select * into c from contacts where email = 'holder@example.invalid';
+  assert r.contact_id = c.id and c.status = 'client' and c.first_name = 'Holder' and c.phone is null and c.last_name is null,
+    'a real contact is linked and becomes a client, and nothing the buyer typed is written on it';
 
   begin perform card_intake_to_client(ord_id('t_5')); raise exception 'staff-card payment accepted';
   exception when sqlstate '22023' then null; end;

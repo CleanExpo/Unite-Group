@@ -8,13 +8,16 @@
 -- Apply after 20261025090000 (card_profiles), 20261025100000 (card_orders), 20261030120000 (intake payload) and
 --   20261102130000 (staff cards). public.contacts must be a base table: 20260630000000_crm_unify_contacts_view.sql would make it a
 --   view, which a foreign key cannot reference and whose status check has no 'client', so this file refuses to apply over it once there are orders.
--- Verified email only: the CRM is written only when Stripe's checkout email equals the intake email. Otherwise the draft is built and
---   card_orders.contact_id stays NULL for the founder to resolve.
+-- Typed emails never reach somebody else's record. When Stripe's checkout email equals the intake email, a contact already holding it is
+--   linked to the order. When it does not, or Stripe gave none, a contact already holding it is neither changed nor linked: the draft is
+--   built and card_orders.contact_id stays NULL for the founder to resolve. A buyer nobody holds yet always becomes a new client, marked
+--   metadata.card_email_unconfirmed when the two emails differed, so an ordinary buyer needs no manual step.
 -- Test payments (livemode false) go through the same path so a test buyer proves it, but never look like a sale: a new contact gets
 --   source 'card_order_test' and metadata.card_test, and an existing contact is linked and otherwise left exactly as it was. When the
---   same person later pays for real, a 'card_order_test' contact becomes an ordinary 'card_order' client.
--- Status: a new buyer is 'client'; an existing lead or prospect becomes 'client'; client, churned and archived are left alone. Names and
---   company already held are never overwritten, only blanks are filled.
+--   same person later pays for real, a 'card_order_test' contact becomes an ordinary 'card_order' client and takes the real details.
+-- Status: a new buyer is 'client'; an existing lead or prospect becomes 'client'; client, churned and archived are left alone. Matching
+--   emails show the buyer typed the same address twice, not that they own it, so nothing else on an existing contact is changed, blanks
+--   included. What the buyer typed is on the order and the draft card.
 -- Staff-card payments (tier extra_business) have no intake and no owner card: refused.
 -- Slugs: never a reserved address (admin, api, studio, sample) and never the staff-card shape (s- and 16 hex), either of which would
 --   leave the card unreadable at /c/<slug>.
@@ -23,7 +26,7 @@
 --   failure part-way leaves nothing behind and /api/cron/card-builds tries again.
 -- Server-side only: execute is granted to service_role alone. Nothing here sends a message.
 -- Re-appliable. Rollback: drop function public.card_intake_to_client(uuid), public.card_slug_from_name(text); then drop the
---   card_orders columns contact_id, card_slug, card_build_alerted_at. Contacts and drafts already created are ordinary rows.
+--   card_orders columns contact_id, card_slug, card_build_alerted_at, card_build_attempted_at. Contacts and drafts already created are ordinary rows.
 
 do $$
 declare t text;
@@ -53,7 +56,9 @@ alter table public.card_orders
   add column if not exists contact_id uuid,
   add column if not exists card_slug text references public.card_owners(card_slug) on delete set null,
   -- set once, when the founder has been told that automatic retries are not getting this order built
-  add column if not exists card_build_alerted_at timestamptz;
+  add column if not exists card_build_alerted_at timestamptz,
+  -- the last automatic retry, so orders that keep failing cannot crowd out newer ones
+  add column if not exists card_build_attempted_at timestamptz;
 do $$
 begin
   if (select c.relkind from pg_class c where c.oid = 'public.contacts'::regclass) = 'r'
@@ -66,7 +71,7 @@ create index if not exists card_orders_contact_idx on public.card_orders (contac
 -- a draft card belongs to one order: the database refuses a second order naming it
 create unique index if not exists card_orders_card_slug_key on public.card_orders (card_slug) where card_slug is not null;
 -- service_role could only select and insert card_orders (B5); it now also records what it built, in these columns only
-grant update (contact_id, card_slug, card_build_alerted_at) on table public.card_orders to service_role;
+grant update (contact_id, card_slug, card_build_alerted_at, card_build_attempted_at) on table public.card_orders to service_role;
 
 -- ASCII-only card slug from a name: accents folded, everything else to single hyphens, at most 50 characters
 -- (the card_owners rule is ^[a-z0-9-]{1,64}$ and a collision suffix needs room), 'card' when nothing is left.
@@ -95,6 +100,8 @@ declare
   v_order public.card_orders%rowtype;
   v_intake public.card_order_intakes%rowtype;
   v_contact uuid;
+  v_verified boolean;
+  v_from_test boolean;
   v_base text;
   v_slug text;
   v_n int := 1;
@@ -146,41 +153,42 @@ begin
     v_phone := null;
   end if;
 
-  -- The CRM is written only for an email Stripe saw at checkout. The intake email is typed by whoever holds the order link, so
-  -- with no checkout email (or a different one) it could name someone else's contact: then the draft card is still built, no
-  -- contact is created or changed, and the order's contact_id stays empty for the founder to resolve by hand.
-  if v_order.customer_email is not null and lower(btrim(v_order.customer_email)) = lower(btrim(v_intake.email)) then
-    select c.id into v_contact from public.contacts c
-      where c.founder_id = v_order.founder_id and lower(btrim(c.email)) = lower(btrim(v_intake.email))  -- contacts.email is free TEXT
-      order by c.created_at, c.id
-      limit 1;
+  -- The intake email is typed by whoever holds the order link, so on its own it could name someone else's contact.
+  v_verified := v_order.customer_email is not null and lower(btrim(v_order.customer_email)) = lower(btrim(v_intake.email));
+  select c.id, coalesce(c.source = 'card_order_test', false) into v_contact, v_from_test from public.contacts c
+    where c.founder_id = v_order.founder_id and lower(btrim(c.email)) = lower(btrim(v_intake.email))  -- contacts.email is free TEXT
+    order by c.created_at, c.id
+    limit 1;
 
-    if v_contact is not null and not v_order.livemode then
-      null;  -- a test payment links to a contact that already exists and changes nothing on it
-    elsif v_contact is not null then
-      -- a lead or prospect becomes a client; client, churned and archived keep that status; nothing the contact already holds is
-      -- overwritten, only blanks are filled (the name only when it has no first name at all)
-      update public.contacts c set
-        first_name = coalesce(nullif(btrim(c.first_name), ''), v_first),
-        last_name = case when nullif(btrim(c.first_name), '') is null then coalesce(c.last_name, v_last) else c.last_name end,
-        company = coalesce(nullif(btrim(c.company), ''), v_intake.business),
-        phone = coalesce(nullif(btrim(c.phone), ''), v_phone),
-        status = case when c.status in ('lead', 'prospect') then 'client' else c.status end,
-        source = case when c.source = 'card_order_test' then 'card_order' else c.source end,
-        metadata = (coalesce(c.metadata, '{}'::jsonb) - 'card_test')
-          || jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug),
-        updated_at = now()
-      where c.id = v_contact;
-    else
-      insert into public.contacts as c (founder_id, first_name, last_name, email, phone, company, source, status, metadata)
-      values (
-        v_order.founder_id, v_first, v_last, btrim(v_intake.email), v_phone, v_intake.business,
-        case when v_order.livemode then 'card_order' else 'card_order_test' end, 'client',
-        jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug,
-                           'card_tier', v_order.tier, 'where_met', v_intake.where_met)
-          || case when v_order.livemode then '{}'::jsonb else jsonb_build_object('card_test', true) end
-      ) returning c.id into v_contact;
-    end if;
+  if v_contact is not null and not v_verified then
+    v_contact := null;  -- never changed, never linked: the founder resolves it
+  elsif v_contact is not null and not v_order.livemode then
+    null;  -- a test payment links to a contact that already exists and changes nothing on it
+  elsif v_contact is not null then
+    -- a lead or prospect becomes a client; client, churned and archived keep that status. Only a contact that a test payment made takes
+    -- the buyer's details, replacing the test ones.
+    update public.contacts c set
+      first_name = case when v_from_test then v_first else c.first_name end,
+      last_name = case when v_from_test then v_last else c.last_name end,
+      company = case when v_from_test then v_intake.business else c.company end,
+      phone = case when v_from_test then v_phone else c.phone end,
+      status = case when c.status in ('lead', 'prospect') then 'client' else c.status end,
+      source = case when v_from_test then 'card_order' else c.source end,
+      metadata = (coalesce(c.metadata, '{}'::jsonb) - 'card_test')
+        || jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug)
+        || case when v_from_test then jsonb_build_object('card_tier', v_order.tier, 'where_met', v_intake.where_met) else '{}'::jsonb end,
+      updated_at = now()
+    where c.id = v_contact;
+  else
+    insert into public.contacts as c (founder_id, first_name, last_name, email, phone, company, source, status, metadata)
+    values (
+      v_order.founder_id, v_first, v_last, btrim(v_intake.email), v_phone, v_intake.business,
+      case when v_order.livemode then 'card_order' else 'card_order_test' end, 'client',
+      jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug,
+                         'card_tier', v_order.tier, 'where_met', v_intake.where_met)
+        || case when v_order.livemode then '{}'::jsonb else jsonb_build_object('card_test', true) end
+        || case when v_verified then '{}'::jsonb else jsonb_build_object('card_email_unconfirmed', true) end
+    ) returning c.id into v_contact;
   end if;
 
   insert into public.card_owners (card_slug, founder_id) values (v_slug, v_order.founder_id);

@@ -71,6 +71,8 @@ export async function repairUnbuiltCards(admin: Admin, now = Date.now()): Promis
     .is('card_slug', null)
     .in('tier', ['ready', 'custom'])
     .or(`livemode.eq.true,created_at.gte.${new Date(now - TEST_ORDER_REPAIR_DAYS * DAY_MS).toISOString()}`)
+    // least recently tried first, so orders that keep failing cannot crowd out one that has never been tried
+    .order('card_build_attempted_at', { ascending: true, nullsFirst: true })
     .order('created_at', { ascending: true })
     .limit(REPAIR_BATCH)
   if (error) {
@@ -79,6 +81,11 @@ export async function repairUnbuiltCards(admin: Admin, now = Date.now()): Promis
   }
   const rows = (data ?? []) as unknown as UnbuiltRow[]
   const summary: RepairSummary = { status: 'ok', waiting: rows.length, built: 0, failed: 0 }
+  if (rows.length > 0) {
+    // Marked before the work, so a run that is cut short still moves on next time. Not fatal: the builds matter more than the order.
+    const { error: markError } = await admin.from('card_orders').update({ card_build_attempted_at: new Date(now).toISOString() }).in('id', rows.map((r) => r.id))
+    if (markError) console.error('[cards/build] could not record the attempt:', markError.code)
+  }
   for (const row of rows) {
     const result = await buildCardForOrder(admin, row.id)
     if (result.status === 'built') {

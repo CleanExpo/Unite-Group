@@ -3,6 +3,7 @@
 # PostgREST and GoTrue in front, and the built app. It never reaches a hosted database. Needs docker, node and pnpm.
 #   stack.sh up      fresh database, every migration, build and serve the app on http://localhost:3015
 #   stack.sh serve   restart the app only (after changing Stripe settings)
+#   stack.sh break   stop the database building cards, as a fault; stack.sh mend puts it back
 #   stack.sh down    remove the containers this script made
 # Stripe: export CARD_STRIPE_SECRET_KEY (a TEST key; anything else is refused) and CARD_STRIPE_WEBHOOK_SECRET for a genuine test
 # payment. Without them the journey signs its own events, which exercises our side but is NOT proof of payment.
@@ -39,10 +40,10 @@ database() {
   psqlc -U supabase_admin -d postgres -c "alter table storage.buckets add column if not exists public boolean default false, add column if not exists file_size_limit bigint, add column if not exists allowed_mime_types text[]"
   curl -sf -o /dev/null -X POST "http://127.0.0.1:$AUTH_PORT/admin/users" -H "Authorization: Bearer $(token service_role)" -H 'Content-Type: application/json' \
     -d "{\"id\":\"$FOUNDER\",\"email\":\"$FOUNDER_EMAIL\",\"password\":\"$FOUNDER_PASSWORD\",\"email_confirm\":true,\"role\":\"authenticated\"}"
-  # Every migration in order, except the one file production does not have: it turns public.contacts into a view, and in production
-  # public.contacts is a table (read on 29/12/2026). It is listed as held in scripts/db/migration-ledger-map.json.
+  # Every migration in order, except the two production does not have (read on 29/12/2026): one turns public.contacts into a view, where
+  # production has a table (listed as held in scripts/db/migration-ledger-map.json), the other adds card_profiles.film_src.
   local f; for f in "$WEB"/supabase/migrations/[0-9]*.sql; do
-    [[ "$f" == *20260630000000_crm_unify_contacts_view.sql ]] && continue
+    case "$f" in *20260630000000_crm_unify_contacts_view.sql|*20261123100000_card_profiles_film_src.sql) continue ;; esac
     psqlc -U postgres -d postgres -1 < "$f" > "$RUN/migrate.log" 2>&1 || { echo "migration failed: $(basename "$f")" >&2; grep -m3 ERROR "$RUN/migrate.log" >&2; exit 1; }
   done
   psqlc -U postgres -d postgres -c "insert into public.auth_allowlist (email) values ('$FOUNDER_EMAIL') on conflict do nothing"
@@ -81,6 +82,8 @@ EOF
 case "${1:-}" in
   up) down; database; (app_env; cd "$WEB"; pnpm run build > "$RUN/build.log" 2>&1 || { tail -20 "$RUN/build.log" >&2; exit 1; }); serve ;;
   serve) serve ;;
+  break) psqlc -U postgres -d postgres -c 'revoke execute on function public.card_intake_to_client(uuid) from service_role' ;;
+  mend) psqlc -U postgres -d postgres -c 'grant execute on function public.card_intake_to_client(uuid) to service_role' ;;
   down) down ;;
-  *) echo "usage: stack.sh up|serve|down" >&2; exit 2 ;;
+  *) echo "usage: stack.sh up|serve|break|mend|down" >&2; exit 2 ;;
 esac

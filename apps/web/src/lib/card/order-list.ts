@@ -23,26 +23,32 @@ interface Raw {
   tier: string
   livemode: boolean
   customer_name: string | null
-  contact_id: string | null
-  card_slug: string | null
+  contact_id?: string | null
+  card_slug?: string | null
   card_order_intakes: { name: string; business: string | null } | { name: string; business: string | null }[] | null
 }
 
-/** check_email: a draft exists but Stripe's email and the form's email differ, so no CRM client was made on a guess. */
+/** check_email: a draft exists but Stripe's email and the form's email differ and the form's email already belongs to a contact, so neither was touched. */
 export function cardOrderState(o: { hasIntake: boolean; slug: string | null; contactId: string | null }): CardOrderState {
   if (o.slug) return o.contactId ? 'draft_ready' : 'check_email'
   return o.hasIntake ? 'building' : 'awaiting_details'
 }
 
+const BASE = 'id, created_at, tier, livemode, customer_name, card_order_intakes(name, business)'
+
 /** A failed read throws, so it can never look like "no orders". */
 export async function loadCardOrders(client: SupabaseClient, founderId: string): Promise<CardOrderRow[]> {
-  const { data, error } = await client
-    .from('card_orders')
-    .select('id, created_at, tier, livemode, customer_name, contact_id, card_slug, card_order_intakes(name, business)')
-    .eq('founder_id', founderId)
-    .in('tier', ['ready', 'custom'])
-    .order('created_at', { ascending: false })
-    .limit(200)
+  const read = (columns: string) =>
+    client
+      .from('card_orders')
+      .select(columns)
+      .eq('founder_id', founderId)
+      .in('tier', ['ready', 'custom'])
+      .order('created_at', { ascending: false })
+      .limit(200)
+  let { data, error } = await read(`${BASE}, contact_id, card_slug`)
+  // The app can go out before its founder-gated migration: until the two columns exist, show the orders without a card.
+  if (error?.code === '42703') ({ data, error } = await read(BASE))
   if (error) throw new Error(`card orders read failed: ${error.code}`)
   return ((data ?? []) as unknown as Raw[]).map((o) => {
     const intake = Array.isArray(o.card_order_intakes) ? o.card_order_intakes[0] : o.card_order_intakes
@@ -53,9 +59,9 @@ export async function loadCardOrders(client: SupabaseClient, founderId: string):
       business: intake?.business ?? null,
       tier: o.tier,
       test: !o.livemode,
-      state: cardOrderState({ hasIntake: Boolean(intake), slug: o.card_slug, contactId: o.contact_id }),
-      contactId: o.contact_id,
-      slug: o.card_slug,
+      state: cardOrderState({ hasIntake: Boolean(intake), slug: o.card_slug ?? null, contactId: o.contact_id ?? null }),
+      contactId: o.contact_id ?? null,
+      slug: o.card_slug ?? null,
     }
   })
 }
