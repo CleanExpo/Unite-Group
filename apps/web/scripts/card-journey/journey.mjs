@@ -139,7 +139,10 @@ try {
   }
   await page.goto(`${env.APP}/cards/thanks?session_id=${session}`)
   const before = await counts()
-  expect(await sendDetails(page, buyer)).toBe(409)
+  const intake = async () => (await db(`card_orders?stripe_session_id=eq.${session}&select=card_order_intakes(*)`))[0].card_order_intakes
+  const intakeBefore = await intake()
+  expect(await sendDetails(page, { ...buyer, business: 'Somebody Else Pty Ltd' })).toBe(409)
+  expect(await intake()).toEqual(intakeBefore) // every stored field, so a changed resend cannot slip through
   const orders = await db(`card_orders?stripe_session_id=eq.${session}&select=id,contact_id,card_slug,livemode,card_order_intakes(name,business,email)`)
   const contacts = await db(`contacts?email=eq.${encodeURIComponent(buyer.email)}&select=id,status,source,phone`)
   const drafts = await db(`card_profiles?email=eq.${encodeURIComponent(buyer.email)}&select=card_slug,published_at`)

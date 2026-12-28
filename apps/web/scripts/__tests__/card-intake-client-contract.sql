@@ -286,9 +286,13 @@ insert into fy values
   ('t_3', 'ready',  true,  'Realname Person', 'testbuyer@example.invalid', 'Call +61 2 5550 1234 any time'),
   ('t_4', 'ready',  true,  'S 0123456789abcdef', 'staffy@example.invalid', '(02) 5550 1234'),
   ('t_7', 'ready',  true,  'Someone Else', 'holder@example.invalid', '0491 570 006'),
+  ('t_8', 'ready',  false, 'Trial Name', 'corrected@example.invalid', '0491 570 006'),
+  ('t_9', 'ready',  true,  'Paid Name', 'corrected@example.invalid', '+61 2 5550 1234'),
+  ('t_10', 'ready', true,  'Early Typo', 'settled@example.invalid', '0491 570 006'),
+  ('t_11', 'ready', true,  'Right Name', 'settled@example.invalid', '+61 2 5550 1234'),
   ('t_5', 'extra_business', true, 'Staff Seats', 'seats@example.invalid', null);
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
-  select :A, ref, 'cs_' || ref, 'evt_' || ref, tier, mail, 24900, 'aud', live from fy;
+  select :A, ref, 'cs_' || ref, 'evt_' || ref, tier, case when ref <> 't_10' then mail end, 24900, 'aud', live from fy;
 insert into card_order_intakes (order_id, founder_id, name, email, contact_details)
   select o.id, :A, nm, mail, details from fy join card_orders o on o.reference = fy.ref;
 set role service_role;
@@ -324,6 +328,23 @@ begin
   select * into c from contacts where email = 'holder@example.invalid';
   assert r.contact_id = c.id and c.status = 'client' and c.first_name = 'Holder' and c.phone is null and c.last_name is null,
     'a real contact is linked and becomes a client, and nothing the buyer typed is written on it';
+
+  -- somebody corrects the phone and surname after a test payment: the real purchase keeps those and replaces the rest
+  select * into r from card_intake_to_client(ord_id('t_8'));
+  update contacts set phone = '1300 000 000', last_name = 'Corrected' where id = r.contact_id;
+  select * into r3 from card_intake_to_client(ord_id('t_9'));
+  select * into c from contacts where id = r.contact_id;
+  assert r3.contact_id = r.contact_id and c.first_name = 'Paid' and c.last_name = 'Corrected' and c.phone = '1300 000 000',
+    'a correction made by hand survives the real purchase';
+  assert c.source = 'card_order' and not (c.metadata ? 'card_provisional'), 'and the contact is no longer provisional';
+
+  -- an unconfirmed client is settled by a later purchase whose email Stripe confirms
+  select * into r from card_intake_to_client(ord_id('t_10'));
+  assert (select metadata ? 'card_email_unconfirmed' from contacts where id = r.contact_id), 'starts unconfirmed';
+  select * into r3 from card_intake_to_client(ord_id('t_11'));
+  select * into c from contacts where id = r.contact_id;
+  assert r3.contact_id = r.contact_id and c.first_name = 'Right' and c.phone = '+61 2 5550 1234' and not (c.metadata ? 'card_email_unconfirmed'),
+    'a confirmed purchase settles the unconfirmed client';
 
   begin perform card_intake_to_client(ord_id('t_5')); raise exception 'staff-card payment accepted';
   exception when sqlstate '22023' then null; end;

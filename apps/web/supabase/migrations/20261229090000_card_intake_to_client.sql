@@ -14,7 +14,8 @@
 --   metadata.card_email_unconfirmed when the two emails differed, so an ordinary buyer needs no manual step.
 -- Test payments (livemode false) go through the same path so a test buyer proves it, but never look like a sale: a new contact gets
 --   source 'card_order_test' and metadata.card_test, and an existing contact is linked and otherwise left exactly as it was. When the
---   same person later pays for real, a 'card_order_test' contact becomes an ordinary 'card_order' client and takes the real details.
+--   same person later pays for real, a 'card_order_test' contact becomes an ordinary 'card_order' client and takes the real details, keeping any field
+--   corrected by hand in between (metadata.card_provisional remembers what the test wrote). Unconfirmed clients are settled the same way.
 -- Status: a new buyer is 'client'; an existing lead or prospect becomes 'client'; client, churned and archived are left alone. Matching
 --   emails show the buyer typed the same address twice, not that they own it, so nothing else on an existing contact is changed, blanks
 --   included. What the buyer typed is on the order and the draft card.
@@ -101,7 +102,7 @@ declare
   v_intake public.card_order_intakes%rowtype;
   v_contact uuid;
   v_verified boolean;
-  v_from_test boolean;
+  v_was jsonb;  -- what an earlier test or unconfirmed order wrote on this contact, when it still carries that mark
   v_base text;
   v_slug text;
   v_n int := 1;
@@ -155,7 +156,7 @@ begin
 
   -- The intake email is typed by whoever holds the order link, so on its own it could name someone else's contact.
   v_verified := v_order.customer_email is not null and lower(btrim(v_order.customer_email)) = lower(btrim(v_intake.email));
-  select c.id, coalesce(c.source = 'card_order_test', false) into v_contact, v_from_test from public.contacts c
+  select c.id, c.metadata->'card_provisional' into v_contact, v_was from public.contacts c
     where c.founder_id = v_order.founder_id and lower(btrim(c.email)) = lower(btrim(v_intake.email))  -- contacts.email is free TEXT
     order by c.created_at, c.id
     limit 1;
@@ -165,18 +166,18 @@ begin
   elsif v_contact is not null and not v_order.livemode then
     null;  -- a test payment links to a contact that already exists and changes nothing on it
   elsif v_contact is not null then
-    -- a lead or prospect becomes a client; client, churned and archived keep that status. Only a contact that a test payment made takes
-    -- the buyer's details, replacing the test ones.
+    -- a lead or prospect becomes a client; client, churned and archived keep that status. Where a test or unconfirmed order
+    -- made the contact, the confirmed details replace the ones it wrote, except any field somebody has corrected since.
     update public.contacts c set
-      first_name = case when v_from_test then v_first else c.first_name end,
-      last_name = case when v_from_test then v_last else c.last_name end,
-      company = case when v_from_test then v_intake.business else c.company end,
-      phone = case when v_from_test then v_phone else c.phone end,
+      first_name = case when v_was is not null and c.first_name is not distinct from v_was->>'first_name' then v_first else c.first_name end,
+      last_name = case when v_was is not null and c.last_name is not distinct from v_was->>'last_name' then v_last else c.last_name end,
+      company = case when v_was is not null and c.company is not distinct from v_was->>'company' then v_intake.business else c.company end,
+      phone = case when v_was is not null and c.phone is not distinct from v_was->>'phone' then v_phone else c.phone end,
       status = case when c.status in ('lead', 'prospect') then 'client' else c.status end,
-      source = case when v_from_test then 'card_order' else c.source end,
-      metadata = (coalesce(c.metadata, '{}'::jsonb) - 'card_test')
+      source = case when c.source = 'card_order_test' then 'card_order' else c.source end,
+      metadata = (coalesce(c.metadata, '{}'::jsonb) - 'card_test' - 'card_email_unconfirmed' - 'card_provisional')
         || jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug)
-        || case when v_from_test then jsonb_build_object('card_tier', v_order.tier, 'where_met', v_intake.where_met) else '{}'::jsonb end,
+        || case when v_was is not null then jsonb_build_object('card_tier', v_order.tier, 'where_met', v_intake.where_met) else '{}'::jsonb end,
       updated_at = now()
     where c.id = v_contact;
   else
@@ -188,6 +189,8 @@ begin
                          'card_tier', v_order.tier, 'where_met', v_intake.where_met)
         || case when v_order.livemode then '{}'::jsonb else jsonb_build_object('card_test', true) end
         || case when v_verified then '{}'::jsonb else jsonb_build_object('card_email_unconfirmed', true) end
+        || case when v_verified and v_order.livemode then '{}'::jsonb else jsonb_build_object('card_provisional',
+             jsonb_build_object('first_name', v_first, 'last_name', v_last, 'company', v_intake.business, 'phone', v_phone)) end
     ) returning c.id into v_contact;
   end if;
 

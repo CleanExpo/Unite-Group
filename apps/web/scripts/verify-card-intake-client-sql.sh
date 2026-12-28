@@ -138,18 +138,20 @@ mutate "prospect not upgraded to client"      "s/c.status in ('lead', 'prospect'
 mutate "first name not set"                   "s/v_first := v_parts\\[1\\];/v_first := null;/"
 mutate "last name not set"                    "s/v_last := nullif(array_to_string(v_parts\\[2:array_length(v_parts, 1)\\], ' '), '');/v_last := null;/"
 mutate "archived or churned contact reactivated" "s/else c.status end,/else 'client' end,/"
-mutate "real contact renamed by a buyer"       "s/first_name = case when v_from_test then v_first else c.first_name end,/first_name = v_first,/"
+mutate "real contact renamed by a buyer"       "s/case when v_was is not null and c.first_name is not distinct from .* then v_first else c.first_name end,/v_first,/"
 mutate "new buyer written as lead"            "s/else 'card_order_test' end, 'client',/else 'card_order_test' end, 'lead',/"
 mutate "Stripe email check removed"          "s/if v_contact is not null and not v_verified then/if false then/"
 mutate "buyer paying with another email left out of the CRM" "s/^  else\$/  elsif v_verified then/"
 mutate "unconfirmed email not marked"         "s/when v_verified then/when true then/"
-mutate "test details kept after a real purchase" "s/case when v_from_test then v_first else/case when false then v_first else/"
+mutate "test details kept after a real purchase" "s/case when v_was is not null and c.first_name/case when false and c.first_name/"
+mutate "a correction made by hand is lost"    "s/case when v_was is not null and c.phone is not distinct from .* then v_phone/case when v_was is not null then v_phone/"
+mutate "unconfirmed client never settled"      "s/ - 'card_email_unconfirmed'//"
 mutate "staff-card shaped slug allowed"       "s/ or v_slug ~ '^s-\[0-9a-f\]{16}\$'//"
 mutate "staff-card payment given a card"      "s/if v_order.tier not in ('ready', 'custom') then/if false then/"
 mutate "test payment changes a real contact"  's/elsif v_contact is not null and not v_order.livemode then/elsif false then/'
 mutate "test buyer looks like a sale"         "s/case when v_order.livemode then 'card_order' else 'card_order_test' end/'card_order'/"
 mutate "any long number taken as a phone"     's/(?:\\+\[0-9\]|\\(?0|1\[38\]00)/(?:[0-9])/'
-mutate "buyer's phone written on a real contact" "s/phone = case when v_from_test then v_phone else c.phone end,/phone = v_phone,/"
+mutate "buyer's phone written on a real contact" "s/case when v_was is not null and c.phone is not distinct from .* then v_phone else c.phone end,/v_phone,/"
 mutate "new client saved without a phone"     's/btrim(v_intake.email), v_phone, v_intake.business,/btrim(v_intake.email), null, v_intake.business,/'
 [[ $FAILS -eq 0 ]] || exit 1
 echo "card intake -> client SQL mutants: ALL RED"
