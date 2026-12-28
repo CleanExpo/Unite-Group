@@ -288,6 +288,7 @@ begin
   select * into c from contacts where id = r.contact_id;
   assert c.source = 'card_order_test' and c.metadata->>'card_test' = 'true' and c.status = 'client', 'a test buyer is in the CRM and marked as a test';
   assert c.metadata->>'card_slug' = r.card_slug, 'the contact names its draft card';
+  assert c.phone = '0491 570 006', 'the new client has the phone from the details';
   assert (select phone from card_profiles where card_slug = r.card_slug) = '0491 570 006', 'the phone in the details is on the draft';
 
   select * into v_before from contacts where email = 'reallead@example.invalid';
@@ -301,6 +302,7 @@ begin
   select * into c from contacts where id = r3.contact_id;
   assert (select count(*) from contacts where email = 'testbuyer@example.invalid') = 1, 'the real purchase reuses the test contact';
   assert c.source = 'card_order' and not (c.metadata ? 'card_test'), 'a real purchase clears the test mark';
+  assert c.phone = '0491 570 006', 'a phone the client already has is kept';
   assert (select phone from card_profiles where card_slug = r3.card_slug) = '+61 2 5550 1234', 'an international number is kept';
 
   select * into r from card_intake_to_client(ord_id('t_4'));

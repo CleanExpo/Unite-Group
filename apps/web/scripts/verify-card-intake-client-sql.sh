@@ -60,7 +60,8 @@ build_db() {
 run_contract() { psqlx -d "$1" -f "$CONTRACT" 2>&1; }
 
 # viewguard: where public.contacts is a view (as 20260630000000_crm_unify_contacts_view.sql makes it: the table renamed, a view in
-# its place), the migration must refuse with its own message and build nothing. Then the same check must go red with the guard cut.
+# its place) and there are orders, the migration must refuse with its own message and build nothing. Then the same check must go red
+# with the guard cut. With no orders (the CI replay from empty) it must install, or the whole history could not be replayed.
 VIEWMSG='public.contacts is not a base table'
 view_refused() { # NAME NEWFILE: 0 only when NEWFILE refuses on a view-shaped contacts with VIEWMSG and adds no column
   local f out rc
@@ -69,6 +70,7 @@ view_refused() { # NAME NEWFILE: 0 only when NEWFILE refuses on a view-shaped co
     psqlx -d "$1" -f "$f" >/dev/null
   done
   psqlx -d "$1" -c "alter table public.contacts rename to contacts_legacy_deprecated; create view public.contacts as select * from public.contacts_legacy_deprecated" >/dev/null
+  [[ "${3:-}" == empty ]] || psqlx -d "$1" -c "insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, amount_total, currency, livemode) values ('00000000-0000-0000-0000-00000000000a','view_1','cs_view_1','evt_view_1','ready',24900,'aud',true)" >/dev/null
   out=$(psqlx -d "$1" -f "$2" 2>&1) && rc=0 || rc=$?
   [[ $rc -ne 0 ]] && grep -q "$VIEWMSG" <<<"$out" || { echo "  got rc=$rc: $(grep -m1 ERROR <<<"$out" | cut -c1-160)"; return 1; }
   [[ -z $(psqlx -d "$1" -tAc "select 1 from information_schema.columns where table_name = 'card_orders' and column_name = 'contact_id'") ]] \
@@ -77,7 +79,10 @@ view_refused() { # NAME NEWFILE: 0 only when NEWFILE refuses on a view-shaped co
 if [[ "$MODE" == viewguard ]]; then
   view_refused viewreal "$NEW" || { echo "FAIL: the migration did not refuse a view-shaped public.contacts"; exit 1; }
   echo "ok: the migration refuses a view-shaped public.contacts and builds nothing"
-  sed -e "/if (select c.relkind from pg_class c where c.oid = 'public.contacts'::regclass) <> 'r' then/,/end if;/d" "$NEW" > "$DATA/noguard.sql"
+  if view_refused viewempty "$NEW" empty >"$DATA/empty.out"; then echo "FAIL: refused a database with no orders"; exit 1; fi
+  grep -q 'got rc=0' "$DATA/empty.out" || { cat "$DATA/empty.out"; echo "FAIL: did not install on a database with no orders"; exit 1; }
+  echo "ok: the migration installs on a view-shaped public.contacts with no orders, so the history replays from empty"
+  sed -e "/raise exception .*$VIEWMSG/d" "$NEW" > "$DATA/noguard.sql"
   if cmp -s "$NEW" "$DATA/noguard.sql"; then echo "FAIL: guard mutant changed nothing"; exit 1; fi
   if view_refused viewmut "$DATA/noguard.sql"; then echo "FAIL: the check stayed green with the guard cut"; exit 1; fi
   echo "ok (red as expected): guard cut"
@@ -127,7 +132,7 @@ mutate "profile published at creation"        's/btrim(v_intake.email), v_phone,
 mutate "function left callable by anon"       's/from public, anon, authenticated;/from public;/'
 mutate "slug collision check removed"         's/or exists (select 1 from public.card_owners w/or false and exists (select 1 from public.card_owners w/'
 mutate "reserved card addresses allowed"      "s/while v_slug in ('admin', 'api', 'studio', 'sample') or/while/"
-mutate "old write planted: buyer goes to crm_contacts instead of contacts" "s/insert into public.contacts as c (founder_id, first_name, last_name, email, company, source, status, metadata)/insert into public.crm_contacts as c (founder_id, display_name, first_name, last_name, primary_email, company_name, source, status, additional_data)/;s/v_order.founder_id, v_first, v_last, btrim(v_intake.email),/v_order.founder_id, v_first, v_first, v_last, btrim(v_intake.email),/"
+mutate "old write planted: buyer goes to crm_contacts instead of contacts" "s/insert into public.contacts as c (founder_id, first_name, last_name, email, phone, company, source, status, metadata)/insert into public.crm_contacts as c (founder_id, display_name, first_name, last_name, primary_email, primary_phone, company_name, source, status, additional_data)/;s/v_order.founder_id, v_first, v_last, btrim(v_intake.email),/v_order.founder_id, v_first, v_first, v_last, btrim(v_intake.email),/"
 mutate "lead not upgraded to client"          "s/c.status in ('lead', 'prospect') then 'client'/c.status in ('prospect') then 'client'/"
 mutate "prospect not upgraded to client"      "s/c.status in ('lead', 'prospect') then 'client'/c.status in ('lead') then 'client'/"
 mutate "first name not set"                   "s/v_first := v_parts\\[1\\];/v_first := null;/"
@@ -141,5 +146,7 @@ mutate "staff-card payment given a card"      "s/if v_order.tier not in ('ready'
 mutate "test payment changes a real contact"  's/if v_contact is not null and not v_order.livemode then/if false then/'
 mutate "test buyer looks like a sale"         "s/case when v_order.livemode then 'card_order' else 'card_order_test' end/'card_order'/"
 mutate "any long number taken as a phone"     's/(?:\\+\[0-9\]|\\(?0|1\[38\]00)/(?:[0-9])/'
+mutate "client's own phone overwritten"      "s/phone = coalesce(nullif(btrim(c.phone), ''), v_phone),/phone = v_phone,/"
+mutate "new client saved without a phone"     's/btrim(v_intake.email), v_phone, v_intake.business,/btrim(v_intake.email), null, v_intake.business,/'
 [[ $FAILS -eq 0 ]] || exit 1
 echo "card intake -> client SQL mutants: ALL RED"

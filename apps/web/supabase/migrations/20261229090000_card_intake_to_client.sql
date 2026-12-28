@@ -7,7 +7,7 @@
 --   2. a DRAFT card: a card_owners row and a card_profiles row with published_at NULL. Nothing here publishes it.
 -- Apply after 20261025090000 (card_profiles), 20261025100000 (card_orders), 20261030120000 (intake payload) and
 --   20261102130000 (staff cards). public.contacts must be a base table: 20260630000000_crm_unify_contacts_view.sql would make it a
---   view, which a foreign key cannot reference and whose status check has no 'client', so this file refuses to apply over it.
+--   view, which a foreign key cannot reference and whose status check has no 'client', so this file refuses to apply over it once there are orders.
 -- Verified email only: the CRM is written only when Stripe's checkout email equals the intake email. Otherwise the draft is built and
 --   card_orders.contact_id stays NULL for the founder to resolve.
 -- Test payments (livemode false) go through the same path so a test buyer proves it, but never look like a sale: a new contact gets
@@ -33,18 +33,35 @@ begin
       raise exception 'card_intake_to_client: public.% is missing. Apply the card migrations up to 20261102130000 first, and check public.contacts exists.', t;
     end if;
   end loop;
+end $$;
+do $$
+begin
   -- 20260630000000_crm_unify_contacts_view.sql (in the repo, never applied to production) turns public.contacts into a view over
-  -- crm_contacts: a foreign key cannot reference a view, and crm_contacts' status check has no 'client'. Refuse, build nothing.
+  -- crm_contacts: a foreign key cannot reference a view, and crm_contacts' status check has no 'client'. A database holding orders
+  -- is refused. A database built from empty (the CI replay) has none, so the history still replays; the function then fails on
+  -- crm_contacts' status check if it is ever called there, and writes nothing.
   if (select c.relkind from pg_class c where c.oid = 'public.contacts'::regclass) <> 'r' then
+    if not exists (select 1 from public.card_orders) then
+      raise notice 'card_intake_to_client: public.contacts is a view and there are no orders. Installing without the contacts foreign key.';
+      return;
+    end if;
     raise exception 'card_intake_to_client: public.contacts is not a base table (20260630000000_crm_unify_contacts_view.sql makes it a view). This migration writes status client and references contacts(id); reconcile it with the unify migration first.';
   end if;
 end $$;
 
 alter table public.card_orders
-  add column if not exists contact_id uuid references public.contacts(id) on delete set null,
+  add column if not exists contact_id uuid,
   add column if not exists card_slug text references public.card_owners(card_slug) on delete set null,
   -- set once, when the founder has been told that automatic retries are not getting this order built
   add column if not exists card_build_alerted_at timestamptz;
+do $$
+begin
+  if (select c.relkind from pg_class c where c.oid = 'public.contacts'::regclass) = 'r'
+     and not exists (select 1 from pg_constraint where conname = 'card_orders_contact_id_fkey' and conrelid = 'public.card_orders'::regclass) then
+    alter table public.card_orders add constraint card_orders_contact_id_fkey
+      foreign key (contact_id) references public.contacts(id) on delete set null;
+  end if;
+end $$;
 create index if not exists card_orders_contact_idx on public.card_orders (contact_id);
 -- a draft card belongs to one order: the database refuses a second order naming it
 create unique index if not exists card_orders_card_slug_key on public.card_orders (card_slug) where card_slug is not null;
@@ -122,6 +139,13 @@ begin
     v_slug := v_base || '-' || v_n;
   end loop;
 
+  -- the first phone-shaped run in the buyer's free-text contact details (starting +, 0, 1300 or 1800, so an ABN is not taken for one), and
+  -- only when it fits the profile's own rule
+  v_phone := btrim(substring(v_intake.contact_details from '(?:\+[0-9]|\(?0|1[38]00)[0-9 ()-]{5,20}[0-9]'));
+  if v_phone !~ '^\+?[0-9 ()-]{6,24}$' or length(regexp_replace(v_phone, '[^0-9]', '', 'g')) not between 8 and 15 then
+    v_phone := null;
+  end if;
+
   -- The CRM is written only for an email Stripe saw at checkout. The intake email is typed by whoever holds the order link, so
   -- with no checkout email (or a different one) it could name someone else's contact: then the draft card is still built, no
   -- contact is created or changed, and the order's contact_id stays empty for the founder to resolve by hand.
@@ -140,6 +164,7 @@ begin
         first_name = coalesce(nullif(btrim(c.first_name), ''), v_first),
         last_name = case when nullif(btrim(c.first_name), '') is null then coalesce(c.last_name, v_last) else c.last_name end,
         company = coalesce(nullif(btrim(c.company), ''), v_intake.business),
+        phone = coalesce(nullif(btrim(c.phone), ''), v_phone),
         status = case when c.status in ('lead', 'prospect') then 'client' else c.status end,
         source = case when c.source = 'card_order_test' then 'card_order' else c.source end,
         metadata = (coalesce(c.metadata, '{}'::jsonb) - 'card_test')
@@ -147,22 +172,15 @@ begin
         updated_at = now()
       where c.id = v_contact;
     else
-      insert into public.contacts as c (founder_id, first_name, last_name, email, company, source, status, metadata)
+      insert into public.contacts as c (founder_id, first_name, last_name, email, phone, company, source, status, metadata)
       values (
-        v_order.founder_id, v_first, v_last, btrim(v_intake.email), v_intake.business,
+        v_order.founder_id, v_first, v_last, btrim(v_intake.email), v_phone, v_intake.business,
         case when v_order.livemode then 'card_order' else 'card_order_test' end, 'client',
         jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug,
                            'card_tier', v_order.tier, 'where_met', v_intake.where_met)
           || case when v_order.livemode then '{}'::jsonb else jsonb_build_object('card_test', true) end
       ) returning c.id into v_contact;
     end if;
-  end if;
-
-  -- the first phone-shaped run in the buyer's free-text contact details (starting +, 0, 1300 or 1800, so an ABN is not taken for one), and
-  -- only when it fits the profile's own rule
-  v_phone := btrim(substring(v_intake.contact_details from '(?:\+[0-9]|\(?0|1[38]00)[0-9 ()-]{5,20}[0-9]'));
-  if v_phone !~ '^\+?[0-9 ()-]{6,24}$' or length(regexp_replace(v_phone, '[^0-9]', '', 'g')) not between 8 and 15 then
-    v_phone := null;
   end if;
 
   insert into public.card_owners (card_slug, founder_id) values (v_slug, v_order.founder_id);

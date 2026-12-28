@@ -29,7 +29,9 @@ export default async function DraftCardPage({ params }: { params: Promise<{ slug
         <Link href="/founder/card-orders">Card orders</Link>
         {owned.published ? ' · Published' : ' · Draft: only you can see this. Its public address, QR code and Save contact do not work until it is published.'}
       </p>
-      <CardView card={owned.card} />
+      <div data-card-draft>
+        <CardView card={owned.card} />
+      </div>
     </>
   )
 }
