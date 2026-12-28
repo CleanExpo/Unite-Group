@@ -27,6 +27,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { EDITIONS } from '@/app/cards/editions'
 import { CARD_EXTRA_BUSINESS } from '@/app/cards/order/order-view'
 import { INTAKE_REFUSALS } from '@/lib/card/intake-refusals'
+import { buildCardForOrder } from '@/lib/cards/card-build'
 import { leadAlertEmailTo, mailtrapFromEmail, sendEmail } from '@/lib/integrations/mailtrap'
 import { createServiceClient } from '@/lib/supabase/service'
 
@@ -151,7 +152,11 @@ export async function POST(request: NextRequest) {
     console.error('[cards/intake] existing intake lookup failed:', existingError?.message)
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
-  if (existing.length > 0) return NextResponse.json({ error: INTAKE_REFUSALS.alreadyHave }, { status: 409 })
+  if (existing.length > 0) {
+    // The details are already stored. If the first request died before the card was made, this one makes it.
+    await buildCardForOrder(admin, order.id)
+    return NextResponse.json({ error: INTAKE_REFUSALS.alreadyHave }, { status: 409 })
+  }
 
   const filmLabel = film === MADE_FOR_YOU ? 'Business Pack (no film chosen)' : (EDITIONS.find((e) => e.name === film)?.label ?? film)
   const lines = [
@@ -186,11 +191,16 @@ export async function POST(request: NextRequest) {
     .single()
   if (claimError || !claim) {
     if ((claimError as { code?: string } | null)?.code === '23505') {
+      await buildCardForOrder(admin, order.id)
       return NextResponse.json({ error: INTAKE_REFUSALS.alreadyHave }, { status: 409 })
     }
     console.error('[cards/intake] claim insert failed:', (claimError as { message?: string } | null)?.message)
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
+
+  // The CRM client and the draft card. Runs beside the alert email so neither waits on or can stop the other; it never throws, has
+  // its own time limit, and /api/cron/card-builds retries whatever it did not finish.
+  const build = buildCardForOrder(admin, order.id)
 
   // Record the delivery outcome. Never throws: the details are already stored, so a failure here is only logged.
   const recordDelivery = async (patch: { delivery_state: 'sent' | 'failed'; provider_message_id?: string | null; delivered_at?: string }) => {
@@ -219,12 +229,12 @@ export async function POST(request: NextRequest) {
     if (messageId === null) throw new Error('email not sent (no API key or no message id)')
   } catch (err) {
     console.error('[cards/intake] delivery email failed:', err instanceof Error ? err.message : err)
-    await recordDelivery({ delivery_state: 'failed' })
+    await Promise.all([recordDelivery({ delivery_state: 'failed' }), build])
     return NextResponse.json(
       { received: true, message: "We have your details. If you don't hear from us within one business day, reply to your payment receipt email." },
       { status: 202 },
     )
   }
-  await recordDelivery({ delivery_state: 'sent', provider_message_id: messageId, delivered_at: new Date().toISOString() })
+  await Promise.all([recordDelivery({ delivery_state: 'sent', provider_message_id: messageId, delivered_at: new Date().toISOString() }), build])
   return NextResponse.json({ received: true }, { status: 201 })
 }

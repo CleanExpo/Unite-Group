@@ -1,0 +1,10 @@
+.page { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; display: grid; gap: 16px; }
+.title { margin: 0; font-size: 1.75rem; }
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.order { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 16px; border: 1px solid rgba(127, 127, 127, 0.35); border-radius: 2px; }
+.name { margin: 0; font-weight: 600; }
+.meta { margin: 4px 0 0; font-size: 0.875rem; }
+.test { margin-left: 8px; padding: 2px 6px; font-size: 0.75rem; font-weight: 600; border: 1px solid currentColor; border-radius: 2px; }
+.links { display: flex; gap: 14px; align-items: center; }
+.links a { text-decoration: underline; }
+.draft { margin: 0; padding: 12px 20px; font-weight: 600; }

@@ -168,6 +168,9 @@ export function ContactDetailClient({ id }: ContactDetailClientProps) {
 
   const status = contact.status ?? 'lead'
   const badge = STATUS_STYLE[status] ?? STATUS_STYLE.lead
+  const metadata = contact.metadata
+  // set by card_intake_to_client when a card buyer became this contact
+  const cardSlug = metadata && typeof metadata === 'object' && !Array.isArray(metadata) && typeof metadata.card_slug === 'string' ? metadata.card_slug : null
   const fields: { label: string; value: string | null | undefined }[] = [
     { label: 'Email', value: contact.email },
     { label: 'Phone', value: contact.phone },
@@ -219,6 +222,12 @@ export function ContactDetailClient({ id }: ContactDetailClientProps) {
           </div>
         ))}
       </div>
+
+      {cardSlug && (
+        <Link href={`/founder/card-orders/${cardSlug}`} className="inline-block text-[13px] text-[#15803d] underline">
+          Open draft card
+        </Link>
+      )}
 
       {/* Tags */}
       {contact.tags && contact.tags.length > 0 && (

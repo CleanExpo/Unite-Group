@@ -64,7 +64,7 @@ function mockDb(
  * A stateful card_order_intakes with a real UNIQUE(order_id): the first insert wins, later ones get 23505.
  * insert yields to the event loop first so two concurrent requests both pass the "existing" read, as in production.
  */
-function statefulDb(opts: { updateError?: unknown } = {}) {
+function statefulDb(opts: { updateError?: unknown; rpc?: () => Promise<unknown> } = {}) {
   type Row = { id: string; order_id: string; delivery_state: string; [k: string]: unknown }
   const rows = new Map<string, Row>()
   let n = 0
@@ -88,7 +88,9 @@ function statefulDb(opts: { updateError?: unknown } = {}) {
     },
   }))
   const del = vi.fn()
+  const rpc = vi.fn(opts.rpc ?? (async () => ({ data: [{ contact_id: 'c-1', card_slug: 'sample-client', created: true }], error: null })))
   ;(createServiceClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+    rpc,
     from: vi.fn((t: string) =>
       t === 'card_orders'
         ? { select: () => ({ eq: () => ({ limit: async () => ({ error: null, data: [ORDER] }) }) }) }
@@ -100,7 +102,7 @@ function statefulDb(opts: { updateError?: unknown } = {}) {
           },
     ),
   })
-  return { insert, update, del, rows }
+  return { insert, update, del, rows, rpc }
 }
 
 describe('POST /api/cards/intake', () => {
@@ -424,5 +426,42 @@ describe('POST /api/cards/intake: staff cards in the alert email', () => {
     expect((await POST(req(BODY))).status).toBe(409)
     expect(db.extrasIlike).not.toHaveBeenCalled()
     expect(sendEmail).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/cards/intake makes the CRM client and draft card (UNI-2996 G6)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('builds for the stored order', async () => {
+    const db = statefulDb()
+    expect((await POST(req(BODY))).status).toBe(201)
+    expect(db.rpc).toHaveBeenCalledWith('card_intake_to_client', { p_order_id: 'order-1' })
+  })
+
+  it('a failed build changes nothing for the buyer, and sending the form again repairs it', async () => {
+    let broken = true
+    const db = statefulDb({ rpc: async () => (broken ? { data: null, error: { code: '23514' } } : { data: [{ contact_id: 'c', card_slug: 's', created: true }], error: null }) })
+    expect((await POST(req(BODY))).status).toBe(201)
+    broken = false
+    expect((await POST(req(BODY))).status).toBe(409)
+    expect(db.rpc).toHaveBeenCalledTimes(2)
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it('still builds when the alert email fails', async () => {
+    vi.mocked(sendEmail).mockRejectedValueOnce(new Error('provider down'))
+    const db = statefulDb()
+    expect((await POST(req(BODY))).status).toBe(202)
+    expect(db.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not build for a wrong email', async () => {
+    const db = statefulDb()
+    expect((await POST(req({ ...BODY, email: 'someone@example.invalid' }))).status).toBe(404)
+    expect(db.rpc).not.toHaveBeenCalled()
   })
 })

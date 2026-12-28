@@ -6,7 +6,7 @@
 // destinations when they were maintained as separate hardcoded arrays).
 
 import type { LucideIcon } from 'lucide-react'
-import { BookOpen, Columns2, Lock, FileText, ClipboardCheck, Scale, Share2, FlaskConical, Users, Settings, Receipt, Mail, CalendarDays, Brain, Sparkles, BarChart2, Megaphone, ScrollText, Building2, Library, Command, Bot, NotebookText, GitPullRequest, TrendingUp, Clapperboard, Radar, Timer, SquareKanban, MessagesSquare, FolderOpen, Inbox } from 'lucide-react'
+import { BookOpen, Columns2, Lock, FileText, ClipboardCheck, Scale, Share2, FlaskConical, Users, Settings, Receipt, Mail, CalendarDays, Brain, Sparkles, BarChart2, Megaphone, ScrollText, Building2, Library, Command, Bot, NotebookText, GitPullRequest, TrendingUp, Clapperboard, Radar, Timer, SquareKanban, MessagesSquare, FolderOpen, Inbox, CreditCard } from 'lucide-react'
 
 export interface FounderNavItem {
   href: string
@@ -56,6 +56,7 @@ export const FOUNDER_NAV_GROUPS = [
       { href: '/founder/kanban/own',    label: 'My Board',      icon: SquareKanban },
       { href: '/founder/opportunities', label: 'Opportunities', icon: TrendingUp },
       { href: '/founder/contacts',      label: 'Contacts',      icon: Users },
+      { href: '/founder/card-orders',   label: 'Card orders',   icon: CreditCard },
       { href: '/founder/email',    label: 'Email',    icon: Mail },
       { href: '/founder/calendar', label: 'Calendar', icon: CalendarDays },
     ],
