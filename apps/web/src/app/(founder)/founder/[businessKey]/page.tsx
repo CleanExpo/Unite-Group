@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { BUSINESSES } from '@/lib/businesses'
+import { NOT_A_TEST_CONTACT } from '@/lib/card/test-contact'
 import { getUser } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { loadXeroTokens } from '@/lib/integrations/xero'
@@ -135,6 +136,7 @@ export default async function BusinessHubPage({ params }: Props) {
           .select('id', { count: 'exact', head: true })
           .eq('founder_id', user.id)
           .eq('business_id', businessId)
+          .or(NOT_A_TEST_CONTACT)
       : Promise.resolve({ count: 0 }),
     businessId
       ? supabase

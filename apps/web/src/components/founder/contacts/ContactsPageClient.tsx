@@ -25,13 +25,15 @@ export function ContactsPageClient() {
   const searchId = useId()
   const statusFilterId = useId()
 
+  const countsAsked = useRef(0)
   const fetchCounts = useCallback(async () => {
+    const asked = ++countsAsked.current // only the newest request may set the totals: an older answer can arrive last
     try {
       const res = await fetch('/api/contacts/counts')
       const counts = res.ok ? await res.json() : null
-      setStats(typeof counts?.client === 'number' ? counts : null)
+      if (asked === countsAsked.current) setStats(typeof counts?.client === 'number' ? counts : null)
     } catch {
-      setStats(null)
+      if (asked === countsAsked.current) setStats(null)
     }
   }, [])
 

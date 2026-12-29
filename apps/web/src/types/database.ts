@@ -14885,6 +14885,10 @@ export type Database = {
     }
     Functions: {
       cleanup_expired_evidence: { Args: never; Returns: number }
+      contact_status_counts: {
+        Args: never
+        Returns: { client: number; lead: number; prospect: number }[]
+      }
       find_similar_memories: {
         Args: {
           filter_domain?: string

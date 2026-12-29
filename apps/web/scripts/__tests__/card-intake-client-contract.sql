@@ -238,6 +238,8 @@ begin
   exception when insufficient_privilege then null; end;
   begin perform card_phone_from_details('x'); raise exception 'anon executed the phone helper';
   exception when insufficient_privilege then null; end;
+  begin perform contact_status_counts(); raise exception 'anon counted contacts';
+  exception when insufficient_privilege then null; end;
   assert (select count(*) from contacts) = 0, 'anon must read no contacts';
   assert (select count(*) from card_profiles) = 0, 'anon must read no draft profile';
   begin perform 1 from card_orders; raise exception 'anon read card_orders';
@@ -364,7 +366,7 @@ insert into fp (details, want) values
   ('QBCC 1234567, 0491 570 006', '0491 570 006'),
   ('QBCC licence 0412345678, 1300 000 000', '1300 000 000'),
   ('Brisbane QLD 4000, 0491 570 006', '0491 570 006'),
-  ('4000 QLD 0491 570 006', '0491 570 006'),
+  ('4000 QLD 0491 570 006', null),
   (E'02 5550 1234\n0491 570 006', '02 5550 1234'),
   (E'Alice Springs NT 0870\n02 5550 1234', '02 5550 1234'),
   ('Fax: 02 5550 1234, mobile 0491 570 006', '0491 570 006'),
@@ -384,7 +386,7 @@ insert into fp (details, want) values
   ('+64 21 555 1234 / +61 491 570 006', '+61 491 570 006'),
   ('+33 04 12 34 56 78 / 0491 570 006', '0491 570 006'),
   (E'+33 (0)4 12 34 56 78\n0491 570 006', '0491 570 006'),
-  ('Paris +33 1 2345 6789; Brisbane (02) 5550 1234', '02 5550 1234'),
+  ('Paris +33 1 2345 6789; Office (02) 5550 1234', '02 5550 1234'),
   ('ABN 51 041 234 567 0491 570 006', null),
   ('51 041 234 567 8 Sample St', null),
   ('ABN: 51041234567', null),
@@ -407,6 +409,19 @@ insert into fp (details, want) values
   ('33 (0)4 12 34 56 78', null),
   ('0011 33 (0)4 12 34 56 78', null),
   ('0011 33 04 12 34 56 78', null),
+  ('Sample Person, Director, 0491 570 006, sample@example.invalid, example.invalid', '0491 570 006'),
+  ('sample2@example.invalid 0491 570 006', '0491 570 006'),
+  ('M: 0491 570 006', '0491 570 006'),
+  (E'Mobile:\n0491 570 006', '0491 570 006'),
+  ('Office 02 5550 1234 or mobile 0491 570 006', null),
+  (E'Fax 1:\n02 5550 1234', null),
+  (E'Fax 1:\n  \n02 5550 1234', null),
+  (E'After hours carer:\n02 5550 1234', null),
+  ('NZ mobile: 021 123 4567', null),
+  ('021 123 4567', null),
+  (E'New Zealand\n0211234567', null),
+  (E'New Zealand\n+61 491 570 006', '+61 491 570 006'),
+  ('Sample Person 0491 570 006', null),
   ('sample@example.invalid', null);
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
   select :A, 'p_' || n, 'cs_p_' || n, 'evt_p_' || n, 'ready', 'p' || n || '@example.invalid', 24900, 'aud', true from fp;
@@ -450,5 +465,31 @@ begin
   assert r.created and r.contact_id is not null and r.card_slug = 'half-built', 'the retry builds it';
 end $$;
 reset role;
+
+-- 10. the founder's totals: their own contacts only, one status each, no test payment, a contact with no source counted
+insert into contacts (founder_id, first_name, status, source) values (:A, 'Counted Test', 'client', 'card_order_test'), (:A, 'No Source', 'client', null);
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
+do $$
+declare t record;
+begin
+  select * into t from contact_status_counts();
+  assert t.client = (select count(*) from contacts where status = 'client' and coalesce(source, '') <> 'card_order_test'), 'clients exclude test payments';
+  assert t.lead = (select count(*) from contacts where status = 'lead' and coalesce(source, '') <> 'card_order_test'), 'leads are counted';
+  assert t.prospect = (select count(*) from contacts where status = 'prospect' and coalesce(source, '') <> 'card_order_test'), 'prospects are counted';
+  assert exists (select 1 from contacts where source = 'card_order_test' and status = 'client'), 'there is a test client to leave out';
+  assert exists (select 1 from contacts where source is null and status = 'client'), 'there is a client with no source to count';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin assert (select client from contact_status_counts()) = 1, 'B counts only their own'; end $$;
+reset role;
+-- 11. service_role may write what it built on an order, and nothing about the payment
+do $$ begin
+  assert has_column_privilege('service_role', 'public.card_orders', 'contact_id', 'update') and has_column_privilege('service_role', 'public.card_orders', 'card_slug', 'update')
+    and has_column_privilege('service_role', 'public.card_orders', 'card_build_alerted_at', 'update') and has_column_privilege('service_role', 'public.card_orders', 'card_build_attempted_at', 'update'), 'the four build columns are writable';
+  assert not has_column_privilege('service_role', 'public.card_orders', 'amount_total', 'update') and not has_column_privilege('service_role', 'public.card_orders', 'livemode', 'update'), 'payment columns are not';
+end $$;
 
 select 'G6_CONTRACT_PASS' as result;

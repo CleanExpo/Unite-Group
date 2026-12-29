@@ -53,9 +53,10 @@ build_db() {
   psqlx -d "$1" -f "$CAFTER" >/dev/null
   # production's contacts predates the repo file and limits these columns (read from the live schema on 29/12/2026)
   psqlx -d "$1" -c "alter table public.contacts alter email type varchar(255), alter company type varchar(255), alter phone type varchar(20), alter status type varchar(50)" >/dev/null
-  for f in "${CARD_MIGRATIONS[@]}" "$2" "$2"; do
-    psqlx -d "$1" -f "$f" >/dev/null
-  done
+  for f in "${CARD_MIGRATIONS[@]}"; do psqlx -d "$1" -f "$f" >/dev/null; done
+  # the default privileges above give service_role everything; the card_orders migration means it to have select and insert only
+  psqlx -d "$1" -c "revoke update on public.card_orders from service_role" >/dev/null
+  psqlx -d "$1" -f "$2" >/dev/null; psqlx -d "$1" -f "$2" >/dev/null
 }
 
 # run_contract NAME: prints the contract's output; the contract ends by printing G6_CONTRACT_PASS
@@ -88,6 +89,13 @@ if [[ "$MODE" == viewguard ]]; then
   if cmp -s "$NEW" "$DATA/noguard.sql"; then echo "FAIL: guard mutant changed nothing"; exit 1; fi
   if view_refused viewmut "$DATA/noguard.sql"; then echo "FAIL: the check stayed green with the guard cut"; exit 1; fi
   echo "ok (red as expected): guard cut"
+  psqlx -d postgres -c "create database noprereq" >/dev/null
+  for f in "$STUB" "$CSTUB" "$CTABLE" "$CAFTER" "${CARD_MIGRATIONS[@]}"; do psqlx -d noprereq -f "$f" >/dev/null; done
+  psqlx -d noprereq -c "drop table public.card_staff_cards cascade" >/dev/null
+  if out=$(psqlx -d noprereq -f "$NEW" 2>&1); then echo "FAIL: installed without card_staff_cards"; exit 1; fi
+  grep -q 'public.card_staff_cards is missing' <<<"$out" || { echo "FAIL: wrong refusal: $out"; exit 1; }
+  [[ -z $(psqlx -d noprereq -tAc "select 1 from information_schema.columns where table_name = 'card_orders' and column_name = 'contact_id'") ]] || { echo "FAIL: refused but added a column"; exit 1; }
+  echo "ok: the migration names a missing table and builds nothing"
   echo "card intake -> client view guard: PASS"; exit 0
 fi
 
@@ -112,7 +120,20 @@ SQL
   for p in "${pids[@]}"; do wait "$p" || { cat "$DATA/race.out"; echo "FAIL: a concurrent call errored"; exit 1; }; done
   got=$(psqlx -d real -tAc "select (select count(*) from contacts where email='race@example.invalid') || '/' || (select string_agg(card_slug, ',' order by card_slug) from card_profiles where email='race@example.invalid')")
   [[ "$got" == "1/race-buyer,race-buyer-2" ]] || { echo "FAIL: race gave $got"; exit 1; }
-  echo "card intake -> client race: PASS ($got from 12 concurrent calls)"; exit 0
+  # the founder corrects a lead's email while that lead's old address is being built: the corrected contact is not this buyer
+  psqlx -d real >/dev/null <<SQL
+insert into contacts (founder_id, first_name, email, status) values ('$F','Corrected','old@example.invalid','lead');
+insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
+  values ('$F','race_3','cs_race_3','evt_race_3','ready','old@example.invalid',24900,'aud',true);
+insert into card_order_intakes (order_id, founder_id, name, email) select id, founder_id, 'Old Address', 'old@example.invalid' from card_orders where reference = 'race_3';
+SQL
+  psqlx -d real -c "begin; update contacts set email = 'new@example.invalid' where email = 'old@example.invalid'; select pg_sleep(3); commit" >/dev/null & edit=$!
+  sleep 1
+  psqlx -d real -tAc "set role service_role; select card_slug from card_intake_to_client((select id from card_orders where reference = 'race_3'))" >/dev/null
+  wait "$edit"
+  got2=$(psqlx -d real -tAc "select (select status from contacts where email = 'new@example.invalid') || '/' || (select c.email from card_orders o join contacts c on c.id = o.contact_id where o.reference = 'race_3')")
+  [[ "$got2" == "lead/old@example.invalid" ]] || { echo "FAIL: email correction race gave $got2"; exit 1; }
+  echo "card intake -> client race: PASS ($got from 12 concurrent calls; a corrected email is not linked)"; exit 0
 fi
 [[ "$MODE" == proof ]] && { echo "card intake -> client SQL proof: PASS"; exit 0; }
 
@@ -152,15 +173,23 @@ mutate "staff-card shaped slug allowed"       "s/ or v_slug ~ '^s-\[0-9a-f\]{16}
 mutate "staff-card payment given a card"      "s/if v_order.tier not in ('ready', 'custom') then/if false then/"
 mutate "test payment changes a real contact"  's/elsif v_contact is not null and not v_order.livemode then/elsif false then/'
 mutate "test buyer looks like a sale"         "s/case when v_order.livemode then 'card_order' else 'card_order_test' end/'card_order'/"
-mutate "a fax or licence number taken as the phone" "s/if v_other or v_skip_next then/if false then/"
-mutate "a label on its own line ignored"      "s/if v_other or v_skip_next then/if v_other then/"
-mutate "facsimile not known as a fax"         "s/|facsimile|/|/"
-mutate "a number joined to a word taken"      "s/v_run := regexp_replace(v_piece, '.*, '#', 'g');/v_run := v_piece;/"
+mutate "a number beside any other word taken"  "s/continue when v_skip or v_left ~ '\[^0-9+(): \\\\t.-\]' or/continue when v_skip or/"
+mutate "a label on its own line ignored"      "s/continue when v_skip or/continue when/"
+mutate "a numbered label ignored"             "s/'g')) < 6/'g')) < 1/"
+mutate "a label ending in a colon ignored"    "s/v_piece ~ ':\[\[:space:\]\]\*\\$' or/false or/"
+mutate "a blank line hides the label"         "/continue when btrim(v_piece, E' .t') = '';/d"
+mutate "a New Zealand mobile grouping taken"  "s/ or v_left ~ '^\[^0-9\]\*0\[23478\]\[0-9\]\[^0-9\]'//"
+mutate "a country's local number taken as ours" "s/and not (v_abroad and v_parts\[1\] = '0')//"
+mutate "a phone sharing its piece with an email lost" "s/v_left := regexp_replace(v_piece, .*@.*/v_left := v_piece;/"
 mutate "a phone cut out of a longer number"   "s/(\[0-9\]{4})(\[0-9\]{4})\\$'/([0-9]{4})([0-9]{4})'/"
 mutate "a phone read from the end of another number" "s/'^(\\\\+610?|0)(/'(\\\\+610?|0)(/"
 mutate "pieces joined across lines and slashes" "s/'\[\\\\n\\\\r,;\/|\]+'/'[,;]+'/"
 mutate "the undialled 0 after +61 refused"    "s/+610?|0/+61|0/"
 mutate "1300 numbers not read"                "s/1\[38\]00/1900/"
+mutate "order columns not writable"           "/^grant update (contact_id, card_slug/d"
+mutate "test payments counted as clients"     "s/ and c.source is distinct from 'card_order_test'//"
+mutate "a client with no source not counted"  "s/c.source is distinct from 'card_order_test'/c.source <> 'card_order_test'/"
+mutate "totals callable by anon"              "s/contact_status_counts() from public, anon;/contact_status_counts() from public;/"
 mutate "phone stored longer than the live column" "s/v_phone := public.card_phone_from_details(v_intake.contact_details);/v_phone := v_intake.contact_details;/"
 mutate "phone helper left callable by anon"   "s/card_phone_from_details(text) from public, anon, authenticated;/card_phone_from_details(text) from public;/"
 mutate "buyer's phone written on a real contact" "s/case when v_was is not null and c.phone is not distinct from .* then v_phone else c.phone end,/v_phone,/"

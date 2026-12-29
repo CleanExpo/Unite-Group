@@ -1,6 +1,6 @@
 // src/components/founder/contacts/__tests__/ContactsPageClient.test.tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { ContactsPageClient } from '../ContactsPageClient'
@@ -37,6 +37,23 @@ describe('ContactsPageClient', () => {
     expect(screen.getByText('Prospects: 0')).toBeInTheDocument()
     expect(await screen.findByText(/Testbuyer/)).toBeInTheDocument()
     expect(screen.getAllByText('Test payment, not counted')).toHaveLength(1)
+  })
+
+  it('keeps the newest totals when an older answer arrives last', async () => {
+    const answers: ((client: number) => void)[] = []
+    global.fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') return Promise.resolve({ ok: true })
+      if (url !== '/api/contacts/counts') return Promise.resolve({ ok: true, json: async () => [ONE_CONTACT, { ...ONE_CONTACT, id: 'c2', first_name: 'Kept' }] })
+      return new Promise((resolve) => answers.push((client) => resolve({ ok: true, json: async () => ({ lead: 0, prospect: 0, client }) })))
+    }) as unknown as typeof fetch
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<ContactsPageClient />)
+    await screen.findByText('Jane Doe')
+    fireEvent.click(screen.getAllByRole('button', { name: /delete/i })[0])
+    await waitFor(() => expect(answers).toHaveLength(2))
+    await act(async () => answers[1](1))
+    await act(async () => answers[0](2))
+    expect(screen.getByText('Clients: 1')).toBeInTheDocument()
   })
 
   it('says the totals are not available when they cannot be counted, and still lists the contacts', async () => {

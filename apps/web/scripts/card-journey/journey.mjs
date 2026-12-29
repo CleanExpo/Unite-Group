@@ -134,7 +134,7 @@ try {
   step('the draft is not public')
 
   // the ways it goes wrong in real life
-  expect(await fetch(`${env.APP}/api/cards/intake`, { method: 'POST', headers: { 'content-type': 'application/json', origin: env.APP }, body: '{}' }).then((r) => r.status)).toBeGreaterThanOrEqual(400)
+  expect(await fetch(`${env.APP}/api/cards/intake`, { method: 'POST', headers: { 'content-type': 'application/json', origin: env.APP }, body: '{}' }).then((r) => r.status)).toBe(400)
   if (!REAL) {
     expect((await signedPayment(session, buyer.email)).status).toBe(200)
     step('the same payment event delivered twice was accepted once')

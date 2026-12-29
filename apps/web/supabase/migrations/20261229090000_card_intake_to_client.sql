@@ -27,7 +27,7 @@
 --   failure part-way leaves nothing behind and /api/cron/card-builds tries again.
 -- Server-side only: execute is granted to service_role alone. Nothing here sends a message.
 -- Re-appliable. Rollback: drop function public.card_intake_to_client(uuid), public.card_phone_from_details(text),
---   public.card_slug_from_name(text); then drop the
+--   public.card_slug_from_name(text), public.contact_status_counts(); then drop the
 --   card_orders columns contact_id, card_slug, card_build_alerted_at, card_build_attempted_at. Contacts and drafts already created are ordinary rows.
 
 do $$
@@ -95,47 +95,59 @@ revoke all on function public.card_slug_from_name(text) from public, anon, authe
 grant execute on function public.card_slug_from_name(text) to service_role;
 
 -- The phone in a buyer's free-text contact details, or null. A blank is seen and filled in; a wrong number is not, so nothing is
--- guessed: the text is cut at line ends, commas, semicolons, slashes and bars, and a piece counts only when all of its digits together
--- are one Australian number (+61 or 0 then nine digits, or 1300/1800 then six). A number run into a postcode, an ABN, an overseas
--- number or a second phone is none of those. A piece that names a fax, licence or reference number is skipped, and so is the piece after
--- it when the label stands alone. Always written the same way, at most 16 characters: production's contacts.phone holds 20.
+-- guessed. The text is cut at line ends, commas, semicolons, slashes and bars. A piece counts only when, once emails and a short list
+-- of ordinary phone words are taken out, nothing is left but one Australian number: +61 or 0 then nine digits, or 1300/1800 then six.
+-- Any other word (fax, licence, a name, a country) or a second number leaves it out. The piece after a label standing alone is left out
+-- too. 0 and two more digits written as a group (021 123 4567) is how New Zealand mobiles look, not Australian numbers; and where the
+-- text names a country whose local numbers look like ours, only +61, 1300 and 1800 count.
+-- Always written the same way, at most 16 characters: production's contacts.phone holds 20.
 create or replace function public.card_phone_from_details(p_details text) returns text
 language plpgsql immutable set search_path = public, pg_temp as $$
 declare
   v_piece text;
-  v_run text;
+  v_left text;
   v_digits text;
   v_parts text[];
-  v_other boolean;
+  v_abroad boolean := coalesce(p_details, '') ~* '\m(nz|new zealand|aotearoa|france|french|overseas)\M';
+  v_skip boolean;
   v_skip_next boolean := false;
 begin
   for v_piece in select t.piece from regexp_split_to_table(coalesce(p_details, ''), '[\n\r,;/|]+') with ordinality as t(piece, n) order by t.n loop
-    v_other := v_piece ~* '\m(fax|facsimile|f\M|licen[cs]e|lic\M|qbcc|abn|acn|a\.b\.n|a\.c\.n|ref\M|reference|invoice|account|acct|bsb|member|policy)';
-    if v_other or v_skip_next then
-      v_skip_next := v_other and v_piece !~ '[0-9]';
-      continue;
+    continue when btrim(v_piece, E' \t') = '';
+    v_skip := v_skip_next;
+    v_left := regexp_replace(v_piece, '[^[:space:]]+@[^[:space:]]+', ' ', 'g');
+    v_left := regexp_replace(v_left, '\m(phone|ph|telephone|tel|mobile|mob|cell|office|work|direct|call|text|sms|me|on|at|any|time|my|number|no|p|m|t)\M', ' ', 'gi');
+    -- a label with no whole number of its own ("Fax 1:", "Licence") speaks for the next piece
+    v_skip_next := v_left ~ '[[:alpha:]]' and length(regexp_replace(v_piece, '[^0-9]', '', 'g')) < 6
+      and (v_piece ~ ':[[:space:]]*$' or v_piece ~* '\m(fax|facsimile|f\M|licen[cs]e|lic\M|qbcc|abn|acn|a\.b\.n|a\.c\.n|ref\M|reference|invoice|account|acct|bsb|member|policy)');
+    continue when v_skip or v_left ~ '[^0-9+(): \t.-]' or v_left ~ '^[^0-9]*0[23478][0-9][^0-9]';
+    v_digits := regexp_replace(v_left, '[^0-9+]', '', 'g');
+    v_parts := regexp_match(v_digits, '^(\+610?|0)([23478])([0-9]{4})([0-9]{4})$');
+    if v_parts is not null and not (v_abroad and v_parts[1] = '0') then
+      if v_parts[2] = '4' then  -- a mobile: 0491 570 006
+        return case when v_parts[1] = '0' then '0' else '+61 ' end || '4' || left(v_parts[3], 2) || ' ' || right(v_parts[3], 2) || left(v_parts[4], 1) || ' ' || right(v_parts[4], 3);
+      end if;
+      return case when v_parts[1] = '0' then '0' else '+61 ' end || v_parts[2] || ' ' || v_parts[3] || ' ' || v_parts[4];
     end if;
-    -- words, and anything joined to one, are separators too
-    v_run := regexp_replace(v_piece, '[[:alnum:]]*[[:alpha:]][[:alnum:]]*', '#', 'g');
-    for v_run in select t.piece from regexp_split_to_table(v_run, '[^0-9+() \t.-]+') with ordinality as t(piece, n) order by t.n loop
-      v_digits := regexp_replace(v_run, '[^0-9+]', '', 'g');
-      v_parts := regexp_match(v_digits, '^(\+610?|0)([23478])([0-9]{4})([0-9]{4})$');
-      if v_parts is not null then
-        if v_parts[2] = '4' then  -- a mobile: 0491 570 006
-          return case when v_parts[1] = '0' then '0' else '+61 ' end || '4' || left(v_parts[3], 2) || ' ' || right(v_parts[3], 2) || left(v_parts[4], 1) || ' ' || right(v_parts[4], 3);
-        end if;
-        return case when v_parts[1] = '0' then '0' else '+61 ' end || v_parts[2] || ' ' || v_parts[3] || ' ' || v_parts[4];
-      end if;
-      v_parts := regexp_match(v_digits, '^(1[38]00)([0-9]{3})([0-9]{3})$');
-      if v_parts is not null then
-        return array_to_string(v_parts, ' ');
-      end if;
-    end loop;
+    v_parts := regexp_match(v_digits, '^(1[38]00)([0-9]{3})([0-9]{3})$');
+    if v_parts is not null then
+      return array_to_string(v_parts, ' ');
+    end if;
   end loop;
   return null;
 end $$;
 revoke all on function public.card_phone_from_details(text) from public, anon, authenticated;
 grant execute on function public.card_phone_from_details(text) to service_role;
+
+-- The founder's leads, prospects and clients, counted in one statement so nobody is seen in two statuses. Test payments are left out.
+-- Runs as the caller: row level security applies as well as the founder check.
+create or replace function public.contact_status_counts() returns table (lead bigint, prospect bigint, client bigint)
+language sql stable set search_path = public, pg_temp as $$
+  select count(*) filter (where c.status = 'lead'), count(*) filter (where c.status = 'prospect'), count(*) filter (where c.status = 'client')
+  from public.contacts c where c.founder_id = auth.uid() and c.source is distinct from 'card_order_test'
+$$;
+revoke all on function public.contact_status_counts() from public, anon;
+grant execute on function public.contact_status_counts() to authenticated;
 
 create or replace function public.card_intake_to_client(p_order_id uuid)
 returns table (contact_id uuid, card_slug text, created boolean)
@@ -198,7 +210,8 @@ begin
   select c.id, c.metadata->'card_provisional' into v_contact, v_was from public.contacts c
     where c.founder_id = v_order.founder_id and lower(btrim(c.email)) = lower(btrim(v_intake.email))  -- contacts.email is free TEXT
     order by c.created_at, c.id
-    limit 1;
+    limit 1
+    for update;  -- waits for an edit in progress, then checks the email again: a corrected address is no longer this buyer
 
   if v_contact is not null and not v_verified then
     v_contact := null;  -- never changed, never linked: the founder resolves it

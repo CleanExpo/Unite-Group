@@ -16,7 +16,9 @@ JWT=card-journey-local-secret-not-a-real-secret-001
 FOUNDER=00000000-0000-4000-8000-00000000000a; FOUNDER_EMAIL=founder@card-journey.invalid; FOUNDER_PASSWORD=card-journey-local-only
 
 stop_pid() { [[ -f "$RUN/$1.pid" ]] && kill "$(cat "$RUN/$1.pid")" 2>/dev/null || true; rm -f "$RUN/$1.pid"; }
-down() { stop_pid app; stop_pid gateway; docker rm -f "$REST" "$AUTH" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
+# the container names are shared by the whole computer, so a copy started from another CARD_JOURNEY_DIR is refused, never removed
+mine() { local o; o=$(docker inspect -f '{{index .Config.Labels "card-journey.run"}}' "$DB" 2>/dev/null) || return 0; [[ "$o" == "$RUN" ]] || { echo "a card-journey copy from '$o' is running; stop it from there" >&2; exit 1; }; }
+down() { mine; stop_pid app; stop_pid gateway; docker rm -f "$REST" "$AUTH" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
 psqlc() { docker exec -i -e PGPASSWORD=postgres "$DB" psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -q "$@"; }
 wait_for() { for _ in $(seq "$2"); do curl -sf -o /dev/null "$1" && return 0; sleep 1; done; echo "no answer from $1" >&2; return 1; }
 token() { node -e '
@@ -26,7 +28,7 @@ console.log(h+"."+c.createHmac("sha256",process.argv[2]).update(h).digest("base6
 
 database() {
   docker network create "$NET" >/dev/null
-  docker run -d --name "$DB" --network "$NET" -p "127.0.0.1:$DB_PORT:5432" -e POSTGRES_PASSWORD=postgres supabase/postgres:15.8.1.085 >/dev/null
+  docker run -d --name "$DB" --label "card-journey.run=$RUN" --network "$NET" -p "127.0.0.1:$DB_PORT:5432" -e POSTGRES_PASSWORD=postgres supabase/postgres:15.8.1.085 >/dev/null
   # the image restarts once while it sets itself up, so wait for it to stay up
   local ok=0; for _ in $(seq 90); do if psqlc -U postgres -d postgres -c 'select 1' >/dev/null 2>&1; then ok=$((ok+1)); [[ $ok -ge 4 ]] && break; else ok=0; fi; sleep 1; done
   psqlc -U supabase_admin -d postgres -c "alter role authenticator password 'postgres'; alter role supabase_auth_admin password 'postgres'"

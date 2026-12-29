@@ -45,6 +45,13 @@ describe('ContactDetailClient', () => {
     expect(screen.getByText('vip')).toBeInTheDocument()
   })
 
+  it.each([['card_order_test', 1], ['card_order', 0], [null, 0]])('labels a contact whose source is %s as a test payment %i time(s)', async (source, times) => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({ ...mockContact, source }) })
+    render(<ContactDetailClient id="c1" />)
+    expect(await screen.findByText('Jane Smith')).toBeInTheDocument()
+    expect(screen.queryAllByText('Test payment, not counted')).toHaveLength(times)
+  })
+
   it('shows a not-found state on 404 (e.g. another account’s contact)', async () => {
     mockFetch.mockResolvedValueOnce({ ok: false, status: 404, json: async () => ({ error: 'Contact not found' }) })
     render(<ContactDetailClient id="missing" />)

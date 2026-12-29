@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
+import { isTestContact } from '@/lib/card/test-contact'
 import type { Contact } from '@/types/database'
 import { ContactFormModal } from './ContactFormModal'
 
@@ -192,6 +193,7 @@ export function ContactDetailClient({ id }: ContactDetailClientProps) {
           >
             {status}
           </span>
+          {isTestContact(contact) && <span className="text-xs text-(--color-text-muted)">Test payment, not counted</span>}
         </div>
         <div className="flex items-center gap-2">
           <button

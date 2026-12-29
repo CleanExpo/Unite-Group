@@ -27,6 +27,8 @@ function queryResult(data: unknown = [], count: number | null = 0) {
     select: vi.fn(() => chain),
     eq: vi.fn(() => chain),
     in: vi.fn(() => chain),
+    // counts only through the filter that leaves test payments out
+    or: vi.fn((filter: string) => queryResult(data, filter === 'source.is.null,source.neq.card_order_test' ? 7 : count)),
     order: vi.fn(() => chain),
     limit: vi.fn(() => chain),
     maybeSingle: vi.fn(() => Promise.resolve({ data: state.businessRecord, error: null })),
@@ -40,6 +42,8 @@ vi.mock('@/lib/supabase/service', () => ({
   createServiceClient: () => ({
     from: (table: string) => table === 'businesses'
       ? queryResult()
+      : table === 'contacts'
+        ? queryResult([], 8)
       : table === 'nexus_pages'
         ? queryResult([])
         : table === 'credentials_vault'
@@ -72,6 +76,12 @@ describe('business hub Xero status', () => {
 
     expect(screen.getByText('Connected')).toBeInTheDocument()
     expect(loadXeroTokens).toHaveBeenCalledWith('founder-id', 'dr')
+  })
+
+  it('leaves test payments out of the contact count', async () => {
+    loadXeroTokens.mockResolvedValue(null)
+    render(await BusinessHubPage({ params: Promise.resolve({ businessKey: 'dr' }) }))
+    expect(screen.getByText('Contacts').parentElement).toHaveTextContent('Contacts7')
   })
 
   it('does not attempt Xero loading when the founder has no matching business record', async () => {
