@@ -26,7 +26,8 @@
 -- Idempotent: the order carries contact_id and card_slug once built; a repeat call returns them and writes nothing. One transaction, so a
 --   failure part-way leaves nothing behind and /api/cron/card-builds tries again.
 -- Server-side only: execute is granted to service_role alone. Nothing here sends a message.
--- Re-appliable. Rollback: drop function public.card_intake_to_client(uuid), public.card_slug_from_name(text); then drop the
+-- Re-appliable. Rollback: drop function public.card_intake_to_client(uuid), public.card_phone_from_details(text),
+--   public.card_slug_from_name(text); then drop the
 --   card_orders columns contact_id, card_slug, card_build_alerted_at, card_build_attempted_at. Contacts and drafts already created are ordinary rows.
 
 do $$
@@ -93,6 +94,49 @@ end $$;
 revoke all on function public.card_slug_from_name(text) from public, anon, authenticated;
 grant execute on function public.card_slug_from_name(text) to service_role;
 
+-- The phone in a buyer's free-text contact details, or null. A blank is seen and filled in; a wrong number is not, so nothing is
+-- guessed: the text is cut at line ends, commas, semicolons, slashes and bars, and a piece counts only when all of its digits together
+-- are one Australian number (+61 or 0 then nine digits, or 1300/1800 then six). A number run into a postcode, an ABN, an overseas
+-- number or a second phone is none of those. A piece that names a fax, licence or reference number is skipped, and so is the piece after
+-- it when the label stands alone. Always written the same way, at most 16 characters: production's contacts.phone holds 20.
+create or replace function public.card_phone_from_details(p_details text) returns text
+language plpgsql immutable set search_path = public, pg_temp as $$
+declare
+  v_piece text;
+  v_run text;
+  v_digits text;
+  v_parts text[];
+  v_other boolean;
+  v_skip_next boolean := false;
+begin
+  for v_piece in select t.piece from regexp_split_to_table(coalesce(p_details, ''), '[\n\r,;/|]+') with ordinality as t(piece, n) order by t.n loop
+    v_other := v_piece ~* '\m(fax|facsimile|f\M|licen[cs]e|lic\M|qbcc|abn|acn|a\.b\.n|a\.c\.n|ref\M|reference|invoice|account|acct|bsb|member|policy)';
+    if v_other or v_skip_next then
+      v_skip_next := v_other and v_piece !~ '[0-9]';
+      continue;
+    end if;
+    -- words, and anything joined to one, are separators too
+    v_run := regexp_replace(v_piece, '[[:alnum:]]*[[:alpha:]][[:alnum:]]*', '#', 'g');
+    for v_run in select t.piece from regexp_split_to_table(v_run, '[^0-9+() \t.-]+') with ordinality as t(piece, n) order by t.n loop
+      v_digits := regexp_replace(v_run, '[^0-9+]', '', 'g');
+      v_parts := regexp_match(v_digits, '^(\+610?|0)([23478])([0-9]{4})([0-9]{4})$');
+      if v_parts is not null then
+        if v_parts[2] = '4' then  -- a mobile: 0491 570 006
+          return case when v_parts[1] = '0' then '0' else '+61 ' end || '4' || left(v_parts[3], 2) || ' ' || right(v_parts[3], 2) || left(v_parts[4], 1) || ' ' || right(v_parts[4], 3);
+        end if;
+        return case when v_parts[1] = '0' then '0' else '+61 ' end || v_parts[2] || ' ' || v_parts[3] || ' ' || v_parts[4];
+      end if;
+      v_parts := regexp_match(v_digits, '^(1[38]00)([0-9]{3})([0-9]{3})$');
+      if v_parts is not null then
+        return array_to_string(v_parts, ' ');
+      end if;
+    end loop;
+  end loop;
+  return null;
+end $$;
+revoke all on function public.card_phone_from_details(text) from public, anon, authenticated;
+grant execute on function public.card_phone_from_details(text) to service_role;
+
 create or replace function public.card_intake_to_client(p_order_id uuid)
 returns table (contact_id uuid, card_slug text, created boolean)
 language plpgsql set search_path = public, pg_temp as $$
@@ -110,11 +154,6 @@ declare
   v_first text;
   v_last text;
   v_phone text;
-  v_details text;
-  -- one complete Australian number: +61 or 0, an area or mobile digit, then eight more; or 1300/1800 and six more. Up to three
-  -- spaces, dots, brackets or hyphens may sit between digits. It never starts or ends inside a longer run of digits,
-  -- and a bracketed (0) counts only after +61, because it follows a country code.
-  c_phone constant text := '(?:(?:\+61[\s.()-]{0,3}0?[\s.()-]{0,3}|(?<![0-9(])(?!\(0\))\(?0[\s.()-]{0,3})[23478](?:[\s.()-]{0,3}[0-9]){8}|(?<![0-9])1[38]00(?:[\s.()-]{0,3}[0-9]){6})(?![0-9])';
 begin
   select * into v_order from public.card_orders o where o.id = p_order_id;
   if not found then
@@ -152,21 +191,7 @@ begin
     v_slug := v_base || '-' || v_n;
   end loop;
 
-  -- The first complete Australian phone number in the buyer's free-text contact details. Fax numbers, ABNs, ACNs and licence numbers are
-  -- taken out first, and a postcode or second number after it is left behind. Any other shape, an overseas number included, leaves
-  -- the phone blank: a blank is seen and filled in, a wrong number is not. The full text stays on the order.
-  v_details := regexp_replace(coalesce(v_intake.contact_details, ''), '\m(?:fax|f)\M[^0-9+(]{0,12}' || c_phone, ' # ', 'gi');
-  v_details := regexp_replace(v_details, '\+(?!61)[^\n\r,;|A-Za-z]*', ' # ', 'g');  -- an overseas number, whole, before its tail can look local
-  v_details := regexp_replace(v_details, '\ma\.?b\.?n\M[^0-9]{0,12}[0-9](?:[\s.-]?[0-9]){10}(?![0-9])', ' # ', 'gi');
-  v_details := regexp_replace(v_details, '\ma\.?c\.?n\M[^0-9]{0,12}[0-9](?:[\s.-]?[0-9]){8}(?![0-9])', ' # ', 'gi');
-  v_details := regexp_replace(v_details, '(?<![0-9+])[0-9]{2} [0-9]{3} [0-9]{3} [0-9]{3}(?![0-9])', ' # ', 'g');  -- an ABN with no label
-  v_details := regexp_replace(v_details, '\m(?:licen[cs]e|lic|qbcc)\M[^0-9+]{0,8}[0-9][0-9-]*', ' # ', 'gi');
-  v_phone := substring(v_details from c_phone);
-  v_phone := regexp_replace(v_phone, '^\+61[\s.()-]*0?[\s.()-]*', '+61 ');  -- the 0 in +61 (0) is not dialled
-  v_phone := btrim(regexp_replace(v_phone, '[\s.]+', ' ', 'g'));
-  if length(v_phone) > 20 then
-    v_phone := regexp_replace(v_phone, '[^0-9+]', '', 'g');  -- production's contacts.phone holds 20 characters
-  end if;
+  v_phone := public.card_phone_from_details(v_intake.contact_details);
 
   -- The intake email is typed by whoever holds the order link, so on its own it could name someone else's contact.
   v_verified := v_order.customer_email is not null and lower(btrim(v_order.customer_email)) = lower(btrim(v_intake.email));

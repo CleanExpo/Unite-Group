@@ -236,6 +236,8 @@ begin
   exception when insufficient_privilege then null; end;
   begin perform card_slug_from_name('x'); raise exception 'anon executed the slug helper';
   exception when insufficient_privilege then null; end;
+  begin perform card_phone_from_details('x'); raise exception 'anon executed the phone helper';
+  exception when insufficient_privilege then null; end;
   assert (select count(*) from contacts) = 0, 'anon must read no contacts';
   assert (select count(*) from card_profiles) = 0, 'anon must read no draft profile';
   begin perform 1 from card_orders; raise exception 'anon read card_orders';
@@ -323,7 +325,7 @@ begin
 
   select * into r from card_intake_to_client(ord_id('t_4'));
   assert r.card_slug = 's-0123456789abcdef-2', 'a staff-card shaped slug would be unreadable at /c/, got ' || r.card_slug;
-  assert (select phone from card_profiles where card_slug = r.card_slug) = '(02) 5550 1234', 'a bracketed area code is kept';
+  assert (select phone from card_profiles where card_slug = r.card_slug) = '02 5550 1234', 'a bracketed area code is read';
 
   select * into r from card_intake_to_client(ord_id('t_7'));
   select * into c from contacts where email = 'holder@example.invalid';
@@ -347,45 +349,64 @@ begin
   assert r3.contact_id = r.contact_id and c.first_name = 'Right' and c.phone = '+61 2 5550 1234' and not (c.metadata ? 'card_email_unconfirmed'),
     'a confirmed purchase settles the unconfirmed client';
 
-  -- production's contacts.phone is varchar(20): a longer, spaced-out number is stored without its spacing, never refused
+  -- production's contacts.phone is varchar(20): a spaced-out number is stored in the usual form, never refused
   select * into r from card_intake_to_client(ord_id('t_12'));
-  assert (select phone from contacts where id = r.contact_id) = '+61491570006', 'a widely spaced phone fits the live column';
+  assert (select phone from contacts where id = r.contact_id) = '+61 491 570 006', 'a widely spaced phone fits the live column';
 
   begin perform card_intake_to_client(ord_id('t_5')); raise exception 'staff-card payment accepted';
   exception when sqlstate '22023' then null; end;
 end $$;
--- 9. the phone picked out of free text is one whole number or nothing: never an ABN, a fax, a postcode's digits or two numbers joined
+-- 9. the phone in free text is one whole Australian number standing on its own, or nothing: never an ABN, a fax, a postcode's digits or two numbers joined
 reset role;
 create temp table fp (n int generated always as identity, details text, want text);
 insert into fp (details, want) values
   ('ABN 51 000 000 001, call 0491 570 006', '0491 570 006'),
-  ('ABN 51 041 234 567 0491 570 006', '0491 570 006'),
+  ('QBCC 1234567, 0491 570 006', '0491 570 006'),
+  ('QBCC licence 0412345678, 1300 000 000', '1300 000 000'),
+  ('Brisbane QLD 4000, 0491 570 006', '0491 570 006'),
+  ('4000 QLD 0491 570 006', '0491 570 006'),
+  (E'02 5550 1234\n0491 570 006', '02 5550 1234'),
+  (E'Alice Springs NT 0870\n02 5550 1234', '02 5550 1234'),
+  ('Fax: 02 5550 1234, mobile 0491 570 006', '0491 570 006'),
+  ('Facsimile: 02 5550 1234, Mobile 0491 570 006', '0491 570 006'),
+  ('02 5550 1234 (fax), 0491 570 006', '0491 570 006'),
+  (E'Fax:\n02 5550 1234\n0491 570 006', '0491 570 006'),
+  ('Ph 02 5550 1234, fax 02 5550 9999', '02 5550 1234'),
+  ('(02) 5550 1234', '02 5550 1234'),
+  ('(0491 570 006)', '0491 570 006'),
+  ('0491.570.006', '0491 570 006'),
+  ('0491-570-006.', '0491 570 006'),
+  ('0491570006', '0491 570 006'),
+  ('+61 (0)491 570 006', '+61 491 570 006'),
+  ('+61491570006', '+61 491 570 006'),
+  ('(+61) 2 5550 1234', '+61 2 5550 1234'),
+  ('1800 000 000', '1800 000 000'),
+  ('+64 21 555 1234 / +61 491 570 006', '+61 491 570 006'),
+  ('+33 04 12 34 56 78 / 0491 570 006', '0491 570 006'),
+  (E'+33 (0)4 12 34 56 78\n0491 570 006', '0491 570 006'),
+  ('Paris +33 1 2345 6789; Brisbane (02) 5550 1234', '02 5550 1234'),
+  ('ABN 51 041 234 567 0491 570 006', null),
   ('51 041 234 567 8 Sample St', null),
   ('ABN: 51041234567', null),
   ('ACN 041 234 567 8 Sample St', null),
   ('A.C.N. 041 234 567 8 Sample St', null),
-  ('0491 570 006 4000', '0491 570 006'),
-  ('Brisbane QLD 4000 0491 570 006', '0491 570 006'),
-  ('0491 570 006  02 5550 1234', '0491 570 006'),
-  (E'02 5550 1234\n0491 570 006', '02 5550 1234'),
-  ('Fax 02 5550 1234, mobile 0491 570 006', '0491 570 006'),
+  ('0491 570 006 4000', null),
+  ('0491 570 006  02 5550 1234', null),
+  ('0870 02 5550 1234', null),
   ('Fax: (02) 5550 1234', null),
-  ('QBCC licence 0412345678, 1300 000 000', '1300 000 000'),
-  ('0491.570.006', '0491 570 006'),
-  ('0491-570-006', '0491-570-006'),
-  ('+61 (0)491 570 006', '+61 491 570 006'),
-  ('+61491570006', '+61 491570006'),
+  ('F 02 5550 1234', null),
+  ('02 5550 1234 fax', null),
+  ('Licence 0412345678', null),
+  ('AB0412345678', null),
+  ('0412345678A', null),
   ('04915700061', null),
+  ('0491 570 00', null),
   ('+1 212 555 0100', null),
   ('+33 (0)4 12 34 56 78', null),
   ('+33 04 12 34 56 78', null),
   ('33 (0)4 12 34 56 78', null),
   ('0011 33 (0)4 12 34 56 78', null),
-  ('+33 (0)4 12 34 56 78, 0491 570 006', '0491 570 006'),
-  (E'+33 (0)4 12 34 56 78\n0491 570 006', '0491 570 006'),
-  ('+33 04 12 34 56 78 mobile 0491 570 006', '0491 570 006'),
-  ('0491 570 006, +33 04 12 34 56 78', '0491 570 006'),
-  ('Paris +33 1 2345 6789; Brisbane (02) 5550 1234', '(02) 5550 1234'),
+  ('0011 33 04 12 34 56 78', null),
   ('sample@example.invalid', null);
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
   select :A, 'p_' || n, 'cs_p_' || n, 'evt_p_' || n, 'ready', 'p' || n || '@example.invalid', 24900, 'aud', true from fp;

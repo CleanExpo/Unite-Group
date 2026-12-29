@@ -28,20 +28,22 @@ function fetchWithDelete(del: { ok: boolean; status?: number } | Error) {
 }
 
 describe('ContactsPageClient', () => {
-  it('shows a test-payment contact with a label and never counts it, then counts it once after a real purchase', async () => {
-    const real = { ...ONE_CONTACT, id: 'c2', first_name: 'Real', status: 'client', source: 'card_order' }
+  it('takes its totals from the count of every contact, not from the page listed, and labels a test payment', async () => {
     const test = { ...ONE_CONTACT, id: 'c3', first_name: 'Testbuyer', status: 'client', source: 'card_order_test' }
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ contacts: [real, test] }) })
-    const { unmount } = render(<ContactsPageClient />)
-    expect(await screen.findByText('Clients: 1')).toBeInTheDocument()
-    expect(screen.getByText(/Testbuyer/)).toBeInTheDocument()
-    expect(screen.getAllByText('Test payment, not counted')).toHaveLength(1)
-    unmount()
-
-    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ contacts: [real, { ...test, source: 'card_order' }] }) })
+    global.fetch = vi.fn(async (url: string) => ({ ok: true, json: async () => (url === '/api/contacts/counts' ? { lead: 4, prospect: 0, client: 140 } : [{ ...test, id: 'c2', first_name: 'Real', source: 'card_order' }, test]) })) as unknown as typeof fetch
     render(<ContactsPageClient />)
-    expect(await screen.findByText('Clients: 2')).toBeInTheDocument()
-    expect(screen.queryByText('Test payment, not counted')).toBeNull()
+    expect(await screen.findByText('Clients: 140')).toBeInTheDocument()
+    expect(screen.getByText('Leads: 4')).toBeInTheDocument()
+    expect(screen.getByText('Prospects: 0')).toBeInTheDocument()
+    expect(await screen.findByText(/Testbuyer/)).toBeInTheDocument()
+    expect(screen.getAllByText('Test payment, not counted')).toHaveLength(1)
+  })
+
+  it('says the totals are not available when they cannot be counted, and still lists the contacts', async () => {
+    global.fetch = vi.fn(async (url: string) => (url === '/api/contacts/counts' ? { ok: false, status: 500 } : { ok: true, json: async () => [ONE_CONTACT] })) as unknown as typeof fetch
+    render(<ContactsPageClient />)
+    expect(await screen.findByText('Clients: not available')).toBeInTheDocument()
+    expect(screen.getByText('Jane Doe')).toBeInTheDocument()
   })
 
   it('renders the legitimate empty state when the fetch SUCCEEDS but returns no contacts', async () => {

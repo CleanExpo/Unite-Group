@@ -121,7 +121,7 @@ try {
   await order.getByRole('link', { name: 'Contact' }).click()
   await expect(f.getByText(buyer.email).first()).toBeVisible({ timeout: 30_000 })
   await shot(f, '7-crm-client')
-  await f.getByRole('link', { name: 'Open draft card' }).click()
+  await f.getByRole('link', { name: 'Open card' }).click()
   await f.waitForURL(/\/founder\/card-orders\/[a-z0-9-]+$/, { timeout: 20_000 })
   const draft = f.locator('[data-card-draft]') // the client page also has the buyer's name as a heading, so look inside the card
   await expect(draft.getByRole('heading', { name: buyer.name })).toBeVisible({ timeout: 20_000 })

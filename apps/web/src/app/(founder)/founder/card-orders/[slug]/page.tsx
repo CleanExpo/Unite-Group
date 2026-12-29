@@ -11,8 +11,8 @@ import styles from '../card-orders.module.css'
 export const dynamic = 'force-dynamic'
 
 export const metadata = noIndexPageMetadata({
-  title: 'Draft card | Unite Group',
-  description: 'Private founder workspace: Draft card.',
+  title: 'Card preview | Unite Group',
+  description: 'Private founder workspace: Card preview.',
   canonical: null,
 })
 

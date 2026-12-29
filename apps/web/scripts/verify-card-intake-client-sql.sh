@@ -152,18 +152,18 @@ mutate "staff-card shaped slug allowed"       "s/ or v_slug ~ '^s-\[0-9a-f\]{16}
 mutate "staff-card payment given a card"      "s/if v_order.tier not in ('ready', 'custom') then/if false then/"
 mutate "test payment changes a real contact"  's/elsif v_contact is not null and not v_order.livemode then/elsif false then/'
 mutate "test buyer looks like a sale"         "s/case when v_order.livemode then 'card_order' else 'card_order_test' end/'card_order'/"
-mutate "an ABN read as a phone"               '/\\ma\\.?b\\.?n/d; /an ABN with no label/d'
-mutate "an unlabelled ABN read as a phone"    '/an ABN with no label/d'
-mutate "an ACN read as a phone"               '/\\ma\\.?c\\.?n/d'
-mutate "a fax number taken as the phone"      '/(?:fax|f)/d'
-mutate "a licence number taken as the phone"  '/(?:licen\[cs\]e/d'
-mutate "an overseas number read as a local one" '/before its tail can look local/d'
-mutate "a bracketed (0) after another country code read as local" 's/(?!\\(0\\))//'
-mutate "a phone cut out of a longer number"   "s/)(?!\[0-9\])';/)';/"
-mutate "a number joined to the one after it"  "s/{8}|/{8,14}|/"
-mutate "the undialled 0 kept after +61"       '/is not dialled/d'
+mutate "a fax or licence number taken as the phone" "s/if v_other or v_skip_next then/if false then/"
+mutate "a label on its own line ignored"      "s/if v_other or v_skip_next then/if v_other then/"
+mutate "facsimile not known as a fax"         "s/|facsimile|/|/"
+mutate "a number joined to a word taken"      "s/v_run := regexp_replace(v_piece, '.*, '#', 'g');/v_run := v_piece;/"
+mutate "a phone cut out of a longer number"   "s/(\[0-9\]{4})(\[0-9\]{4})\\$'/([0-9]{4})([0-9]{4})'/"
+mutate "a phone read from the end of another number" "s/'^(\\\\+610?|0)(/'(\\\\+610?|0)(/"
+mutate "pieces joined across lines and slashes" "s/'\[\\\\n\\\\r,;\/|\]+'/'[,;]+'/"
+mutate "the undialled 0 after +61 refused"    "s/+610?|0/+61|0/"
+mutate "1300 numbers not read"                "s/1\[38\]00/1900/"
+mutate "phone stored longer than the live column" "s/v_phone := public.card_phone_from_details(v_intake.contact_details);/v_phone := v_intake.contact_details;/"
+mutate "phone helper left callable by anon"   "s/card_phone_from_details(text) from public, anon, authenticated;/card_phone_from_details(text) from public;/"
 mutate "buyer's phone written on a real contact" "s/case when v_was is not null and c.phone is not distinct from .* then v_phone else c.phone end,/v_phone,/"
-mutate "long phone sent to the live column as typed" "s/if length(v_phone) > 20 then/if false then/"
 mutate "new client saved without a phone"     's/btrim(v_intake.email), v_phone, v_intake.business,/btrim(v_intake.email), null, v_intake.business,/'
 [[ $FAILS -eq 0 ]] || exit 1
 echo "card intake -> client SQL mutants: ALL RED"

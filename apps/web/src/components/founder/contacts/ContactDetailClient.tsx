@@ -225,7 +225,7 @@ export function ContactDetailClient({ id }: ContactDetailClientProps) {
 
       {cardSlug && (
         <Link href={`/founder/card-orders/${cardSlug}`} className="inline-block text-[13px] text-[#15803d] underline">
-          Open draft card
+          Open card
         </Link>
       )}
 

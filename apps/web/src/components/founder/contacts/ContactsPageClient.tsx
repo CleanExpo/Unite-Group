@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Users } from 'lucide-react'
 import type { Contact } from '@/types/database'
-import { isTestContact } from '@/lib/card/test-contact'
 import { ContactsTable } from './ContactsTable'
 import { ContactFormModal } from './ContactFormModal'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -13,6 +12,8 @@ const STATUS_OPTIONS = ['all', 'lead', 'prospect', 'client', 'churned', 'archive
 
 export function ContactsPageClient() {
   const [contacts, setContacts] = useState<Contact[]>([])
+  // over every contact, not just the page of them listed below; null when they could not be counted
+  const [stats, setStats] = useState<{ lead: number; prospect: number; client: number } | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -24,8 +25,19 @@ export function ContactsPageClient() {
   const searchId = useId()
   const statusFilterId = useId()
 
+  const fetchCounts = useCallback(async () => {
+    try {
+      const res = await fetch('/api/contacts/counts')
+      const counts = res.ok ? await res.json() : null
+      setStats(typeof counts?.client === 'number' ? counts : null)
+    } catch {
+      setStats(null)
+    }
+  }, [])
+
   const fetchContacts = useCallback(async () => {
     setLoading(true)
+    void fetchCounts()
     try {
       const res = await fetch('/api/contacts')
       if (!res.ok) throw new Error('Failed to load contacts')
@@ -39,7 +51,7 @@ export function ContactsPageClient() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [fetchCounts])
 
   useEffect(() => {
     fetchContacts()
@@ -65,16 +77,6 @@ export function ContactsPageClient() {
     return result
   }, [contacts, statusFilter, search])
 
-  const stats = useMemo(() => {
-    const counts = { lead: 0, prospect: 0, client: 0 }
-    for (const c of contacts) {
-      if (c.status in counts && !isTestContact(c)) {
-        counts[c.status as keyof typeof counts]++
-      }
-    }
-    return counts
-  }, [contacts])
-
   function handleEdit(contact: Contact) {
     setEditingContact(contact)
     setShowModal(true)
@@ -92,6 +94,7 @@ export function ContactsPageClient() {
       const res = await fetch(`/api/contacts/${id}`, { method: 'DELETE' })
       if (res.ok) {
         setContacts((prev) => prev.filter((c) => c.id !== id))
+        void fetchCounts()
       } else {
         // Never present a failed destructive action as success — keep the row, surface the error.
         setDeleteError('Could not delete contact — please try again.')
@@ -180,9 +183,9 @@ export function ContactsPageClient() {
           {/* Summary stat badges */}
           <div className="flex gap-3">
             {([
-              { label: 'Leads', count: stats.lead, colour: '#3b82f6' },
-              { label: 'Prospects', count: stats.prospect, colour: '#f97316' },
-              { label: 'Clients', count: stats.client, colour: '#22c55e' },
+              { label: 'Leads', count: stats?.lead, colour: '#3b82f6' },
+              { label: 'Prospects', count: stats?.prospect, colour: '#f97316' },
+              { label: 'Clients', count: stats?.client, colour: '#22c55e' },
             ] as const).map(({ label, count, colour }) => (
               <div
                 key={label}
@@ -193,7 +196,7 @@ export function ContactsPageClient() {
                   border: `1px solid ${colour}30`,
                 }}
               >
-                {label}: {count}
+                {label}: {count ?? 'not available'}
               </div>
             ))}
           </div>

@@ -12,7 +12,9 @@ function client(tables: Record<string, { data: unknown; error?: unknown }>) {
       from: vi.fn((t: string) => {
         const answer = async () => ({ error: null, ...tables[t] })
         const chain: Record<string, unknown> = { limit: answer, maybeSingle: answer }
-        for (const m of ['select', 'in', 'order']) chain[m] = () => chain
+        for (const m of ['select', 'order']) chain[m] = () => chain
+        // the published state is read with .in() last; the orders list goes on to .order().limit()
+        chain.in = () => (t === 'card_profiles' ? answer() : chain)
         chain.eq = (...a: unknown[]) => (eqs.push([t, ...a]), chain)
         return chain
       }),
@@ -22,24 +24,40 @@ function client(tables: Record<string, { data: unknown; error?: unknown }>) {
 
 describe('cardOrderState', () => {
   it.each([
-    [{ hasIntake: false, slug: null, contactId: null, retried: true, canBuild: true }, 'awaiting_details'],
-    [{ hasIntake: true, slug: null, contactId: null, retried: true, canBuild: true }, 'building'],
-    [{ hasIntake: true, slug: null, contactId: null, retried: false, canBuild: true }, 'not_retried'],
-    [{ hasIntake: true, slug: null, contactId: null, retried: true, canBuild: false }, 'not_switched_on'],
-    [{ hasIntake: true, slug: 'a', contactId: null, retried: true, canBuild: true }, 'no_client'],
-    [{ hasIntake: true, slug: 'a', contactId: 'c', retried: false, canBuild: true }, 'draft_ready'],
-  ])('%j is %s', (order, state) => expect(cardOrderState(order)).toBe(state))
+    [{ hasIntake: false, card: 'none', retried: true, canBuild: true }, 'awaiting_details'],
+    [{ hasIntake: true, card: 'none', retried: true, canBuild: true }, 'building'],
+    [{ hasIntake: true, card: 'none', retried: false, canBuild: true }, 'not_retried'],
+    [{ hasIntake: true, card: 'none', retried: true, canBuild: false }, 'not_switched_on'],
+    [{ hasIntake: true, card: 'draft', retried: false, canBuild: true }, 'draft_ready'],
+    [{ hasIntake: true, card: 'published', retried: false, canBuild: true }, 'published'],
+    [{ hasIntake: true, card: 'removed', retried: true, canBuild: true }, 'card_removed'],
+  ] as const)('%j is %s', (order, state) => expect(cardOrderState(order)).toBe(state))
 })
 
 describe('loadCardOrders', () => {
   it('shows the intake name over the Stripe name, marks tests, and asks only for this founder', async () => {
     const { db, eqs } = client({
       card_orders: { data: [{ id: 'o', created_at: '2026-12-29T00:00:00Z', tier: 'ready', livemode: false, customer_name: 'CARD HOLDER', contact_id: 'c', card_slug: 's', card_order_intakes: { name: 'Sample Client', business: 'Co' } }] },
+      card_profiles: { data: [{ card_slug: 's', published_at: null }] },
     })
     expect(await loadCardOrders(db, 'founder-1')).toEqual([
-      { id: 'o', paidAt: '2026-12-29T00:00:00Z', name: 'Sample Client', business: 'Co', tier: 'ready', test: true, state: 'draft_ready', contactId: 'c', slug: 's' },
+      { id: 'o', receivedAt: '2026-12-29T00:00:00Z', name: 'Sample Client', business: 'Co', tier: 'ready', test: true, state: 'draft_ready', clientMissing: false, contactId: 'c', slug: 's' },
     ])
     expect(eqs).toContainEqual(['card_orders', 'founder_id', 'founder-1'])
+  })
+
+  it('says a published card is published, a removed one is removed, and names a missing client separately', async () => {
+    const order = (id: string, card_slug: string, contact_id: string | null) => ({ id, created_at: '2026-12-29T00:00:00Z', tier: 'ready', livemode: true, customer_name: null, contact_id, card_slug, card_order_intakes: { name: 'Sample Client', business: null } })
+    const { db } = client({
+      card_orders: { data: [order('1', 'live', 'c'), order('2', 'live-no-client', null), order('3', 'draft-no-client', null), order('4', 'gone', 'c')] },
+      card_profiles: { data: [{ card_slug: 'live', published_at: '2026-12-29T01:00:00Z' }, { card_slug: 'live-no-client', published_at: '2026-12-29T01:00:00Z' }, { card_slug: 'draft-no-client', published_at: null }] },
+    })
+    expect((await loadCardOrders(db, 'f')).map((o) => [o.state, o.clientMissing])).toEqual([['published', false], ['published', true], ['draft_ready', true], ['card_removed', false]])
+  })
+
+  it('throws when the cards cannot be read, so a published card is never called a draft', async () => {
+    const orders = { data: [{ id: 'o', created_at: '2026-12-29T00:00:00Z', tier: 'ready', livemode: true, customer_name: null, contact_id: 'c', card_slug: 's', card_order_intakes: null }] }
+    await expect(loadCardOrders(client({ card_orders: orders, card_profiles: { data: null, error: { code: '57014' } } }).db, 'f')).rejects.toThrow('57014')
   })
 
   it('still lists the orders before the migration adds the two columns', async () => {

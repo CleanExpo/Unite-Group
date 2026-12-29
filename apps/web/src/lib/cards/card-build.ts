@@ -65,6 +65,9 @@ export interface RepairSummary {
   unconfirmed: number
 }
 
+/** The short number the founder sees for an order, the same in the alert and on the Card orders page. */
+export const orderNumber = (id: string) => id.slice(0, 8)
+
 /** Will the scheduled repair pick this order up? The founder's list says so, so both use this one rule. */
 export const repairCovers = (o: { livemode: boolean; createdAt: string }, now = Date.now()) =>
   o.livemode || Date.parse(o.createdAt) >= now - TEST_ORDER_REPAIR_DAYS * DAY_MS
@@ -99,12 +102,11 @@ export async function repairUnbuiltCards(admin: Admin, now = Date.now()): Promis
   }
   const rows = (data ?? []) as unknown as UnbuiltRow[]
   const summary: RepairSummary = { status: 'ok', waiting: rows.length, built: 0, failed: 0, unconfirmed: 0 }
-  if (rows.length > 0) {
-    // Marked before the work, so a run that is cut short still moves on next time. Not fatal: the builds matter more than the order.
-    const { error: markError } = await admin.from('card_orders').update({ card_build_attempted_at: new Date(now).toISOString() }).in('id', rows.map((r) => r.id))
-    if (markError) console.error('[cards/build] could not record the attempt:', markError.code)
-  }
   for (const row of rows) {
+    // Marked one at a time as each is started, so a run that is cut short leaves the orders it never reached at the front of the next
+    // one. Not fatal: the builds matter more than the order.
+    const { error: markError } = await admin.from('card_orders').update({ card_build_attempted_at: new Date().toISOString() }).eq('id', row.id)
+    if (markError) console.error('[cards/build] could not record the attempt:', markError.code)
     const result = await buildCardForOrder(admin, row.id)
     if (result.status === 'built' || (await alreadyBuilt(admin, row.id))) {
       summary.built++
@@ -121,11 +123,11 @@ export async function repairUnbuiltCards(admin: Admin, now = Date.now()): Promis
 
 /**
  * One email per stuck order. The order is claimed first, in one statement that only an order with no card and no earlier alert can
- * pass, so of two runs at once only one sends. A send that fails gives the claim back, and the next run tries again.
+ * pass, so of two runs at once only one sends. A send that fails, or a claim whose answer was lost, gives the claim back, and the next
+ * run tries again. Giving back matches this run's own claim time, so it can never undo another run's.
  */
 async function alertOnce(admin: Admin, order: UnbuiltRow): Promise<void> {
   const claimedAt = new Date().toISOString()
-  let claimed = false
   try {
     const { data, error: claimError } = await admin
       .from('card_orders')
@@ -134,10 +136,9 @@ async function alertOnce(admin: Admin, order: UnbuiltRow): Promise<void> {
       .is('card_build_alerted_at', null)
       .is('card_slug', null)
       .select('id')
-    if (claimError) console.error('[cards/build] could not claim the alert:', claimError.code)
-    claimed = !claimError && (data ?? []).length === 1
-    if (!claimed) return
-    const line = `Order ${order.id} is paid and the buyer's details are stored, but its CRM client and draft card were not there when this was sent. The system keeps trying. See /founder/card-orders for where it is now.`
+    if (claimError) throw new Error(`could not claim it: ${claimError.code || 'no code'}`)
+    if ((data ?? []).length === 0) return
+    const line = `Card order ${orderNumber(order.id)} is paid and the buyer's details are stored, but it had no card linked when it was last checked. The system keeps trying. See /founder/card-orders for where it is now.`
     const id = await sendEmail({
       to: { email: leadAlertEmailTo() },
       from: { email: mailtrapFromEmail(), name: 'Unite-Group orders' },
@@ -150,7 +151,6 @@ async function alertOnce(admin: Admin, order: UnbuiltRow): Promise<void> {
   } catch (err) {
     console.error('[cards/build] alert failed:', err instanceof Error ? err.message : 'unknown error')
   }
-  if (!claimed) return
   try {
     const { error } = await admin.from('card_orders').update({ card_build_alerted_at: null }).eq('id', order.id).eq('card_build_alerted_at', claimedAt)
     if (error) console.error('[cards/build] could not give the alert back:', error.code)

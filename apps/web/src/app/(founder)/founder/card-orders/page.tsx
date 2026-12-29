@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 
 import { CARD_TIERS } from '@/app/cards/order/order-view'
 import { loadCardOrders, type CardOrderState } from '@/lib/card/order-list'
+import { orderNumber } from '@/lib/cards/card-build'
 import { noIndexPageMetadata } from '@/lib/page-metadata'
 import { createClient, getUser } from '@/lib/supabase/server'
 
@@ -21,8 +22,9 @@ const STATE_LABEL: Record<CardOrderState, string> = {
   building: 'Details in, card not made yet. The system keeps trying',
   not_retried: 'Details in, no card. This is an old test order, so it is no longer retried',
   not_switched_on: 'Details in, no card. Making cards is not switched on yet',
-  no_client: 'Draft ready, but no client is linked. The contact was deleted, or someone already has this email and Stripe did not confirm it',
   draft_ready: 'Draft ready',
+  published: 'Published',
+  card_removed: 'A card was made, but it has since been removed',
 }
 
 export default async function CardOrdersPage() {
@@ -44,15 +46,16 @@ export default async function CardOrdersPage() {
                   {o.test ? <span className={styles.test}>Test payment</span> : null}
                 </p>
                 <p className={styles.meta}>
-                  {[o.business, CARD_TIERS.find((t) => t.id === o.tier)?.name ?? o.tier, new Date(o.paidAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Brisbane' })]
+                  {[o.business, CARD_TIERS.find((t) => t.id === o.tier)?.name ?? o.tier, `Received ${new Date(o.receivedAt).toLocaleDateString('en-AU', { timeZone: 'Australia/Brisbane' })}`, `Order ${orderNumber(o.id)}`]
                     .filter(Boolean)
                     .join(' · ')}
                 </p>
                 <p className={styles.meta}>{STATE_LABEL[o.state]}</p>
+                {o.clientMissing ? <p className={styles.meta}>No client is linked. The contact was deleted, or someone already has this email and Stripe did not confirm it</p> : null}
               </div>
               <div className={styles.links}>
                 {o.contactId ? <Link href={`/founder/contacts/${o.contactId}`}>Contact</Link> : null}
-                {o.slug ? <Link href={`/founder/card-orders/${o.slug}`}>Draft card</Link> : null}
+                {o.slug && o.state !== 'card_removed' ? <Link href={`/founder/card-orders/${o.slug}`}>Card</Link> : null}
               </div>
             </li>
           ))}
