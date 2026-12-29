@@ -110,6 +110,10 @@ declare
   v_first text;
   v_last text;
   v_phone text;
+  v_details text;
+  -- one complete Australian number: +61 or 0, an area or mobile digit, then eight more; or 1300/1800 and six more. Up to three
+  -- spaces, dots, brackets or hyphens may sit between digits. It never starts or ends inside a longer run of digits.
+  c_phone constant text := '(?:(?:\+61[\s.()-]{0,3}0?[\s.()-]{0,3}|(?<![0-9])\(?0[\s.()-]{0,3})[23478](?:[\s.()-]{0,3}[0-9]){8}|(?<![0-9])1[38]00(?:[\s.()-]{0,3}[0-9]){6})(?![0-9])';
 begin
   select * into v_order from public.card_orders o where o.id = p_order_id;
   if not found then
@@ -147,12 +151,18 @@ begin
     v_slug := v_base || '-' || v_n;
   end loop;
 
-  -- the first phone-shaped run in the buyer's free-text contact details (starting +, 0, 1300 or 1800, so an ABN is not taken for one), and
-  -- only when it fits the profile's own rule
-  v_phone := btrim(substring(v_intake.contact_details from '(?:\+[0-9]|\(?0|1[38]00)[0-9 ()-]{5,20}[0-9]'));
-  if v_phone !~ '^\+?[0-9 ()-]{6,24}$' or length(regexp_replace(v_phone, '[^0-9]', '', 'g')) not between 8 and 15 then
-    v_phone := null;
-  elsif length(v_phone) > 20 then
+  -- The first complete Australian phone number in the buyer's free-text contact details. Fax numbers, ABNs, ACNs and licence numbers are
+  -- taken out first, and a postcode or second number after it is left behind. Any other shape, an overseas number included, leaves
+  -- the phone blank: a blank is seen and filled in, a wrong number is not. The full text stays on the order.
+  v_details := regexp_replace(coalesce(v_intake.contact_details, ''), '\m(?:fax|f)\M[^0-9+(]{0,12}' || c_phone, ' # ', 'gi');
+  v_details := regexp_replace(v_details, '\ma\.?b\.?n\M[^0-9]{0,12}[0-9](?:[\s.-]?[0-9]){10}(?![0-9])', ' # ', 'gi');
+  v_details := regexp_replace(v_details, '\ma\.?c\.?n\M[^0-9]{0,12}[0-9](?:[\s.-]?[0-9]){8}(?![0-9])', ' # ', 'gi');
+  v_details := regexp_replace(v_details, '(?<![0-9+])[0-9]{2} [0-9]{3} [0-9]{3} [0-9]{3}(?![0-9])', ' # ', 'g');  -- an ABN with no label
+  v_details := regexp_replace(v_details, '\m(?:licen[cs]e|lic|qbcc)\M[^0-9+]{0,8}[0-9][0-9-]*', ' # ', 'gi');
+  v_phone := substring(v_details from c_phone);
+  v_phone := regexp_replace(v_phone, '^\+61[\s.()-]*0?[\s.()-]*', '+61 ');  -- the 0 in +61 (0) is not dialled
+  v_phone := btrim(regexp_replace(v_phone, '[\s.]+', ' ', 'g'));
+  if length(v_phone) > 20 then
     v_phone := regexp_replace(v_phone, '[^0-9+]', '', 'g');  -- production's contacts.phone holds 20 characters
   end if;
 

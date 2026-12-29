@@ -289,7 +289,7 @@ insert into fy values
   ('t_8', 'ready',  false, 'Trial Name', 'corrected@example.invalid', '0491 570 006'),
   ('t_9', 'ready',  true,  'Paid Name', 'corrected@example.invalid', '+61 2 5550 1234'),
   ('t_10', 'ready', true,  'Early Typo', 'settled@example.invalid', '0491 570 006'),
-  ('t_12', 'ready', true,  'Spaced Phone', 'spaced@example.invalid', '+61 (0) 491 - 570 - 006'),
+  ('t_12', 'ready', true,  'Spaced Phone', 'spaced@example.invalid', '+61 4 9 1 5 7 0 0 0 6'),
   ('t_11', 'ready', true,  'Right Name', 'settled@example.invalid', '+61 2 5550 1234'),
   ('t_5', 'extra_business', true, 'Staff Seats', 'seats@example.invalid', null);
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
@@ -349,10 +349,51 @@ begin
 
   -- production's contacts.phone is varchar(20): a longer, spaced-out number is stored without its spacing, never refused
   select * into r from card_intake_to_client(ord_id('t_12'));
-  assert (select phone from contacts where id = r.contact_id) = '+610491570006', 'a widely spaced phone fits the live column';
+  assert (select phone from contacts where id = r.contact_id) = '+61491570006', 'a widely spaced phone fits the live column';
 
   begin perform card_intake_to_client(ord_id('t_5')); raise exception 'staff-card payment accepted';
   exception when sqlstate '22023' then null; end;
+end $$;
+-- 9. the phone picked out of free text is one whole number or nothing: never an ABN, a fax, a postcode's digits or two numbers joined
+reset role;
+create temp table fp (n int generated always as identity, details text, want text);
+insert into fp (details, want) values
+  ('ABN 51 000 000 001, call 0491 570 006', '0491 570 006'),
+  ('ABN 51 041 234 567 0491 570 006', '0491 570 006'),
+  ('51 041 234 567 8 Sample St', null),
+  ('ABN: 51041234567', null),
+  ('ACN 041 234 567 8 Sample St', null),
+  ('A.C.N. 041 234 567 8 Sample St', null),
+  ('0491 570 006 4000', '0491 570 006'),
+  ('Brisbane QLD 4000 0491 570 006', '0491 570 006'),
+  ('0491 570 006  02 5550 1234', '0491 570 006'),
+  (E'02 5550 1234\n0491 570 006', '02 5550 1234'),
+  ('Fax 02 5550 1234, mobile 0491 570 006', '0491 570 006'),
+  ('Fax: (02) 5550 1234', null),
+  ('QBCC licence 0412345678, 1300 000 000', '1300 000 000'),
+  ('0491.570.006', '0491 570 006'),
+  ('0491-570-006', '0491-570-006'),
+  ('+61 (0)491 570 006', '+61 491 570 006'),
+  ('+61491570006', '+61 491570006'),
+  ('04915700061', null),
+  ('+1 212 555 0100', null),
+  ('sample@example.invalid', null);
+insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
+  select :A, 'p_' || n, 'cs_p_' || n, 'evt_p_' || n, 'ready', 'p' || n || '@example.invalid', 24900, 'aud', true from fp;
+insert into card_order_intakes (order_id, founder_id, name, email, contact_details)
+  select o.id, :A, 'Phone Case', 'p' || n || '@example.invalid', details from fp join card_orders o on o.reference = 'p_' || n;
+grant select on fp to service_role;
+set role service_role;
+do $$
+declare f record; r record; got text; card text;
+begin
+  for f in select * from fp order by n loop
+    select * into r from card_intake_to_client(ord_id('p_' || f.n));
+    select phone into got from contacts where id = r.contact_id;
+    select phone into card from card_profiles where card_slug = r.card_slug;
+    assert got is not distinct from f.want, format('phone from "%s": wanted %s, got %s', f.details, f.want, got);
+    assert card is not distinct from got, 'the card and the client carry the same phone';
+  end loop;
 end $$;
 -- a failure part-way leaves nothing behind, so a retry starts clean
 reset role;

@@ -152,9 +152,16 @@ mutate "staff-card shaped slug allowed"       "s/ or v_slug ~ '^s-\[0-9a-f\]{16}
 mutate "staff-card payment given a card"      "s/if v_order.tier not in ('ready', 'custom') then/if false then/"
 mutate "test payment changes a real contact"  's/elsif v_contact is not null and not v_order.livemode then/elsif false then/'
 mutate "test buyer looks like a sale"         "s/case when v_order.livemode then 'card_order' else 'card_order_test' end/'card_order'/"
-mutate "any long number taken as a phone"     's/(?:\\+\[0-9\]|\\(?0|1\[38\]00)/(?:[0-9])/'
+mutate "an ABN read as a phone"               '/\\ma\\.?b\\.?n/d; /an ABN with no label/d'
+mutate "an unlabelled ABN read as a phone"    '/an ABN with no label/d'
+mutate "an ACN read as a phone"               '/\\ma\\.?c\\.?n/d'
+mutate "a fax number taken as the phone"      '/(?:fax|f)/d'
+mutate "a licence number taken as the phone"  '/(?:licen\[cs\]e/d'
+mutate "a phone cut out of a longer number"   "s/)(?!\[0-9\])';/)';/"
+mutate "a number joined to the one after it"  "s/{8}|/{8,14}|/"
+mutate "the undialled 0 kept after +61"       '/is not dialled/d'
 mutate "buyer's phone written on a real contact" "s/case when v_was is not null and c.phone is not distinct from .* then v_phone else c.phone end,/v_phone,/"
-mutate "long phone sent to the live column as typed" "s/elsif length(v_phone) > 20 then/elsif false then/"
+mutate "long phone sent to the live column as typed" "s/if length(v_phone) > 20 then/if false then/"
 mutate "new client saved without a phone"     's/btrim(v_intake.email), v_phone, v_intake.business,/btrim(v_intake.email), null, v_intake.business,/'
 [[ $FAILS -eq 0 ]] || exit 1
 echo "card intake -> client SQL mutants: ALL RED"

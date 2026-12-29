@@ -22,10 +22,12 @@ function client(tables: Record<string, { data: unknown; error?: unknown }>) {
 
 describe('cardOrderState', () => {
   it.each([
-    [{ hasIntake: false, slug: null, contactId: null }, 'awaiting_details'],
-    [{ hasIntake: true, slug: null, contactId: null }, 'building'],
-    [{ hasIntake: true, slug: 'a', contactId: null }, 'check_email'],
-    [{ hasIntake: true, slug: 'a', contactId: 'c' }, 'draft_ready'],
+    [{ hasIntake: false, slug: null, contactId: null, retried: true, canBuild: true }, 'awaiting_details'],
+    [{ hasIntake: true, slug: null, contactId: null, retried: true, canBuild: true }, 'building'],
+    [{ hasIntake: true, slug: null, contactId: null, retried: false, canBuild: true }, 'not_retried'],
+    [{ hasIntake: true, slug: null, contactId: null, retried: true, canBuild: false }, 'not_switched_on'],
+    [{ hasIntake: true, slug: 'a', contactId: null, retried: true, canBuild: true }, 'no_client'],
+    [{ hasIntake: true, slug: 'a', contactId: 'c', retried: false, canBuild: true }, 'draft_ready'],
   ])('%j is %s', (order, state) => expect(cardOrderState(order)).toBe(state))
 })
 
@@ -50,8 +52,15 @@ describe('loadCardOrders', () => {
     }
     for (const m of ['eq', 'in', 'order']) chain[m] = () => chain
     const orders = await loadCardOrders({ from: () => chain } as unknown as SupabaseClient, 'founder-1')
-    expect(orders).toMatchObject([{ id: 'o', state: 'building', contactId: null, slug: null }])
+    expect(orders).toMatchObject([{ id: 'o', state: 'not_switched_on', contactId: null, slug: null }])
     expect(seen[1]).not.toContain('card_slug')
+  })
+
+  it('does not promise a retry for a test order the scheduled repair leaves alone', async () => {
+    const order = (id: string, livemode: boolean, created_at: string) => ({ id, created_at, tier: 'ready', livemode, customer_name: null, contact_id: null, card_slug: null, card_order_intakes: { name: 'Sample Client', business: null } })
+    const { db } = client({ card_orders: { data: [order('old-test', false, '2026-12-01T00:00:00Z'), order('new-test', false, '2026-12-28T00:00:00Z'), order('old-real', true, '2026-12-01T00:00:00Z')] } })
+    const states = (await loadCardOrders(db, 'f', Date.parse('2026-12-29T00:00:00Z'))).map((o) => [o.id, o.state])
+    expect(states).toEqual([['old-test', 'not_retried'], ['new-test', 'building'], ['old-real', 'building']])
   })
 
   it('throws when the read fails, so it never looks like no orders', async () => {

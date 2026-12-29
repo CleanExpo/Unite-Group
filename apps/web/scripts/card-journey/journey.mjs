@@ -165,7 +165,7 @@ try {
     await page.goto(`${env.APP}/cards/thanks?session_id=${lateSession}`)
     expect([200, 202]).toContain(await sendDetails(page, late))
     const waiting = await lateOrder()
-    expect(waiting.card_slug).toBeNull(); expect([waiting.card_order_intakes].flat()).toHaveLength(1)
+    expect(waiting.card_slug).toBeNull(); expect([waiting.card_order_intakes].flat()).toEqual([{ name: late.name }])
   } finally { stack('mend') }
   const cron = await fetch(`${env.APP}/api/cron/card-builds`, { headers: { authorization: `Bearer ${env.CRON_SECRET}` } })
   expect(cron.status).toBe(200)

@@ -18,8 +18,10 @@ export const metadata = noIndexPageMetadata({
 
 const STATE_LABEL: Record<CardOrderState, string> = {
   awaiting_details: 'Waiting for the buyer’s details',
-  building: 'Details in, card being made (retried every 15 minutes)',
-  check_email: 'Draft ready. A contact already has this email but Stripe did not confirm it, so the contact was left alone',
+  building: 'Details in, card not made yet. The system keeps trying',
+  not_retried: 'Details in, no card. This is an old test order, so it is no longer retried',
+  not_switched_on: 'Details in, no card. Making cards is not switched on yet',
+  no_client: 'Draft ready, but no client is linked. The contact was deleted, or someone already has this email and Stripe did not confirm it',
   draft_ready: 'Draft ready',
 }
 

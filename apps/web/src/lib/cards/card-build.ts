@@ -12,6 +12,8 @@ type Admin = ReturnType<typeof createServiceClient>
 export type CardBuild =
   | { status: 'built'; slug: string; contactId: string | null; created: boolean }
   | { status: 'failed' }
+  /** No answer came back, so the database may or may not have finished. Never reported as a failure. */
+  | { status: 'unconfirmed' }
   /** The founder-gated migration is not applied yet: intakes keep storing and are built once it is. */
   | { status: 'not_applied' }
 
@@ -38,7 +40,7 @@ export async function buildCardForOrder(admin: Admin, orderId: string): Promise<
       if (NOT_APPLIED.has(error.code)) return { status: 'not_applied' }
       // The code only: a database message can carry the buyer's details.
       console.error(`[cards/build] order ${orderId} not built:`, error.code || 'no code')
-      return { status: 'failed' }
+      return { status: error.code ? 'failed' : 'unconfirmed' }
     }
     const row = (data as { contact_id: string | null; card_slug: string; created: boolean }[] | null)?.[0]
     if (!row?.card_slug) {
@@ -48,7 +50,7 @@ export async function buildCardForOrder(admin: Admin, orderId: string): Promise<
     return { status: 'built', slug: row.card_slug, contactId: row.contact_id, created: row.created }
   } catch (err) {
     console.error(`[cards/build] order ${orderId} not built:`, err instanceof Error ? err.message : 'unknown error')
-    return { status: 'failed' }
+    return { status: 'unconfirmed' }
   } finally {
     clearTimeout(timer)
   }
@@ -59,6 +61,22 @@ export interface RepairSummary {
   waiting: number
   built: number
   failed: number
+  /** no answer from the database, and the order does not show a card yet */
+  unconfirmed: number
+}
+
+/** Will the scheduled repair pick this order up? The founder's list says so, so both use this one rule. */
+export const repairCovers = (o: { livemode: boolean; createdAt: string }, now = Date.now()) =>
+  o.livemode || Date.parse(o.createdAt) >= now - TEST_ORDER_REPAIR_DAYS * DAY_MS
+
+/** Did the build finish even though its answer was lost? Only a card on the order counts. */
+async function alreadyBuilt(admin: Admin, orderId: string): Promise<boolean> {
+  try {
+    const { data, error } = await admin.from('card_orders').select('card_slug').eq('id', orderId).maybeSingle()
+    return !error && Boolean((data as { card_slug: string | null } | null)?.card_slug)
+  } catch {
+    return false
+  }
 }
 
 type UnbuiltRow = { id: string; livemode: boolean; card_build_alerted_at: string | null; card_order_intakes: { created_at: string } | { created_at: string }[] }
@@ -76,11 +94,11 @@ export async function repairUnbuiltCards(admin: Admin, now = Date.now()): Promis
     .order('created_at', { ascending: true })
     .limit(REPAIR_BATCH)
   if (error) {
-    if (NOT_APPLIED.has(error.code)) return { status: 'not_applied', waiting: 0, built: 0, failed: 0 }
+    if (NOT_APPLIED.has(error.code)) return { status: 'not_applied', waiting: 0, built: 0, failed: 0, unconfirmed: 0 }
     throw new Error(`unbuilt card orders read failed: ${error.code || 'no code'}`)
   }
   const rows = (data ?? []) as unknown as UnbuiltRow[]
-  const summary: RepairSummary = { status: 'ok', waiting: rows.length, built: 0, failed: 0 }
+  const summary: RepairSummary = { status: 'ok', waiting: rows.length, built: 0, failed: 0, unconfirmed: 0 }
   if (rows.length > 0) {
     // Marked before the work, so a run that is cut short still moves on next time. Not fatal: the builds matter more than the order.
     const { error: markError } = await admin.from('card_orders').update({ card_build_attempted_at: new Date(now).toISOString() }).in('id', rows.map((r) => r.id))
@@ -88,22 +106,38 @@ export async function repairUnbuiltCards(admin: Admin, now = Date.now()): Promis
   }
   for (const row of rows) {
     const result = await buildCardForOrder(admin, row.id)
-    if (result.status === 'built') {
+    if (result.status === 'built' || (await alreadyBuilt(admin, row.id))) {
       summary.built++
       continue
     }
-    summary.failed++
+    if (result.status === 'unconfirmed') summary.unconfirmed++
+    else summary.failed++
     const intake = Array.isArray(row.card_order_intakes) ? row.card_order_intakes[0] : row.card_order_intakes
     if (!row.card_build_alerted_at && intake && now - Date.parse(intake.created_at) > ALERT_AFTER_MS) await alertOnce(admin, row)
   }
-  if (summary.failed > 0) summary.status = 'partial'
+  if (summary.failed + summary.unconfirmed > 0) summary.status = 'partial'
   return summary
 }
 
-/** One email per stuck order. The mark is written after the send, so a failed send is tried again on the next run. */
+/**
+ * One email per stuck order. The order is claimed first, in one statement that only an order with no card and no earlier alert can
+ * pass, so of two runs at once only one sends. A send that fails gives the claim back, and the next run tries again.
+ */
 async function alertOnce(admin: Admin, order: UnbuiltRow): Promise<void> {
+  const claimedAt = new Date().toISOString()
+  let claimed = false
   try {
-    const line = `Order ${order.id} is paid and the buyer's details are stored, but the CRM client and draft card could not be made. It is being retried every 15 minutes. See /founder/card-orders.`
+    const { data, error: claimError } = await admin
+      .from('card_orders')
+      .update({ card_build_alerted_at: claimedAt })
+      .eq('id', order.id)
+      .is('card_build_alerted_at', null)
+      .is('card_slug', null)
+      .select('id')
+    if (claimError) console.error('[cards/build] could not claim the alert:', claimError.code)
+    claimed = !claimError && (data ?? []).length === 1
+    if (!claimed) return
+    const line = `Order ${order.id} is paid and the buyer's details are stored, but its CRM client and draft card were not there when this was sent. The system keeps trying. See /founder/card-orders for where it is now.`
     const id = await sendEmail({
       to: { email: leadAlertEmailTo() },
       from: { email: mailtrapFromEmail(), name: 'Unite-Group orders' },
@@ -112,10 +146,15 @@ async function alertOnce(admin: Admin, order: UnbuiltRow): Promise<void> {
       html: `<p>${line}</p>`,
       categories: ['card-build-alert'],
     })
-    if (id === null) return
-    const { error } = await admin.from('card_orders').update({ card_build_alerted_at: new Date().toISOString() }).eq('id', order.id)
-    if (error) console.error('[cards/build] could not mark the alert as sent:', error.code)
+    if (id !== null) return
   } catch (err) {
     console.error('[cards/build] alert failed:', err instanceof Error ? err.message : 'unknown error')
+  }
+  if (!claimed) return
+  try {
+    const { error } = await admin.from('card_orders').update({ card_build_alerted_at: null }).eq('id', order.id).eq('card_build_alerted_at', claimedAt)
+    if (error) console.error('[cards/build] could not give the alert back:', error.code)
+  } catch (err) {
+    console.error('[cards/build] could not give the alert back:', err instanceof Error ? err.message : 'unknown error')
   }
 }
