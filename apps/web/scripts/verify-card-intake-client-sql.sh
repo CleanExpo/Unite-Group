@@ -51,6 +51,8 @@ build_db() {
   psqlx -d "$1" -f "$CSTUB" >/dev/null
   psqlx -d "$1" -f "$CTABLE" >/dev/null
   psqlx -d "$1" -f "$CAFTER" >/dev/null
+  # production's contacts predates the repo file and limits these columns (read from the live schema on 29/12/2026)
+  psqlx -d "$1" -c "alter table public.contacts alter email type varchar(255), alter company type varchar(255), alter phone type varchar(20), alter status type varchar(50)" >/dev/null
   for f in "${CARD_MIGRATIONS[@]}" "$2" "$2"; do
     psqlx -d "$1" -f "$f" >/dev/null
   done
@@ -152,6 +154,7 @@ mutate "test payment changes a real contact"  's/elsif v_contact is not null and
 mutate "test buyer looks like a sale"         "s/case when v_order.livemode then 'card_order' else 'card_order_test' end/'card_order'/"
 mutate "any long number taken as a phone"     's/(?:\\+\[0-9\]|\\(?0|1\[38\]00)/(?:[0-9])/'
 mutate "buyer's phone written on a real contact" "s/case when v_was is not null and c.phone is not distinct from .* then v_phone else c.phone end,/v_phone,/"
+mutate "long phone sent to the live column as typed" "s/elsif length(v_phone) > 20 then/elsif false then/"
 mutate "new client saved without a phone"     's/btrim(v_intake.email), v_phone, v_intake.business,/btrim(v_intake.email), null, v_intake.business,/'
 [[ $FAILS -eq 0 ]] || exit 1
 echo "card intake -> client SQL mutants: ALL RED"

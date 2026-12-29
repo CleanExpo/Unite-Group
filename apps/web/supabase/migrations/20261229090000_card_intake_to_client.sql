@@ -152,6 +152,8 @@ begin
   v_phone := btrim(substring(v_intake.contact_details from '(?:\+[0-9]|\(?0|1[38]00)[0-9 ()-]{5,20}[0-9]'));
   if v_phone !~ '^\+?[0-9 ()-]{6,24}$' or length(regexp_replace(v_phone, '[^0-9]', '', 'g')) not between 8 and 15 then
     v_phone := null;
+  elsif length(v_phone) > 20 then
+    v_phone := regexp_replace(v_phone, '[^0-9+]', '', 'g');  -- production's contacts.phone holds 20 characters
   end if;
 
   -- The intake email is typed by whoever holds the order link, so on its own it could name someone else's contact.

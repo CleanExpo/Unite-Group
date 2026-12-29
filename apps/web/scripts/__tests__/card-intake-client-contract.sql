@@ -289,6 +289,7 @@ insert into fy values
   ('t_8', 'ready',  false, 'Trial Name', 'corrected@example.invalid', '0491 570 006'),
   ('t_9', 'ready',  true,  'Paid Name', 'corrected@example.invalid', '+61 2 5550 1234'),
   ('t_10', 'ready', true,  'Early Typo', 'settled@example.invalid', '0491 570 006'),
+  ('t_12', 'ready', true,  'Spaced Phone', 'spaced@example.invalid', '+61 (0) 491 - 570 - 006'),
   ('t_11', 'ready', true,  'Right Name', 'settled@example.invalid', '+61 2 5550 1234'),
   ('t_5', 'extra_business', true, 'Staff Seats', 'seats@example.invalid', null);
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
@@ -345,6 +346,10 @@ begin
   select * into c from contacts where id = r.contact_id;
   assert r3.contact_id = r.contact_id and c.first_name = 'Right' and c.phone = '+61 2 5550 1234' and not (c.metadata ? 'card_email_unconfirmed'),
     'a confirmed purchase settles the unconfirmed client';
+
+  -- production's contacts.phone is varchar(20): a longer, spaced-out number is stored without its spacing, never refused
+  select * into r from card_intake_to_client(ord_id('t_12'));
+  assert (select phone from contacts where id = r.contact_id) = '+610491570006', 'a widely spaced phone fits the live column';
 
   begin perform card_intake_to_client(ord_id('t_5')); raise exception 'staff-card payment accepted';
   exception when sqlstate '22023' then null; end;
