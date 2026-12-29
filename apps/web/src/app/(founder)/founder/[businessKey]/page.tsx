@@ -119,7 +119,7 @@ export default async function BusinessHubPage({ params }: Props) {
   const supabase = createServiceClient()
 
   // Look up the DB business record by slug to get the UUID
-  const { data: dbBusiness } = await supabase
+  const { data: dbBusiness, error: businessError } = await supabase
     .from('businesses')
     .select('id')
     .eq('founder_id', user.id)
@@ -137,7 +137,7 @@ export default async function BusinessHubPage({ params }: Props) {
           .eq('founder_id', user.id)
           .eq('business_id', businessId)
           .or(NOT_A_TEST_CONTACT)
-      : Promise.resolve({ count: 0 }),
+      : Promise.resolve({ count: 0, error: businessError }),
     businessId
       ? supabase
           // nexus_* is an older Notion-like sub-system scoped by owner_id (the
@@ -161,7 +161,8 @@ export default async function BusinessHubPage({ params }: Props) {
       .limit(3),
   ])
 
-  const contactCount = ('count' in contactsResult ? contactsResult.count : 0) ?? 0
+  // null when it could not be counted, which is never shown as zero
+  const contactCount = contactsResult.error ? null : contactsResult.count
   const pages = ('data' in pagesResult ? pagesResult.data : []) ?? []
   const xeroConnected = Boolean(xeroTokens)
   const experiments = (('data' in experimentsResult ? experimentsResult.data : []) ?? []) as Array<{ id: string; title: string; status: string; experiment_type: string; created_at: string }>
@@ -223,7 +224,7 @@ export default async function BusinessHubPage({ params }: Props) {
             Contacts
           </p>
           <p className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>
-            {contactCount}
+            {contactCount ?? 'Not available'}
           </p>
         </div>
         <div

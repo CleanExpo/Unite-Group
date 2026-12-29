@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
@@ -134,11 +136,24 @@ describe('POST /api/cards/intake', () => {
     ['+61 (0)491 570 006', '+61 491 570 006'],
     ['+64 21 555 1234', '+64 21 555 1234'],
     ['1300 000 000', '1300 000 000'],
+    ['0491.570.006', '0491 570 006'],
+    ['+61.(0)491.570.006', '+61 491 570 006'],
   ])('stores the phone typed in the phone box: %s', async (typed, stored) => {
     const db = mockDb({ data: [ORDER] })
     expect((await POST(req({ ...BODY, phone: typed }))).status).toBe(201)
     expect(db.insert).toHaveBeenCalledWith(expect.objectContaining({ phone: stored }))
     expect(vi.mocked(sendEmail).mock.calls[0][0].text).toContain(`Phone for the card: ${stored}`)
+  })
+
+  it('stores only a phone the card itself accepts, or the order could never be built', async () => {
+    const sql = readFileSync('supabase/migrations/20261025090000_card_profiles.sql', 'utf8')
+    const card = new RegExp(/phone ~ '([^']+)'/.exec(sql)![1])
+    expect(card.test('0491.570.006')).toBe(false)
+    for (const typed of ['0491.570.006', '+1 (202) 555-0100', '02-5550-1234', '(02) 5550.1234', '+61(0)491570006', '555010', '.0491570006.']) {
+      const db = mockDb({ data: [ORDER] })
+      expect((await POST(req({ ...BODY, phone: typed }))).status).toBe(201)
+      expect(db.insert.mock.calls[0][0].phone).toMatch(card)
+    }
   })
 
   it('never takes a phone out of the contact details', async () => {
@@ -225,6 +240,8 @@ describe('POST /api/cards/intake', () => {
     ['a phone with too few digits', { ...BODY, phone: '12345' }],
     ['a phone longer than the client record holds', { ...BODY, phone: '0 4 9 1 5 7 0 0 0 6 1' }],
     ['a phone that is not text', { ...BODY, phone: 491570006 }],
+    ['false for a phone', { ...BODY, phone: false }],
+    ['zero for a phone', { ...BODY, phone: 0 }],
     ['an over-long brief', { ...BODY, brief: 'x'.repeat(1501) }],
   ])('rejects %s with 400 before touching the database', async (_label, body) => {
     const db = mockDb({ data: [ORDER] })

@@ -62,9 +62,10 @@ alter table public.card_orders
   -- the last automatic retry, so orders that keep failing cannot crowd out newer ones
   add column if not exists card_build_attempted_at timestamptz;
 -- The phone the buyer typed in the form's own phone box, exactly as it goes on the card. It is never read out of contact_details, which
--- is free text: orders sent before this box existed have no phone and the founder fills it in. contacts.phone holds 20 in production.
+-- is free text: orders sent before this box existed have no phone and the founder fills it in. contacts.phone holds 20 in production, and
+-- the pattern is card_profiles.phone's own, so a phone stored here can always go on the card.
 alter table public.card_order_intakes
-  add column if not exists phone text check (phone is null or char_length(phone) <= 20);
+  add column if not exists phone text check (phone is null or (char_length(phone) <= 20 and phone ~ '^\+?[0-9 ()-]{6,24}$'));
 do $$
 begin
   if (select c.relkind from pg_class c where c.oid = 'public.contacts'::regclass) = 'r'
@@ -105,7 +106,7 @@ language sql stable set search_path = public, pg_temp as $$
   select count(*) filter (where c.status = 'lead'), count(*) filter (where c.status = 'prospect'), count(*) filter (where c.status = 'client')
   from public.contacts c where c.founder_id = auth.uid() and c.source is distinct from 'card_order_test'
 $$;
-revoke all on function public.contact_status_counts() from public, anon;
+revoke all on function public.contact_status_counts() from public, anon, service_role;
 grant execute on function public.contact_status_counts() to authenticated;
 
 create or replace function public.card_intake_to_client(p_order_id uuid)
@@ -187,7 +188,10 @@ begin
       status = case when c.status in ('lead', 'prospect') then 'client' else c.status end,
       source = case when c.source = 'card_order_test' then 'card_order' else c.source end,
       metadata = (coalesce(c.metadata, '{}'::jsonb) - 'card_test' - 'card_email_unconfirmed' - 'card_provisional')
-        || jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug, 'card_tier', v_order.tier)
+        -- the contact names its newest real order: an older one repaired late does not take its place
+        || case when exists (select 1 from public.card_orders p where p.id::text = c.metadata->>'card_order_id' and p.livemode and p.created_at > v_order.created_at)
+             then '{}'::jsonb
+             else jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug, 'card_tier', v_order.tier) end
         || case when v_was is not null then jsonb_build_object('where_met', v_intake.where_met) else '{}'::jsonb end,
       updated_at = now()
     where c.id = v_contact;

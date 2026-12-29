@@ -56,6 +56,22 @@ describe('ContactsPageClient', () => {
     expect(screen.getByText('Clients: 1')).toBeInTheDocument()
   })
 
+  it('never shows the old totals while it recounts after a delete', async () => {
+    let asked = 0
+    global.fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') return Promise.resolve({ ok: true })
+      if (url !== '/api/contacts/counts') return Promise.resolve({ ok: true, json: async () => [ONE_CONTACT, { ...ONE_CONTACT, id: 'c2', first_name: 'Kept' }] })
+      return ++asked === 1 ? Promise.resolve({ ok: true, json: async () => ({ lead: 2, prospect: 0, client: 0 }) }) : new Promise(() => {})
+    }) as unknown as typeof fetch
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<ContactsPageClient />)
+    expect(await screen.findByText('Leads: 2')).toBeInTheDocument()
+    await screen.findByText('Jane Doe')
+    fireEvent.click(screen.getAllByRole('button', { name: /delete/i })[0])
+    expect(await screen.findByText('Leads: counting')).toBeInTheDocument()
+    expect(screen.queryByText('Leads: 2')).toBeNull()
+  })
+
   it('says the totals are not available when they cannot be counted, and still lists the contacts', async () => {
     global.fetch = vi.fn(async (url: string) => (url === '/api/contacts/counts' ? { ok: false, status: 500 } : { ok: true, json: async () => [ONE_CONTACT] })) as unknown as typeof fetch
     render(<ContactsPageClient />)

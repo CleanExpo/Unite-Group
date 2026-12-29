@@ -41,10 +41,11 @@ export const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]{1,200}$/ // Stripe checko
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
 // The phone exactly as it should appear on the card: any country, digits with the usual spacing and brackets, one number. 20 characters
-// is what contacts.phone holds. "+61 (0)4..." is stored without the (0), which nobody dials after a country code.
-const PHONE = /^\+?[0-9() .-]+$/
+// is what contacts.phone holds. "+61 (0)4..." is stored without the (0), which nobody dials after a country code. Dots become spaces:
+// card_profiles.phone refuses them, and an order whose phone it refuses could never be built.
+const PHONE = /^\+?[0-9() -]+$/
 function phoneNumber(value: unknown): string | null {
-  const t = text(value, 30)?.replace(/^(\+\d{1,3})\s*\(0\)\s*/, '$1 ')
+  const t = text(value, 30)?.replace(/\./g, ' ').replace(/^(\+\d{1,3})\s*\(0\)\s*/, '$1 ').trim()
   const digits = t?.replace(/\D/g, '').length ?? 0
   return t && t.length <= 20 && PHONE.test(t) && digits >= 6 && digits <= 15 ? t : null
 }
@@ -133,7 +134,7 @@ export async function POST(request: NextRequest) {
   if (body.business && business === null) return NextResponse.json({ error: INTAKE_REFUSALS.business }, { status: 400 })
   if (body.where_met && whereMet === null) return NextResponse.json({ error: INTAKE_REFUSALS.whereMet }, { status: 400 })
 
-  if (body.phone && phone === null) return NextResponse.json({ error: INTAKE_REFUSALS.phone }, { status: 400 })
+  if (body.phone != null && body.phone !== '' && phone === null) return NextResponse.json({ error: INTAKE_REFUSALS.phone }, { status: 400 })
   if (!film) return NextResponse.json({ error: INTAKE_REFUSALS.film }, { status: 400 })
   if (!contactDetails) return NextResponse.json({ error: INTAKE_REFUSALS.contactDetails }, { status: 400 })
   if (body.logo_link && (logoLink === null || !LINK.test(logoLink))) return NextResponse.json({ error: INTAKE_REFUSALS.logoLink }, { status: 400 })

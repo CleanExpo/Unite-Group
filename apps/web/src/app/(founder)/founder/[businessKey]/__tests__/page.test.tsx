@@ -8,6 +8,8 @@ const { loadXeroTokens, state } = vi.hoisted(() => ({
   state: {
     businessRecord: { id: 'business-id' } as { id: string } | null,
     vaultRowCount: 1,
+    businessError: null as { code: string } | null,
+    countError: null as { code: string } | null,
   },
 }))
 
@@ -22,18 +24,18 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-function queryResult(data: unknown = [], count: number | null = 0) {
+function queryResult(data: unknown = [], count: number | null = 0, error: { code: string } | null = null) {
   const chain = {
     select: vi.fn(() => chain),
     eq: vi.fn(() => chain),
     in: vi.fn(() => chain),
     // counts only through the filter that leaves test payments out
-    or: vi.fn((filter: string) => queryResult(data, filter === 'source.is.null,source.neq.card_order_test' ? 7 : count)),
+    or: vi.fn((filter: string) => queryResult(data, state.countError ? null : filter === 'source.is.null,source.neq.card_order_test' ? 7 : count, state.countError)),
     order: vi.fn(() => chain),
     limit: vi.fn(() => chain),
-    maybeSingle: vi.fn(() => Promise.resolve({ data: state.businessRecord, error: null })),
-    then: (resolve: (value: { data: unknown; count: number | null }) => unknown) =>
-      Promise.resolve({ data, count }).then(resolve),
+    maybeSingle: vi.fn(() => Promise.resolve({ data: state.businessRecord, error: state.businessError })),
+    then: (resolve: (value: { data: unknown; count: number | null; error: unknown }) => unknown) =>
+      Promise.resolve({ data, count, error }).then(resolve),
   }
   return chain
 }
@@ -57,6 +59,8 @@ describe('business hub Xero status', () => {
     loadXeroTokens.mockReset()
     state.businessRecord = { id: 'business-id' }
     state.vaultRowCount = 1
+    state.businessError = null
+    state.countError = null
   })
 
   it('does not show Connected when a matching vault row cannot be decrypted', async () => {
@@ -84,12 +88,21 @@ describe('business hub Xero status', () => {
     expect(screen.getByText('Contacts').parentElement).toHaveTextContent('Contacts7')
   })
 
+  it.each(['the count', 'the business'])('says the contact count is not available when %s cannot be read, never zero', async (broken) => {
+    loadXeroTokens.mockResolvedValue(null)
+    if (broken === 'the count') state.countError = { code: '57014' }
+    else Object.assign(state, { businessRecord: null, businessError: { code: '57014' } })
+    render(await BusinessHubPage({ params: Promise.resolve({ businessKey: 'dr' }) }))
+    expect(screen.getByText('Contacts').parentElement).toHaveTextContent('ContactsNot available')
+  })
+
   it('does not attempt Xero loading when the founder has no matching business record', async () => {
     state.businessRecord = null
 
     render(await BusinessHubPage({ params: Promise.resolve({ businessKey: 'dr' }) }))
 
     expect(screen.getByText('Not connected')).toBeInTheDocument()
+    expect(screen.getByText('Contacts').parentElement).toHaveTextContent('Contacts0')
     expect(loadXeroTokens).not.toHaveBeenCalled()
   })
 })

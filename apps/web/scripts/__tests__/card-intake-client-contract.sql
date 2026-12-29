@@ -409,6 +409,31 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$ begin assert (select client from contact_status_counts()) = 1, 'B counts only their own'; end $$;
 reset role;
+-- 10b. an order repaired late does not take the contact away from a newer one; and only a phone the card accepts can be stored
+insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode, created_at) values
+  (:A, 'late_old', 'cs_late_old', 'evt_late_old', 'ready', 'late@example.invalid', 24900, 'aud', true, now() - interval '2 hours'),
+  (:A, 'late_new', 'cs_late_new', 'evt_late_new', 'custom', 'late@example.invalid', 44900, 'aud', true, now() - interval '1 hour'),
+  (:A, 'mix_real', 'cs_mix_real', 'evt_mix_real', 'ready', 'mix@example.invalid', 24900, 'aud', true, now() - interval '2 hours'),
+  (:A, 'mix_test', 'cs_mix_test', 'evt_mix_test', 'ready', 'mix@example.invalid', 24900, 'aud', false, now() - interval '1 hour');
+insert into card_order_intakes (order_id, founder_id, name, email) select id, founder_id, 'Late Buyer', customer_email from card_orders where reference in ('late_old', 'late_new', 'mix_real', 'mix_test');
+do $$
+declare r record; v text;
+begin
+  perform card_intake_to_client(ord_id('late_new'));
+  select * into r from card_intake_to_client(ord_id('late_old'));
+  assert r.created, 'the late order still gets its own card';
+  assert (select metadata->>'card_order_reference' || '/' || (metadata->>'card_tier') from contacts where id = r.contact_id) = 'late_new/custom', 'the contact keeps its newest order';
+  perform card_intake_to_client(ord_id('mix_test'));
+  select * into r from card_intake_to_client(ord_id('mix_real'));
+  assert (select metadata->>'card_order_reference' from contacts where id = r.contact_id) = 'mix_real', 'a real order replaces a test one, whenever it was made';
+  foreach v in array array['0491.570.006', '12345', 'Fax 02 5550 1234'] loop
+    begin
+      update card_order_intakes set phone = v where order_id = ord_id('late_old');
+      assert false, 'stored a phone the card refuses: ' || v;
+    exception when check_violation then null;
+    end;
+  end loop;
+end $$;
 -- 11. exactly who may do what: the four build columns and nothing else on an order, and each function for its one caller
 do $$ begin
   assert (select array_agg(attname::text order by attname) from pg_attribute where attrelid = 'public.card_orders'::regclass and attnum > 0
@@ -416,7 +441,7 @@ do $$ begin
     = array['card_build_alerted_at', 'card_build_attempted_at', 'card_slug', 'contact_id'], 'service_role updates exactly the four build columns';
   assert (select array_agg(f || ':' || r order by f, r) from unnest(array['card_intake_to_client(uuid)', 'card_slug_from_name(text)', 'contact_status_counts()']) f,
           unnest(array['anon', 'authenticated', 'service_role']) r
-          where has_function_privilege(r, 'public.' || f, 'execute') and not (f = 'contact_status_counts()' and r = 'service_role'))
+          where has_function_privilege(r, 'public.' || f, 'execute'))
     = array['card_intake_to_client(uuid):service_role', 'card_slug_from_name(text):service_role', 'contact_status_counts():authenticated'], 'each function has only its own caller';
 end $$;
 

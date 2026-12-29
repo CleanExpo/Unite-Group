@@ -12,8 +12,8 @@ const STATUS_OPTIONS = ['all', 'lead', 'prospect', 'client', 'churned', 'archive
 
 export function ContactsPageClient() {
   const [contacts, setContacts] = useState<Contact[]>([])
-  // over every contact, not just the page of them listed below; null when they could not be counted
-  const [stats, setStats] = useState<{ lead: number; prospect: number; client: number } | null>(null)
+  // over every contact, not just the page of them listed below; undefined while they are being counted, null when they could not be
+  const [stats, setStats] = useState<{ lead: number; prospect: number; client: number } | null | undefined>(undefined)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -28,6 +28,7 @@ export function ContactsPageClient() {
   const countsAsked = useRef(0)
   const fetchCounts = useCallback(async () => {
     const asked = ++countsAsked.current // only the newest request may set the totals: an older answer can arrive last
+    setStats(undefined) // the old totals are out of date the moment a recount is needed
     try {
       const res = await fetch('/api/contacts/counts')
       const counts = res.ok ? await res.json() : null
@@ -198,7 +199,7 @@ export function ContactsPageClient() {
                   border: `1px solid ${colour}30`,
                 }}
               >
-                {label}: {count ?? 'not available'}
+                {label}: {count ?? (stats === undefined ? 'counting' : 'not available')}
               </div>
             ))}
           </div>
