@@ -377,6 +377,15 @@ insert into fp (details, want) values
   ('+61491570006', '+61 491570006'),
   ('04915700061', null),
   ('+1 212 555 0100', null),
+  ('+33 (0)4 12 34 56 78', null),
+  ('+33 04 12 34 56 78', null),
+  ('33 (0)4 12 34 56 78', null),
+  ('0011 33 (0)4 12 34 56 78', null),
+  ('+33 (0)4 12 34 56 78, 0491 570 006', '0491 570 006'),
+  (E'+33 (0)4 12 34 56 78\n0491 570 006', '0491 570 006'),
+  ('+33 04 12 34 56 78 mobile 0491 570 006', '0491 570 006'),
+  ('0491 570 006, +33 04 12 34 56 78', '0491 570 006'),
+  ('Paris +33 1 2345 6789; Brisbane (02) 5550 1234', '(02) 5550 1234'),
   ('sample@example.invalid', null);
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
   select :A, 'p_' || n, 'cs_p_' || n, 'evt_p_' || n, 'ready', 'p' || n || '@example.invalid', 24900, 'aud', true from fp;

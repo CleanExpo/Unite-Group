@@ -28,6 +28,22 @@ function fetchWithDelete(del: { ok: boolean; status?: number } | Error) {
 }
 
 describe('ContactsPageClient', () => {
+  it('shows a test-payment contact with a label and never counts it, then counts it once after a real purchase', async () => {
+    const real = { ...ONE_CONTACT, id: 'c2', first_name: 'Real', status: 'client', source: 'card_order' }
+    const test = { ...ONE_CONTACT, id: 'c3', first_name: 'Testbuyer', status: 'client', source: 'card_order_test' }
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ contacts: [real, test] }) })
+    const { unmount } = render(<ContactsPageClient />)
+    expect(await screen.findByText('Clients: 1')).toBeInTheDocument()
+    expect(screen.getByText(/Testbuyer/)).toBeInTheDocument()
+    expect(screen.getAllByText('Test payment, not counted')).toHaveLength(1)
+    unmount()
+
+    global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ contacts: [real, { ...test, source: 'card_order' }] }) })
+    render(<ContactsPageClient />)
+    expect(await screen.findByText('Clients: 2')).toBeInTheDocument()
+    expect(screen.queryByText('Test payment, not counted')).toBeNull()
+  })
+
   it('renders the legitimate empty state when the fetch SUCCEEDS but returns no contacts', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

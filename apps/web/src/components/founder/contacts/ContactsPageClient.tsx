@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Users } from 'lucide-react'
 import type { Contact } from '@/types/database'
+import { isTestContact } from '@/lib/card/test-contact'
 import { ContactsTable } from './ContactsTable'
 import { ContactFormModal } from './ContactFormModal'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -67,7 +68,7 @@ export function ContactsPageClient() {
   const stats = useMemo(() => {
     const counts = { lead: 0, prospect: 0, client: 0 }
     for (const c of contacts) {
-      if (c.status in counts) {
+      if (c.status in counts && !isTestContact(c)) {
         counts[c.status as keyof typeof counts]++
       }
     }

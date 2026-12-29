@@ -157,6 +157,8 @@ mutate "an unlabelled ABN read as a phone"    '/an ABN with no label/d'
 mutate "an ACN read as a phone"               '/\\ma\\.?c\\.?n/d'
 mutate "a fax number taken as the phone"      '/(?:fax|f)/d'
 mutate "a licence number taken as the phone"  '/(?:licen\[cs\]e/d'
+mutate "an overseas number read as a local one" '/before its tail can look local/d'
+mutate "a bracketed (0) after another country code read as local" 's/(?!\\(0\\))//'
 mutate "a phone cut out of a longer number"   "s/)(?!\[0-9\])';/)';/"
 mutate "a number joined to the one after it"  "s/{8}|/{8,14}|/"
 mutate "the undialled 0 kept after +61"       '/is not dialled/d'

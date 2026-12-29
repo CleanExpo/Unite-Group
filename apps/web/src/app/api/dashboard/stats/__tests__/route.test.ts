@@ -21,6 +21,13 @@ function mockCountQuery(count: number) {
   return { select: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ count, error: null }) }) }
 }
 
+/** The contacts count: .select().eq().or() */
+const contactsOr = vi.fn()
+function mockContactsQuery(result: { count: number | null; error: Record<string, unknown> | null }) {
+  contactsOr.mockResolvedValue(result)
+  return { select: vi.fn().mockReturnValue({ eq: vi.fn().mockReturnValue({ or: contactsOr }) }) }
+}
+
 function mockFilteredCountQuery(count: number) {
   return {
     select: vi.fn().mockReturnValue({
@@ -43,10 +50,6 @@ function mockBookkeeperQuery(data: Record<string, unknown> | null, error: Record
   }
 }
 
-function mockErrorCountQuery(error: Record<string, unknown>) {
-  return { select: vi.fn().mockReturnValue({ eq: vi.fn().mockResolvedValue({ count: null, error }) }) }
-}
-
 describe('GET /api/dashboard/stats', () => {
   it('returns 401 when not authenticated', async () => {
     mockGetUser.mockResolvedValue(null)
@@ -58,7 +61,7 @@ describe('GET /api/dashboard/stats', () => {
     mockGetUser.mockResolvedValue({ id: 'user-1' } as never)
 
     const fromMock = vi.fn()
-      .mockReturnValueOnce(mockCountQuery(25))           // contacts
+      .mockReturnValueOnce(mockContactsQuery({ count: 25, error: null }))           // contacts
       .mockReturnValueOnce(mockCountQuery(12))           // vault
       .mockReturnValueOnce(mockFilteredCountQuery(3))    // approvals pending
       .mockReturnValueOnce(mockFilteredCountQuery(2))    // advisory active
@@ -73,6 +76,8 @@ describe('GET /api/dashboard/stats', () => {
 
     const json = await res.json()
     expect(json.contacts).toBe(25)
+    // a contact made by a test payment is not counted; one with no source is
+    expect(contactsOr).toHaveBeenCalledWith('source.is.null,source.neq.card_order_test')
     expect(json.vaultEntries).toBe(12)
     expect(json.pendingApprovals).toBe(3)
     expect(json.activeCases).toBe(2)
@@ -86,7 +91,7 @@ describe('GET /api/dashboard/stats', () => {
     mockGetUser.mockResolvedValue({ id: 'user-1' } as never)
 
     const fromMock = vi.fn()
-      .mockReturnValueOnce(mockCountQuery(0))
+      .mockReturnValueOnce(mockContactsQuery({ count: 0, error: null }))
       .mockReturnValueOnce(mockCountQuery(0))
       .mockReturnValueOnce(mockFilteredCountQuery(0))
       .mockReturnValueOnce(mockFilteredCountQuery(0))
@@ -105,7 +110,7 @@ describe('GET /api/dashboard/stats', () => {
     mockGetUser.mockResolvedValue({ id: 'user-1' } as never)
 
     const fromMock = vi.fn()
-      .mockReturnValueOnce(mockErrorCountQuery({ code: '42P01', message: 'relation does not exist' }))
+      .mockReturnValueOnce(mockContactsQuery({ count: null, error: { code: '42P01', message: 'relation does not exist' } }))
       .mockReturnValueOnce(mockCountQuery(0))
       .mockReturnValueOnce(mockFilteredCountQuery(0))
       .mockReturnValueOnce(mockFilteredCountQuery(0))
@@ -124,7 +129,7 @@ describe('GET /api/dashboard/stats', () => {
     mockGetUser.mockResolvedValue({ id: 'user-1' } as never)
 
     const fromMock = vi.fn()
-      .mockReturnValueOnce(mockCountQuery(5))
+      .mockReturnValueOnce(mockContactsQuery({ count: 5, error: null }))
       .mockReturnValueOnce(mockCountQuery(3))
       .mockReturnValueOnce(mockFilteredCountQuery(1))
       .mockReturnValueOnce(mockFilteredCountQuery(0))

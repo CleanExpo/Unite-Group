@@ -112,8 +112,9 @@ declare
   v_phone text;
   v_details text;
   -- one complete Australian number: +61 or 0, an area or mobile digit, then eight more; or 1300/1800 and six more. Up to three
-  -- spaces, dots, brackets or hyphens may sit between digits. It never starts or ends inside a longer run of digits.
-  c_phone constant text := '(?:(?:\+61[\s.()-]{0,3}0?[\s.()-]{0,3}|(?<![0-9])\(?0[\s.()-]{0,3})[23478](?:[\s.()-]{0,3}[0-9]){8}|(?<![0-9])1[38]00(?:[\s.()-]{0,3}[0-9]){6})(?![0-9])';
+  -- spaces, dots, brackets or hyphens may sit between digits. It never starts or ends inside a longer run of digits,
+  -- and a bracketed (0) counts only after +61, because it follows a country code.
+  c_phone constant text := '(?:(?:\+61[\s.()-]{0,3}0?[\s.()-]{0,3}|(?<![0-9(])(?!\(0\))\(?0[\s.()-]{0,3})[23478](?:[\s.()-]{0,3}[0-9]){8}|(?<![0-9])1[38]00(?:[\s.()-]{0,3}[0-9]){6})(?![0-9])';
 begin
   select * into v_order from public.card_orders o where o.id = p_order_id;
   if not found then
@@ -155,6 +156,7 @@ begin
   -- taken out first, and a postcode or second number after it is left behind. Any other shape, an overseas number included, leaves
   -- the phone blank: a blank is seen and filled in, a wrong number is not. The full text stays on the order.
   v_details := regexp_replace(coalesce(v_intake.contact_details, ''), '\m(?:fax|f)\M[^0-9+(]{0,12}' || c_phone, ' # ', 'gi');
+  v_details := regexp_replace(v_details, '\+(?!61)[^\n\r,;|A-Za-z]*', ' # ', 'g');  -- an overseas number, whole, before its tail can look local
   v_details := regexp_replace(v_details, '\ma\.?b\.?n\M[^0-9]{0,12}[0-9](?:[\s.-]?[0-9]){10}(?![0-9])', ' # ', 'gi');
   v_details := regexp_replace(v_details, '\ma\.?c\.?n\M[^0-9]{0,12}[0-9](?:[\s.-]?[0-9]){8}(?![0-9])', ' # ', 'gi');
   v_details := regexp_replace(v_details, '(?<![0-9+])[0-9]{2} [0-9]{3} [0-9]{3} [0-9]{3}(?![0-9])', ' # ', 'g');  -- an ABN with no label

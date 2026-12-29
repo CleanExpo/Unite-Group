@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { TEST_CONTACT_SOURCE } from '@/lib/card/test-contact'
 import { getUser, createClient } from '@/lib/supabase/server'
 
 export const dynamic = 'force-dynamic'
@@ -17,11 +18,12 @@ export async function GET() {
     casesResult,
     bookkeeperResult,
   ] = await Promise.all([
-    // Total contacts
+    // Total contacts, leaving out the ones a test payment made
     supabase
       .from('contacts')
       .select('*', { count: 'exact', head: true })
-      .eq('founder_id', user.id),
+      .eq('founder_id', user.id)
+      .or(`source.is.null,source.neq.${TEST_CONTACT_SOURCE}`),
 
     // Total vault entries
     supabase
