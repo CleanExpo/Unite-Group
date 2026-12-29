@@ -26,9 +26,9 @@
 -- Idempotent: the order carries contact_id and card_slug once built; a repeat call returns them and writes nothing. One transaction, so a
 --   failure part-way leaves nothing behind and /api/cron/card-builds tries again.
 -- Server-side only: execute is granted to service_role alone. Nothing here sends a message.
--- Re-appliable. Rollback: drop function public.card_intake_to_client(uuid), public.card_phone_from_details(text),
---   public.card_slug_from_name(text), public.contact_status_counts(); then drop the
---   card_orders columns contact_id, card_slug, card_build_alerted_at, card_build_attempted_at. Contacts and drafts already created are ordinary rows.
+-- Re-appliable. Rollback: drop function public.card_intake_to_client(uuid), public.card_slug_from_name(text),
+--   public.contact_status_counts(); then drop the card_orders columns contact_id, card_slug, card_build_alerted_at, card_build_attempted_at
+--   and the card_order_intakes column phone. Contacts and drafts already created are ordinary rows.
 
 do $$
 declare t text;
@@ -61,6 +61,10 @@ alter table public.card_orders
   add column if not exists card_build_alerted_at timestamptz,
   -- the last automatic retry, so orders that keep failing cannot crowd out newer ones
   add column if not exists card_build_attempted_at timestamptz;
+-- The phone the buyer typed in the form's own phone box, exactly as it goes on the card. It is never read out of contact_details, which
+-- is free text: orders sent before this box existed have no phone and the founder fills it in. contacts.phone holds 20 in production.
+alter table public.card_order_intakes
+  add column if not exists phone text check (phone is null or char_length(phone) <= 20);
 do $$
 begin
   if (select c.relkind from pg_class c where c.oid = 'public.contacts'::regclass) = 'r'
@@ -93,51 +97,6 @@ begin
 end $$;
 revoke all on function public.card_slug_from_name(text) from public, anon, authenticated;
 grant execute on function public.card_slug_from_name(text) to service_role;
-
--- The phone in a buyer's free-text contact details, or null. A blank is seen and filled in; a wrong number is not, so nothing is
--- guessed. The text is cut at line ends, commas, semicolons, slashes and bars. A piece counts only when, once emails and a short list
--- of ordinary phone words are taken out, nothing is left but one Australian number: +61 or 0 then nine digits, or 1300/1800 then six.
--- Any other word (fax, licence, a name, a country) or a second number leaves it out. The piece after a label standing alone is left out
--- too. 0 and two more digits written as a group (021 123 4567) is how New Zealand mobiles look, not Australian numbers; and where the
--- text names a country whose local numbers look like ours, only +61, 1300 and 1800 count.
--- Always written the same way, at most 16 characters: production's contacts.phone holds 20.
-create or replace function public.card_phone_from_details(p_details text) returns text
-language plpgsql immutable set search_path = public, pg_temp as $$
-declare
-  v_piece text;
-  v_left text;
-  v_digits text;
-  v_parts text[];
-  v_abroad boolean := coalesce(p_details, '') ~* '\m(nz|new zealand|aotearoa|france|french|overseas)\M';
-  v_skip boolean;
-  v_skip_next boolean := false;
-begin
-  for v_piece in select t.piece from regexp_split_to_table(coalesce(p_details, ''), '[\n\r,;/|]+') with ordinality as t(piece, n) order by t.n loop
-    continue when btrim(v_piece, E' \t') = '';
-    v_skip := v_skip_next;
-    v_left := regexp_replace(v_piece, '[^[:space:]]+@[^[:space:]]+', ' ', 'g');
-    v_left := regexp_replace(v_left, '\m(phone|ph|telephone|tel|mobile|mob|cell|office|work|direct|call|text|sms|me|on|at|any|time|my|number|no|p|m|t)\M', ' ', 'gi');
-    -- a label with no whole number of its own ("Fax 1:", "Licence") speaks for the next piece
-    v_skip_next := v_left ~ '[[:alpha:]]' and length(regexp_replace(v_piece, '[^0-9]', '', 'g')) < 6
-      and (v_piece ~ ':[[:space:]]*$' or v_piece ~* '\m(fax|facsimile|f\M|licen[cs]e|lic\M|qbcc|abn|acn|a\.b\.n|a\.c\.n|ref\M|reference|invoice|account|acct|bsb|member|policy)');
-    continue when v_skip or v_left ~ '[^0-9+(): \t.-]' or v_left ~ '^[^0-9]*0[23478][0-9][^0-9]';
-    v_digits := regexp_replace(v_left, '[^0-9+]', '', 'g');
-    v_parts := regexp_match(v_digits, '^(\+610?|0)([23478])([0-9]{4})([0-9]{4})$');
-    if v_parts is not null and not (v_abroad and v_parts[1] = '0') then
-      if v_parts[2] = '4' then  -- a mobile: 0491 570 006
-        return case when v_parts[1] = '0' then '0' else '+61 ' end || '4' || left(v_parts[3], 2) || ' ' || right(v_parts[3], 2) || left(v_parts[4], 1) || ' ' || right(v_parts[4], 3);
-      end if;
-      return case when v_parts[1] = '0' then '0' else '+61 ' end || v_parts[2] || ' ' || v_parts[3] || ' ' || v_parts[4];
-    end if;
-    v_parts := regexp_match(v_digits, '^(1[38]00)([0-9]{3})([0-9]{3})$');
-    if v_parts is not null then
-      return array_to_string(v_parts, ' ');
-    end if;
-  end loop;
-  return null;
-end $$;
-revoke all on function public.card_phone_from_details(text) from public, anon, authenticated;
-grant execute on function public.card_phone_from_details(text) to service_role;
 
 -- The founder's leads, prospects and clients, counted in one statement so nobody is seen in two statuses. Test payments are left out.
 -- Runs as the caller: row level security applies as well as the founder check.
@@ -203,7 +162,7 @@ begin
     v_slug := v_base || '-' || v_n;
   end loop;
 
-  v_phone := public.card_phone_from_details(v_intake.contact_details);
+  v_phone := v_intake.phone;
 
   -- The intake email is typed by whoever holds the order link, so on its own it could name someone else's contact.
   v_verified := v_order.customer_email is not null and lower(btrim(v_order.customer_email)) = lower(btrim(v_intake.email));
@@ -228,8 +187,8 @@ begin
       status = case when c.status in ('lead', 'prospect') then 'client' else c.status end,
       source = case when c.source = 'card_order_test' then 'card_order' else c.source end,
       metadata = (coalesce(c.metadata, '{}'::jsonb) - 'card_test' - 'card_email_unconfirmed' - 'card_provisional')
-        || jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug)
-        || case when v_was is not null then jsonb_build_object('card_tier', v_order.tier, 'where_met', v_intake.where_met) else '{}'::jsonb end,
+        || jsonb_build_object('card_order_reference', v_order.reference, 'card_order_id', v_order.id, 'card_slug', v_slug, 'card_tier', v_order.tier)
+        || case when v_was is not null then jsonb_build_object('where_met', v_intake.where_met) else '{}'::jsonb end,
       updated_at = now()
     where c.id = v_contact;
   else

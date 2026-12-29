@@ -38,7 +38,7 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
       .map((t) => t.trim())
       .filter(Boolean)
 
-    const body = {
+    const typed = {
       first_name: firstName || null,
       last_name: lastName || null,
       email: email || null,
@@ -48,6 +48,16 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
       status,
       business_id: businessId || null,
       tags,
+    }
+    // An edit sends only what was changed here, so a form left open cannot undo what happened to the contact in the meantime
+    // (a lead who has since paid would otherwise go back to being a lead).
+    const before: Record<string, unknown> = contact ? { ...contact, tags: contact.tags ?? [] } : {}
+    const body = isEdit
+      ? Object.fromEntries(Object.entries(typed).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key] || (key === 'tags' ? [] : null))))
+      : typed
+    if (isEdit && Object.keys(body).length === 0) {
+      onClose()
+      return
     }
 
     try {

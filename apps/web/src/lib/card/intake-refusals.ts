@@ -6,6 +6,7 @@ export const INTAKE_REFUSALS = {
   email: 'A valid email is required',
   business: 'Business name is too long',
   whereMet: 'Where we met is too long',
+  phone: 'Please check the phone number (20 characters at most), or leave it blank',
   film: 'Please choose a film',
   contactDetails: 'Please give the contact details to show at the end of your film (500 characters at most)',
   logoLink: 'The logo link must start with http:// or https://',

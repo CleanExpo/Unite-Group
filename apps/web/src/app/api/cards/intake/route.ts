@@ -40,6 +40,15 @@ export const dynamic = 'force-dynamic'
 export const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]{1,200}$/ // Stripe checkout session id shape
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
+// The phone exactly as it should appear on the card: any country, digits with the usual spacing and brackets, one number. 20 characters
+// is what contacts.phone holds. "+61 (0)4..." is stored without the (0), which nobody dials after a country code.
+const PHONE = /^\+?[0-9() .-]+$/
+function phoneNumber(value: unknown): string | null {
+  const t = text(value, 30)?.replace(/^(\+\d{1,3})\s*\(0\)\s*/, '$1 ')
+  const digits = t?.replace(/\D/g, '').length ?? 0
+  return t && t.length <= 20 && PHONE.test(t) && digits >= 6 && digits <= 15 ? t : null
+}
+
 const LINK = /^https?:\/\/[^\s<>"]+$/i
 
 function escapeHtml(v: string): string {
@@ -113,6 +122,7 @@ export async function POST(request: NextRequest) {
   const email = text(body.email, 254)
   const business = body.business == null || body.business === '' ? null : text(body.business, 120)
   const whereMet = body.where_met == null || body.where_met === '' ? null : text(body.where_met, 500)
+  const phone = body.phone == null || body.phone === '' ? null : phoneNumber(body.phone)
   const film = typeof body.film === 'string' && FILM_CHOICES.includes(body.film) ? body.film : null
   const contactDetails = text(body.contact_details, 500)
   const logoLink = body.logo_link == null || body.logo_link === '' ? null : text(body.logo_link, 500)
@@ -123,6 +133,7 @@ export async function POST(request: NextRequest) {
   if (body.business && business === null) return NextResponse.json({ error: INTAKE_REFUSALS.business }, { status: 400 })
   if (body.where_met && whereMet === null) return NextResponse.json({ error: INTAKE_REFUSALS.whereMet }, { status: 400 })
 
+  if (body.phone && phone === null) return NextResponse.json({ error: INTAKE_REFUSALS.phone }, { status: 400 })
   if (!film) return NextResponse.json({ error: INTAKE_REFUSALS.film }, { status: 400 })
   if (!contactDetails) return NextResponse.json({ error: INTAKE_REFUSALS.contactDetails }, { status: 400 })
   if (body.logo_link && (logoLink === null || !LINK.test(logoLink))) return NextResponse.json({ error: INTAKE_REFUSALS.logoLink }, { status: 400 })
@@ -166,6 +177,7 @@ export async function POST(request: NextRequest) {
     `Name: ${name}`,
     `Business: ${business ?? '(not given)'}`,
     `Email: ${email}`,
+    `Phone for the card: ${phone ?? '(not given)'}`,
     `Show at the end of the film: ${contactDetails}`,
     `Logo link: ${logoLink ?? '(none; buyer will reply to the receipt email with the logo)'}`,
     `Brief: ${brief ?? '(none)'}`,
@@ -183,6 +195,7 @@ export async function POST(request: NextRequest) {
       where_met: whereMet,
       film,
       contact_details: contactDetails,
+      ...(phone ? { phone } : {}), // column added by 20261229090000_card_intake_to_client
       logo_link: logoLink,
       brief,
       delivery_state: 'pending',

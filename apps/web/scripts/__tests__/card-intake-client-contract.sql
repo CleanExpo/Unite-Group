@@ -47,7 +47,7 @@ insert into fx values
   ('ref_25', :A, 'Other Mail',    null,                 'othermail@example.invalid', null);   -- paid with a different email, and nobody holds this one
 -- customer_email is what Stripe saw at checkout: the intake email for every order except ref_17 and ref_24 (none), ref_18 and ref_25 (another)
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_name, customer_email, amount_total, currency, livemode)
-  select founder, ref, 'cs_' || ref, 'evt_' || ref, 'ready', nm,
+  select founder, ref, 'cs_' || ref, 'evt_' || ref, case when ref = 'ref_7' then 'custom' else 'ready' end, nm,
          case when ref in ('ref_17', 'ref_24') then null when ref in ('ref_18', 'ref_25') then 'imposter@example.invalid' else mail end, 24900, 'aud', true from fx;
 insert into card_order_intakes (order_id, founder_id, name, business, email, where_met)
   select o.id, fx.founder, fx.nm, fx.biz, fx.mail, fx.met from fx join card_orders o on o.reference = fx.ref
@@ -124,6 +124,7 @@ begin
   select * into r from card_intake_to_client(ord_id('ref_7'));
   assert r.contact_id = first_contact, 'same email, any case, reuses the contact';
   assert r.created, 'but the second order still gets its own draft card';
+  assert (select metadata->>'card_order_reference' || '/' || (metadata->>'card_tier') from contacts where id = first_contact) = 'ref_7/custom', 'the contact names the newest order with its own tier';
   assert r.card_slug = 'sample-client-3', 'and its own suffixed slug, got ' || r.card_slug;
   assert (select count(*) from contacts where lower(email) = 'sample@example.invalid') = 1, 'still one contact for that buyer';
 
@@ -236,8 +237,6 @@ begin
   exception when insufficient_privilege then null; end;
   begin perform card_slug_from_name('x'); raise exception 'anon executed the slug helper';
   exception when insufficient_privilege then null; end;
-  begin perform card_phone_from_details('x'); raise exception 'anon executed the phone helper';
-  exception when insufficient_privilege then null; end;
   begin perform contact_status_counts(); raise exception 'anon counted contacts';
   exception when insufficient_privilege then null; end;
   assert (select count(*) from contacts) = 0, 'anon must read no contacts';
@@ -283,23 +282,23 @@ reset role;
 -- 8. test payments, staff-card payments, staff-shaped names and the phone in the buyer's details
 insert into contacts (founder_id, first_name, email, status, source, phone)
   values (:A, 'Real', 'reallead@example.invalid', 'lead', 'website_form', null), (:A, 'Holder', 'holder@example.invalid', 'lead', 'website_form', null);
-create temp table fy (ref text, tier text, live boolean, nm text, mail text, details text);
+create temp table fy (ref text, tier text, live boolean, nm text, mail text, phone text);
 insert into fy values
-  ('t_1', 'ready',  false, 'Test Buyer', 'testbuyer@example.invalid', 'Test Buyer, Director, 0491 570 006, example.invalid'),
-  ('t_2', 'custom', false, 'Real Lead',  'reallead@example.invalid',  'ABN 12 345 678 901'),
-  ('t_3', 'ready',  true,  'Realname Person', 'testbuyer@example.invalid', 'Call +61 2 5550 1234 any time'),
-  ('t_4', 'ready',  true,  'S 0123456789abcdef', 'staffy@example.invalid', '(02) 5550 1234'),
+  ('t_1', 'ready',  false, 'Test Buyer', 'testbuyer@example.invalid', '0491 570 006'),
+  ('t_2', 'custom', false, 'Real Lead',  'reallead@example.invalid',  null),
+  ('t_3', 'ready',  true,  'Realname Person', 'testbuyer@example.invalid', '+61 2 5550 1234'),
+  ('t_4', 'ready',  true,  'S 0123456789abcdef', 'staffy@example.invalid', null),
   ('t_7', 'ready',  true,  'Someone Else', 'holder@example.invalid', '0491 570 006'),
   ('t_8', 'ready',  false, 'Trial Name', 'corrected@example.invalid', '0491 570 006'),
   ('t_9', 'ready',  true,  'Paid Name', 'corrected@example.invalid', '+61 2 5550 1234'),
   ('t_10', 'ready', true,  'Early Typo', 'settled@example.invalid', '0491 570 006'),
-  ('t_12', 'ready', true,  'Spaced Phone', 'spaced@example.invalid', '+61 4 9 1 5 7 0 0 0 6'),
+  ('t_12', 'ready', true,  'Spaced Phone', 'spaced@example.invalid', '+61 4 9157 0006 (01)'),
   ('t_11', 'ready', true,  'Right Name', 'settled@example.invalid', '+61 2 5550 1234'),
   ('t_5', 'extra_business', true, 'Staff Seats', 'seats@example.invalid', null);
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
   select :A, ref, 'cs_' || ref, 'evt_' || ref, tier, case when ref <> 't_10' then mail end, 24900, 'aud', live from fy;
-insert into card_order_intakes (order_id, founder_id, name, email, contact_details)
-  select o.id, :A, nm, mail, details from fy join card_orders o on o.reference = fy.ref;
+insert into card_order_intakes (order_id, founder_id, name, email, phone, contact_details)
+  select o.id, :A, nm, mail, phone, 'Sample Person, 0499 999 999' from fy join card_orders o on o.reference = fy.ref;
 set role service_role;
 do $$
 declare r record; r3 record; c record; v_before record;
@@ -308,15 +307,15 @@ begin
   select * into c from contacts where id = r.contact_id;
   assert c.source = 'card_order_test' and c.metadata->>'card_test' = 'true' and c.status = 'client', 'a test buyer is in the CRM and marked as a test';
   assert c.metadata->>'card_slug' = r.card_slug, 'the contact names its draft card';
-  assert c.phone = '0491 570 006', 'the new client has the phone from the details';
-  assert (select phone from card_profiles where card_slug = r.card_slug) = '0491 570 006', 'the phone in the details is on the draft';
+  assert c.phone = '0491 570 006', 'the new client has the phone the buyer typed';
+  assert (select phone from card_profiles where card_slug = r.card_slug) = '0491 570 006', 'the phone the buyer typed is on the draft';
 
   select * into v_before from contacts where email = 'reallead@example.invalid';
   select * into r from card_intake_to_client(ord_id('t_2'));
   select * into c from contacts where email = 'reallead@example.invalid';
   assert r.contact_id = c.id and c.status = 'lead' and c.updated_at = v_before.updated_at and c.metadata = v_before.metadata,
     'a test payment never changes a real contact';
-  assert (select phone from card_profiles where card_slug = r.card_slug) is null, 'an ABN is not a phone number';
+  assert (select phone from card_profiles where card_slug = r.card_slug) is null, 'with no phone given it stays blank: the free text is never read for one';
 
   select * into r3 from card_intake_to_client(ord_id('t_3'));
   select * into c from contacts where id = r3.contact_id;
@@ -327,7 +326,7 @@ begin
 
   select * into r from card_intake_to_client(ord_id('t_4'));
   assert r.card_slug = 's-0123456789abcdef-2', 'a staff-card shaped slug would be unreadable at /c/, got ' || r.card_slug;
-  assert (select phone from card_profiles where card_slug = r.card_slug) = '02 5550 1234', 'a bracketed area code is read';
+  assert (select phone from contacts where id = r.contact_id) is null, 'no phone given, no phone on the client';
 
   select * into r from card_intake_to_client(ord_id('t_7'));
   select * into c from contacts where email = 'holder@example.invalid';
@@ -351,95 +350,18 @@ begin
   assert r3.contact_id = r.contact_id and c.first_name = 'Right' and c.phone = '+61 2 5550 1234' and not (c.metadata ? 'card_email_unconfirmed'),
     'a confirmed purchase settles the unconfirmed client';
 
-  -- production's contacts.phone is varchar(20): a spaced-out number is stored in the usual form, never refused
+  -- production's contacts.phone is varchar(20): the longest phone the form accepts fits it
   select * into r from card_intake_to_client(ord_id('t_12'));
-  assert (select phone from contacts where id = r.contact_id) = '+61 491 570 006', 'a widely spaced phone fits the live column';
+  assert (select phone from contacts where id = r.contact_id) = '+61 4 9157 0006 (01)', 'a 20 character phone fits the live column';
 
   begin perform card_intake_to_client(ord_id('t_5')); raise exception 'staff-card payment accepted';
   exception when sqlstate '22023' then null; end;
 end $$;
--- 9. the phone in free text is one whole Australian number standing on its own, or nothing: never an ABN, a fax, a postcode's digits or two numbers joined
+-- 9. a phone longer than the live contacts column can hold is refused when the form is stored, not when the client is made
 reset role;
-create temp table fp (n int generated always as identity, details text, want text);
-insert into fp (details, want) values
-  ('ABN 51 000 000 001, call 0491 570 006', '0491 570 006'),
-  ('QBCC 1234567, 0491 570 006', '0491 570 006'),
-  ('QBCC licence 0412345678, 1300 000 000', '1300 000 000'),
-  ('Brisbane QLD 4000, 0491 570 006', '0491 570 006'),
-  ('4000 QLD 0491 570 006', null),
-  (E'02 5550 1234\n0491 570 006', '02 5550 1234'),
-  (E'Alice Springs NT 0870\n02 5550 1234', '02 5550 1234'),
-  ('Fax: 02 5550 1234, mobile 0491 570 006', '0491 570 006'),
-  ('Facsimile: 02 5550 1234, Mobile 0491 570 006', '0491 570 006'),
-  ('02 5550 1234 (fax), 0491 570 006', '0491 570 006'),
-  (E'Fax:\n02 5550 1234\n0491 570 006', '0491 570 006'),
-  ('Ph 02 5550 1234, fax 02 5550 9999', '02 5550 1234'),
-  ('(02) 5550 1234', '02 5550 1234'),
-  ('(0491 570 006)', '0491 570 006'),
-  ('0491.570.006', '0491 570 006'),
-  ('0491-570-006.', '0491 570 006'),
-  ('0491570006', '0491 570 006'),
-  ('+61 (0)491 570 006', '+61 491 570 006'),
-  ('+61491570006', '+61 491 570 006'),
-  ('(+61) 2 5550 1234', '+61 2 5550 1234'),
-  ('1800 000 000', '1800 000 000'),
-  ('+64 21 555 1234 / +61 491 570 006', '+61 491 570 006'),
-  ('+33 04 12 34 56 78 / 0491 570 006', '0491 570 006'),
-  (E'+33 (0)4 12 34 56 78\n0491 570 006', '0491 570 006'),
-  ('Paris +33 1 2345 6789; Office (02) 5550 1234', '02 5550 1234'),
-  ('ABN 51 041 234 567 0491 570 006', null),
-  ('51 041 234 567 8 Sample St', null),
-  ('ABN: 51041234567', null),
-  ('ACN 041 234 567 8 Sample St', null),
-  ('A.C.N. 041 234 567 8 Sample St', null),
-  ('0491 570 006 4000', null),
-  ('0491 570 006  02 5550 1234', null),
-  ('0870 02 5550 1234', null),
-  ('Fax: (02) 5550 1234', null),
-  ('F 02 5550 1234', null),
-  ('02 5550 1234 fax', null),
-  ('Licence 0412345678', null),
-  ('AB0412345678', null),
-  ('0412345678A', null),
-  ('04915700061', null),
-  ('0491 570 00', null),
-  ('+1 212 555 0100', null),
-  ('+33 (0)4 12 34 56 78', null),
-  ('+33 04 12 34 56 78', null),
-  ('33 (0)4 12 34 56 78', null),
-  ('0011 33 (0)4 12 34 56 78', null),
-  ('0011 33 04 12 34 56 78', null),
-  ('Sample Person, Director, 0491 570 006, sample@example.invalid, example.invalid', '0491 570 006'),
-  ('sample2@example.invalid 0491 570 006', '0491 570 006'),
-  ('M: 0491 570 006', '0491 570 006'),
-  (E'Mobile:\n0491 570 006', '0491 570 006'),
-  ('Office 02 5550 1234 or mobile 0491 570 006', null),
-  (E'Fax 1:\n02 5550 1234', null),
-  (E'Fax 1:\n  \n02 5550 1234', null),
-  (E'After hours carer:\n02 5550 1234', null),
-  ('NZ mobile: 021 123 4567', null),
-  ('021 123 4567', null),
-  (E'New Zealand\n0211234567', null),
-  (E'New Zealand\n+61 491 570 006', '+61 491 570 006'),
-  ('Sample Person 0491 570 006', null),
-  ('sample@example.invalid', null);
-insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
-  select :A, 'p_' || n, 'cs_p_' || n, 'evt_p_' || n, 'ready', 'p' || n || '@example.invalid', 24900, 'aud', true from fp;
-insert into card_order_intakes (order_id, founder_id, name, email, contact_details)
-  select o.id, :A, 'Phone Case', 'p' || n || '@example.invalid', details from fp join card_orders o on o.reference = 'p_' || n;
-grant select on fp to service_role;
-set role service_role;
-do $$
-declare f record; r record; got text; card text;
-begin
-  for f in select * from fp order by n loop
-    select * into r from card_intake_to_client(ord_id('p_' || f.n));
-    select phone into got from contacts where id = r.contact_id;
-    select phone into card from card_profiles where card_slug = r.card_slug;
-    assert got is not distinct from f.want, format('phone from "%s": wanted %s, got %s', f.details, f.want, got);
-    assert card is not distinct from got, 'the card and the client carry the same phone';
-  end loop;
-end $$;
+do $$ begin
+  update card_order_intakes set phone = repeat('1', 21) where order_id = ord_id('t_1'); raise exception 'a 21 character phone was stored';
+exception when check_violation then null; end $$;
 -- a failure part-way leaves nothing behind, so a retry starts clean
 reset role;
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode)
@@ -467,7 +389,8 @@ end $$;
 reset role;
 
 -- 10. the founder's totals: their own contacts only, one status each, no test payment, a contact with no source counted
-insert into contacts (founder_id, first_name, status, source) values (:A, 'Counted Test', 'client', 'card_order_test'), (:A, 'No Source', 'client', null);
+insert into contacts (founder_id, first_name, status, source) values (:A, 'Counted Test', 'client', 'card_order_test'), (:A, 'No Source', 'client', null),
+  (:A, 'Open Prospect', 'prospect', null), (:A, 'Test Prospect', 'prospect', 'card_order_test'), (:A, 'Open Lead', 'lead', null), (:A, 'Test Lead', 'lead', 'card_order_test');
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
 do $$
@@ -477,6 +400,7 @@ begin
   assert t.client = (select count(*) from contacts where status = 'client' and coalesce(source, '') <> 'card_order_test'), 'clients exclude test payments';
   assert t.lead = (select count(*) from contacts where status = 'lead' and coalesce(source, '') <> 'card_order_test'), 'leads are counted';
   assert t.prospect = (select count(*) from contacts where status = 'prospect' and coalesce(source, '') <> 'card_order_test'), 'prospects are counted';
+  assert t.client > 0 and t.lead > 0 and t.prospect = 1, 'every total has somebody to count';
   assert exists (select 1 from contacts where source = 'card_order_test' and status = 'client'), 'there is a test client to leave out';
   assert exists (select 1 from contacts where source is null and status = 'client'), 'there is a client with no source to count';
 end $$;
@@ -485,11 +409,15 @@ set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
 do $$ begin assert (select client from contact_status_counts()) = 1, 'B counts only their own'; end $$;
 reset role;
--- 11. service_role may write what it built on an order, and nothing about the payment
+-- 11. exactly who may do what: the four build columns and nothing else on an order, and each function for its one caller
 do $$ begin
-  assert has_column_privilege('service_role', 'public.card_orders', 'contact_id', 'update') and has_column_privilege('service_role', 'public.card_orders', 'card_slug', 'update')
-    and has_column_privilege('service_role', 'public.card_orders', 'card_build_alerted_at', 'update') and has_column_privilege('service_role', 'public.card_orders', 'card_build_attempted_at', 'update'), 'the four build columns are writable';
-  assert not has_column_privilege('service_role', 'public.card_orders', 'amount_total', 'update') and not has_column_privilege('service_role', 'public.card_orders', 'livemode', 'update'), 'payment columns are not';
+  assert (select array_agg(attname::text order by attname) from pg_attribute where attrelid = 'public.card_orders'::regclass and attnum > 0
+          and not attisdropped and has_column_privilege('service_role', attrelid, attnum, 'update'))
+    = array['card_build_alerted_at', 'card_build_attempted_at', 'card_slug', 'contact_id'], 'service_role updates exactly the four build columns';
+  assert (select array_agg(f || ':' || r order by f, r) from unnest(array['card_intake_to_client(uuid)', 'card_slug_from_name(text)', 'contact_status_counts()']) f,
+          unnest(array['anon', 'authenticated', 'service_role']) r
+          where has_function_privilege(r, 'public.' || f, 'execute') and not (f = 'contact_status_counts()' and r = 'service_role'))
+    = array['card_intake_to_client(uuid):service_role', 'card_slug_from_name(text):service_role', 'contact_status_counts():authenticated'], 'each function has only its own caller';
 end $$;
 
 select 'G6_CONTRACT_PASS' as result;

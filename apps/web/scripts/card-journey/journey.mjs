@@ -47,10 +47,12 @@ const sendDetails = async (page, who) => {
   await page.getByLabel('Business name').fill(who.business)
   await page.getByLabel('Email (the one you paid with)').fill(who.email)
   await page.getByLabel('Which film did you choose?').selectOption({ index: 1 })
-  await page.getByLabel('Contact details to show at the end of the film').fill(`${who.name}, Director, ${who.phone}, ${who.email}`)
+  await page.getByLabel('Contact details to show at the end of the film').fill(`${who.name}, Director, ${who.email}`)
+  await page.getByLabel('Phone number for your card (optional)').fill(who.phone)
   const answer = page.waitForResponse((r) => r.url().endsWith('/api/cards/intake'))
   await page.locator('form button[type=submit]').click()
-  return (await answer).status()
+  const res = await answer
+  return { status: res.status(), received: (await res.json()).received === true }
 }
 
 const problems = []
@@ -96,7 +98,7 @@ try {
   step('the paid order was recorded')
   await shot(page, '3-details-form')
   // 202, not 200: the details are stored, but this copy is not allowed to send the founder's alert email
-  expect([200, 202]).toContain(await sendDetails(page, buyer))
+  expect(await sendDetails(page, buyer)).toEqual({ status: 202, received: true })
   await shot(page, '4-details-sent')
   step('the buyer sent their details')
 
@@ -143,7 +145,7 @@ try {
   const before = await counts()
   const intake = async () => (await db(`card_orders?stripe_session_id=eq.${session}&select=card_order_intakes(*)`))[0].card_order_intakes
   const intakeBefore = await intake()
-  expect(await sendDetails(page, { ...buyer, business: 'Somebody Else Pty Ltd' })).toBe(409)
+  expect(await sendDetails(page, { ...buyer, business: 'Somebody Else Pty Ltd' })).toEqual({ status: 409, received: false })
   expect(await intake()).toEqual(intakeBefore) // every stored field, so a changed resend cannot slip through
   const orders = await db(`card_orders?stripe_session_id=eq.${session}&select=id,contact_id,card_slug,livemode,card_order_intakes(name,business,email)`)
   const contacts = await db(`contacts?email=eq.${encodeURIComponent(buyer.email)}&select=id,status,source,phone`)
@@ -163,7 +165,7 @@ try {
   try {
     expect((await signedPayment(lateSession, late.email)).status).toBe(200)
     await page.goto(`${env.APP}/cards/thanks?session_id=${lateSession}`)
-    expect([200, 202]).toContain(await sendDetails(page, late))
+    expect(await sendDetails(page, late)).toEqual({ status: 202, received: true })
     const waiting = await lateOrder()
     expect(waiting.card_slug).toBeNull(); expect([waiting.card_order_intakes].flat()).toEqual([{ name: late.name }])
   } finally { stack('mend') }

@@ -37,10 +37,11 @@ export const CARD_ENV_NAMES = [
   'MAILTRAP_API_KEY',
 ] as const
 
-/** The columns added by migration 20261030120000_card_order_intakes_payload_delivery. */
+/** The columns added by migrations 20261030120000_card_order_intakes_payload_delivery and 20261229090000_card_intake_to_client (phone). */
 export const INTAKE_PAYLOAD_COLUMNS = [
   'film',
   'contact_details',
+  'phone',
   'logo_link',
   'brief',
   'delivery_state',

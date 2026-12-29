@@ -16,8 +16,14 @@ JWT=card-journey-local-secret-not-a-real-secret-001
 FOUNDER=00000000-0000-4000-8000-00000000000a; FOUNDER_EMAIL=founder@card-journey.invalid; FOUNDER_PASSWORD=card-journey-local-only
 
 stop_pid() { [[ -f "$RUN/$1.pid" ]] && kill "$(cat "$RUN/$1.pid")" 2>/dev/null || true; rm -f "$RUN/$1.pid"; }
-# the container names are shared by the whole computer, so a copy started from another CARD_JOURNEY_DIR is refused, never removed
-mine() { local o; o=$(docker inspect -f '{{index .Config.Labels "card-journey.run"}}' "$DB" 2>/dev/null) || return 0; [[ "$o" == "$RUN" ]] || { echo "a card-journey copy from '$o' is running; stop it from there" >&2; exit 1; }; }
+# The container names are shared by the whole computer, so every command first checks who made what is there. A copy started from another
+# CARD_JOURNEY_DIR, or one with no label, is refused; so is a docker that does not answer. "mine running" also needs the database to exist.
+mine() {
+  local all o; all=$(docker ps -a --format '{{.Names}} run={{.Label "card-journey.run"}}') || { echo "docker did not answer" >&2; exit 1; }
+  all=$(grep -E "^($DB|$AUTH|$REST) " <<<"$all" || true)
+  while IFS= read -r o; do [[ -z "$o" || "${o#* run=}" == "$RUN" ]] || { echo "not made by this run: $o; stop it from there" >&2; exit 1; }; done <<<"$all"
+  [[ "${1:-}" != running ]] || grep -q "^$DB " <<<"$all" || { echo "this run has no database; use up" >&2; exit 1; }
+}
 down() { mine; stop_pid app; stop_pid gateway; docker rm -f "$REST" "$AUTH" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
 psqlc() { docker exec -i -e PGPASSWORD=postgres "$DB" psql -h 127.0.0.1 -v ON_ERROR_STOP=1 -q "$@"; }
 wait_for() { for _ in $(seq "$2"); do curl -sf -o /dev/null "$1" && return 0; sleep 1; done; echo "no answer from $1" >&2; return 1; }
@@ -32,7 +38,7 @@ database() {
   # the image restarts once while it sets itself up, so wait for it to stay up
   local ok=0; for _ in $(seq 90); do if psqlc -U postgres -d postgres -c 'select 1' >/dev/null 2>&1; then ok=$((ok+1)); [[ $ok -ge 4 ]] && break; else ok=0; fi; sleep 1; done
   psqlc -U supabase_admin -d postgres -c "alter role authenticator password 'postgres'; alter role supabase_auth_admin password 'postgres'"
-  docker run -d --name "$AUTH" --network "$NET" -p "127.0.0.1:$AUTH_PORT:9999" -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 \
+  docker run -d --name "$AUTH" --label "card-journey.run=$RUN" --network "$NET" -p "127.0.0.1:$AUTH_PORT:9999" -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 \
     -e API_EXTERNAL_URL="http://localhost:$APP_PORT/auth/v1" -e GOTRUE_DB_DRIVER=postgres \
     -e GOTRUE_DB_DATABASE_URL="postgres://supabase_auth_admin:postgres@$DB:5432/postgres" -e GOTRUE_SITE_URL="http://localhost:$APP_PORT" \
     -e GOTRUE_JWT_SECRET="$JWT" -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
@@ -50,7 +56,7 @@ database() {
   done
   psqlc -U postgres -d postgres -c "insert into public.auth_allowlist (email) values ('$FOUNDER_EMAIL') on conflict do nothing"
   [[ "$(psqlc -U postgres -d postgres -Atc "select relkind from pg_class where oid='public.contacts'::regclass")" == r ]] || { echo "contacts is not a table" >&2; exit 1; }
-  docker run -d --name "$REST" --network "$NET" -p "127.0.0.1:$REST_PORT:3000" -e PGRST_DB_URI="postgres://authenticator:postgres@$DB:5432/postgres" \
+  docker run -d --name "$REST" --label "card-journey.run=$RUN" --network "$NET" -p "127.0.0.1:$REST_PORT:3000" -e PGRST_DB_URI="postgres://authenticator:postgres@$DB:5432/postgres" \
     -e PGRST_DB_SCHEMAS=public -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT" -e PGRST_DB_EXTRA_SEARCH_PATH=public,extensions \
     postgrest/postgrest:v13.0.5 >/dev/null
 }
@@ -83,9 +89,9 @@ EOF
 
 case "${1:-}" in
   up) down; database; (app_env; cd "$WEB"; pnpm run build > "$RUN/build.log" 2>&1 || { tail -20 "$RUN/build.log" >&2; exit 1; }); serve ;;
-  serve) serve ;;
-  break) psqlc -U postgres -d postgres -c 'revoke execute on function public.card_intake_to_client(uuid) from service_role' ;;
-  mend) psqlc -U postgres -d postgres -c 'grant execute on function public.card_intake_to_client(uuid) to service_role' ;;
+  serve) mine running; serve ;;
+  break) mine running; psqlc -U postgres -d postgres -c 'revoke execute on function public.card_intake_to_client(uuid) from service_role' ;;
+  mend) mine running; psqlc -U postgres -d postgres -c 'grant execute on function public.card_intake_to_client(uuid) to service_role' ;;
   down) down ;;
   *) echo "usage: stack.sh up|serve|break|mend|down" >&2; exit 2 ;;
 esac

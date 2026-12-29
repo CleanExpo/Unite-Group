@@ -128,6 +128,26 @@ describe('POST /api/cards/intake', () => {
     })
   })
 
+  it.each([
+    ['0491 570 006', '0491 570 006'],
+    [' (02) 5550 1234 ', '(02) 5550 1234'],
+    ['+61 (0)491 570 006', '+61 491 570 006'],
+    ['+64 21 555 1234', '+64 21 555 1234'],
+    ['1300 000 000', '1300 000 000'],
+  ])('stores the phone typed in the phone box: %s', async (typed, stored) => {
+    const db = mockDb({ data: [ORDER] })
+    expect((await POST(req({ ...BODY, phone: typed }))).status).toBe(201)
+    expect(db.insert).toHaveBeenCalledWith(expect.objectContaining({ phone: stored }))
+    expect(vi.mocked(sendEmail).mock.calls[0][0].text).toContain(`Phone for the card: ${stored}`)
+  })
+
+  it('never takes a phone out of the contact details', async () => {
+    const db = mockDb({ data: [ORDER] })
+    expect((await POST(req({ ...BODY, phone: '' }))).status).toBe(201)
+    expect(db.insert).toHaveBeenCalledWith(expect.not.objectContaining({ phone: expect.anything() }))
+    expect(vi.mocked(sendEmail).mock.calls[0][0].text).toContain('Phone for the card: (not given)')
+  })
+
   it.each([[null], [[]], ['text'], [7]])('refuses a body that is not an object: %j', async (body) => {
     const db = mockDb({ data: [ORDER] })
     const res = await POST(req(body))
@@ -200,6 +220,11 @@ describe('POST /api/cards/intake', () => {
     ['an unknown film', { ...BODY, film: 'not-a-film' }],
     ['no contact details', { ...BODY, contact_details: ' ' }],
     ['a logo link that is not http(s)', { ...BODY, logo_link: 'javascript:alert(1)' }],
+    ['words in the phone box', { ...BODY, phone: 'Fax 02 5550 1234' }],
+    ['two numbers in the phone box', { ...BODY, phone: '0491570006 025550123' }],
+    ['a phone with too few digits', { ...BODY, phone: '12345' }],
+    ['a phone longer than the client record holds', { ...BODY, phone: '0 4 9 1 5 7 0 0 0 6 1' }],
+    ['a phone that is not text', { ...BODY, phone: 491570006 }],
     ['an over-long brief', { ...BODY, brief: 'x'.repeat(1501) }],
   ])('rejects %s with 400 before touching the database', async (_label, body) => {
     const db = mockDb({ data: [ORDER] })
