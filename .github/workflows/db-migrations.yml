@@ -191,7 +191,9 @@ jobs:
         run: |
           status=0
           supabase db push --linked --include-all --skip-vault --workdir db-release > push.txt 2>&1 || status=$?
-          cat push.txt
+          # This log can be public and a database message can quote a row, so only these exact words are shown.
+          grep -oE '^Applying migration [0-9]+_[a-z0-9_]+\.sql|^Finished supabase db push|SQLSTATE [0-9A-Z]{5}' push.txt || true
+          [ "$status" -eq 0 ] || echo "::error::The push did not succeed. The full message is in the Supabase dashboard: Logs, Postgres."
           exit "$status"
 
       # Runs after a failed push too: a push can fail with some files already applied, and that is when somebody
@@ -201,6 +203,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+          PUSH_RESULT: ${{ steps.apply.outcome }}
         run: |
           supabase migration list --linked --workdir db-release > prod-ledger-after.txt
-          node scripts/db/migration-drift.mjs --ledger prod-ledger-after.txt --mode report --since prod-ledger.txt --pushed push.txt
+          node scripts/db/migration-drift.mjs --ledger prod-ledger-after.txt --mode report --since prod-ledger.txt --pushed push.txt --push-result "$PUSH_RESULT"

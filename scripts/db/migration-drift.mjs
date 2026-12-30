@@ -58,8 +58,12 @@ export function parseLedger(text) {
     const cells = (line) => line.split('|').map((c) => c.trim().replace(/^`+|`+$/g, '').trim());
     let remote = -1;
     for (const line of raw.split('\n')) {
-      if (!line.includes('|') && remote !== -1 && /\d{14}/.test(line)) throw new DriftInputError(`ledger table row is broken: ${line.trim().slice(0, 200)}`);
-      if (!line.includes('|') || /^[\s|+\-─│┼]+$/.test(line)) continue;
+      if (/^[\s|+\-─│┼]*$/.test(line)) continue;
+      // Inside the table every other line is a row. One without a column mark is a row that was cut off, whatever its length.
+      if (!line.includes('|')) {
+        if (remote !== -1) throw new DriftInputError(`ledger table row is broken: ${line.trim().slice(0, 200)}`);
+        continue;
+      }
       if (remote === -1) {
         if (/\blocal\b.*\bremote\b/i.test(line)) remote = cells(line).findIndex((c) => /^remote$/i.test(c));
         if (remote === -1) throw new DriftInputError('ledger table has no Local | Remote header before its rows: refusing to guess which column is the database');
@@ -107,6 +111,15 @@ export function loadMap(path) {
   for (const key of ['prodProjectRef', 'migrationsDir', 'identitySentinels', 'mapped', 'held']) {
     if (map[key] === undefined) throw new DriftInputError(`ledger map is missing "${key}"`);
   }
+  const text = (v) => typeof v === 'string' && v !== '';
+  const shapes = {
+    prodProjectRef: text(map.prodProjectRef),
+    migrationsDir: text(map.migrationsDir),
+    identitySentinels: Array.isArray(map.identitySentinels) && map.identitySentinels.length > 0 && map.identitySentinels.every(text),
+    mapped: Array.isArray(map.mapped) && map.mapped.every((m) => text(m?.file) && text(m?.ledgerVersion)),
+    held: Array.isArray(map.held) && map.held.every((h) => text(h?.file) && text(h?.kind) && text(h?.reason)),
+  };
+  for (const [key, ok] of Object.entries(shapes)) if (!ok) throw new DriftInputError(`ledger map has a "${key}" that cannot be read`);
   return map;
 }
 
@@ -373,8 +386,9 @@ export function verdict(drift, mode, approved = null) {
  * Orphans are split by provenance. A "replaced" orphan is the old ledger version of a file in the map:
  * its replacement is known, so reverting it loses nothing. A "legacy" orphan has no file and no
  * replacement in this repository (early numbered migrations, repair replays, backups). Reverting one
- * deletes real history, so it is printed as a separate decision with a backup step, never as part of
- * the routine plan. `supabase db push` refuses to run while either kind exists.
+ * deletes real history, so it is printed as a separate decision, never as part of the routine plan.
+ * Every plan starts with a full copy of the table: a history row holds the SQL it ran, and removing a
+ * replaced row loses that SQL just as surely as removing a legacy one. No release waits for any of this.
  */
 export function repairPlan(drift, map, files, ledger = []) {
   const problems = lintMigrations(files, map);
@@ -391,34 +405,37 @@ export function repairPlan(drift, map, files, ledger = []) {
     '# Ledger-only repair for the production database. These commands change the migration history table, never the schema.',
     '# Printed by scripts/db/migration-drift.mjs --repair-plan. Nothing here has been run.',
   ];
+  if (!toApply.length && !replaced.length && !legacy.length && !drift.held.length) return [...lines, '', '# Nothing to repair.'].join('\n');
+  lines.push('', '# 1. FIRST, copy the whole table (Supabase SQL editor). Every step below adds or removes rows, and a removed row takes the SQL',
+    '#    it ran with it. A version and a name alone cannot be put back, so the copy keeps every column:',
+    '#      create table supabase_migrations.schema_migrations_saved_<date> as table supabase_migrations.schema_migrations;',
+    '#    Then check the copy. Both numbers must be the same, and not 0, before going on:',
+    '#      select (select count(*) from supabase_migrations.schema_migrations) as live, (select count(*) from supabase_migrations.schema_migrations_saved_<date>) as saved;',
+    '#    To put rows back, insert them from the copy.',
+    '#    (scripts/db/__fixtures__/prod-ledger-2026-11-23.txt lists versions and names only. It is not a backup.)');
   if (toApply.length) {
-    lines.push('', `# 1. Record ${toApply.length} hand-applied file(s) under their own file version:`, cmd('applied', toApply));
+    lines.push('', `# 2. Record ${toApply.length} hand-applied file(s) under their own file version:`, cmd('applied', toApply));
     for (const f of drift.mappedApplied) lines.push(`#    ${versionOf.get(f)} ${f.slice(15)} (was recorded as ${mappedByFile.get(f).ledgerVersion})`);
   }
   if (replaced.length) {
-    lines.push('', `# 2. Remove the ${replaced.length} old ledger row(s) that step 1 replaces. Each has a known replacement above; nothing is lost.`, cmd('reverted', replaced));
+    lines.push('', `# 3. Remove the ${replaced.length} old ledger row(s) that step 2 replaces. The SQL each one ran stays only in the copy from step 1.`, cmd('reverted', replaced));
   }
   if (legacy.length) {
-    lines.push('', `# 3. DECISION NEEDED. ${legacy.length} ledger row(s) have no file and no replacement in this repository (early numbered migrations, repair replays, backups).`,
-      '#    `supabase db push` refuses to run while they exist, and it has no option to skip them. Removing them deletes real migration history',
-      '#    (the schema is untouched), including the SQL each row ran, which exists nowhere else. Save every column first, because',
-      '#    a version and a name alone cannot be put back:',
-      '#      create table supabase_migrations.schema_migrations_saved_<date> as table supabase_migrations.schema_migrations;   -- Supabase SQL editor',
-      '#    Check that the copy holds the same number of rows before going on. To put rows back, insert them from the copy.',
-      '#    (scripts/db/__fixtures__/prod-ledger-2026-11-23.txt lists versions and names only. It is not a backup.)',
+    lines.push('', `# 4. DECISION NEEDED. ${legacy.length} ledger row(s) have no file and no replacement in this repository (early numbered migrations, repair replays, backups).`,
+      '#    Releases do not need this. Removing them deletes real migration history (the schema is untouched), including the SQL each row',
+      '#    ran, which would then exist only in the copy from step 1.',
       cmd('reverted', legacy));
     for (const v of legacy.filter((x) => nameOf.get(x))) lines.push(`#    ${v} ${nameOf.get(v)}`);
   }
   if (drift.held.length) {
-    lines.push('', '# 4. Held files. Do NOT run these blindly. For each, check read-only whether its objects exist in production.',
+    lines.push('', '# 5. Held files. Do NOT run these blindly. For each, check read-only whether its objects exist in production.',
       '#    Exists: record it with `supabase migration repair ... --status applied <version>`.',
-      '#    Missing: remove its entry from "held" in scripts/db/migration-ledger-map.json in a reviewed change; db push then applies it.');
+      '#    Missing: remove its entry from "held" in scripts/db/migration-ledger-map.json in a reviewed change, then approve it in scripts/db/production-apply.json.');
     for (const f of drift.held) {
       const h = map.held.find((x) => x.file === f);
       lines.push(`#    ${f} [${h.kind}]: ${h.reason}`);
     }
   }
-  if (!toApply.length && !replaced.length && !legacy.length && !drift.held.length) lines.push('', '# Nothing to repair.');
   return lines.join('\n');
 }
 
@@ -426,7 +443,10 @@ export function repairPlan(drift, map, files, ledger = []) {
 export const fingerprint = (sql) => createHash('sha256').update(sql).digest('hex');
 
 /**
- * The approvals in production-apply.json: `[{ "file": name without .sql, "sha256": fingerprint of that file }]`.
+ * The approvals in production-apply.json: `[{ "file": name without .sql, "sha256": fingerprint of that file,
+ * "check": how to see afterwards that it did its work }]`.
+ * The check is needed because a recorded version is not a result: some files skip their work with a NOTICE when
+ * something they need is missing, and are recorded all the same. The job prints it. It does not run it.
  * One bad entry refuses the whole list. Skipping it and releasing the rest would release something nobody approved as
  * a set, and a file may need the one that was skipped.
  */
@@ -435,12 +455,14 @@ export function parseApprovals(armed) {
   const seen = new Set();
   return armed.approvedFiles.map((entry, i) => {
     const keys = entry && typeof entry === 'object' && !Array.isArray(entry) ? Object.keys(entry).sort().join() : '';
-    if (keys !== 'file,sha256' || typeof entry.file !== 'string' || !FILE_RE.test(`${entry.file}.sql`) || !/^[0-9a-f]{64}$/.test(entry.sha256)) {
-      throw new DriftInputError(`approvedFiles entry ${i + 1} must be exactly { "file": "<name without .sql>", "sha256": "<fingerprint>" }: the whole list is refused`);
-    }
+    const refuse = (what) => { throw new DriftInputError(`approvedFiles entry ${i + 1} ${what}: the whole list is refused`); };
+    if (keys !== 'check,file,sha256') refuse('must hold exactly "file", "sha256" and "check"');
+    if (typeof entry.file !== 'string' || !FILE_RE.test(`${entry.file}.sql`)) refuse('needs a "file" that is a migration name without .sql');
+    if (typeof entry.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(entry.sha256)) refuse('needs a "sha256" that is the fingerprint --approval prints');
+    if (typeof entry.check !== 'string' || !/^\S[^\p{Cc}]{8,298}\S$/u.test(entry.check)) refuse('needs a "check" of one line, 10 to 300 characters, saying how to see that the file did its work');
     if (seen.has(entry.file)) throw new DriftInputError(`approvedFiles lists ${entry.file} more than once: the whole list is refused`);
     seen.add(entry.file);
-    return { file: entry.file, sha256: entry.sha256 };
+    return { file: entry.file, sha256: entry.sha256, check: entry.check };
   });
 }
 
@@ -488,6 +510,10 @@ export const wouldPush = (text) => [...String(text).replace(ANSI_RE, '').matchAl
 /** The files `supabase db push` says it started to apply. */
 export const didPush = (text) => [...String(text).replace(ANSI_RE, '').matchAll(/^\s*Applying migration (\S+)\.sql\.\.\.\s*$/gm)].map((m) => m[1]);
 
+const repeats = (list) => [...new Set(list.filter((f, i) => list.indexOf(f) !== i))];
+/** One whole line of the output, word for word. "not up to date" is not "up to date". */
+const saysLine = (text, words) => String(text).replace(ANSI_RE, '').split(/\r?\n/).some((l) => l.trim() === words);
+
 /** Before the push: the Supabase CLI's own list must be the plan, file for file. */
 export function dryRunVerdict({ plan, output }) {
   const listed = wouldPush(output);
@@ -495,27 +521,45 @@ export function dryRunVerdict({ plan, output }) {
     ...plan.why,
     ...plan.apply.filter((f) => !listed.includes(f)).map((f) => `the dry run would not apply an approved file: ${f}`),
     ...listed.filter((f) => !plan.apply.includes(f)).map((f) => `the dry run would apply a file nobody approved: ${f}`),
+    ...repeats(listed).map((f) => `the dry run names a file more than once: ${f}`),
   ];
-  if (!listed.length && !/up to date/i.test(output)) why.push('the dry run output names no file and does not say the database is up to date: it cannot be read');
+  const nothing = saysLine(output, 'Remote database is up to date.');
+  if (!listed.length && !nothing) why.push('the dry run output names no file and does not say the database is up to date: it cannot be read');
+  if (listed.length && nothing) why.push('the dry run output names files and also says the database is up to date: it cannot be read');
   return why;
 }
 
+/** How GitHub says the push step ended. */
+const PUSH_RESULTS = ['success', 'failure', 'cancelled'];
+
 /**
- * After an apply, successful or not: this push applied the approved files and nothing else, and the history gained
- * exactly those and lost nothing. The push's own output is needed as well as the history: a version in the history
- * that this push did not apply was put there by something else, and nobody knows what SQL it ran.
+ * After an apply. Empty means one thing only: the push succeeded, it applied the approved files and nothing else, and
+ * the history gained exactly those and lost nothing.
+ *
+ * All three are needed. "Applying migration X" is printed when a file starts, not when it ends, so after a push that
+ * did not succeed no line and no history row proves a file was released: something else may have recorded that version.
+ * Then this never passes. It only lists what is in the history, for the person who has to look.
  */
-export function releaseVerdict({ files, before, after, map, approved, output }) {
+export function releaseVerdict({ files, before, after, map, approved, output, result }) {
+  if (!PUSH_RESULTS.includes(result)) throw new DriftInputError(`the push result must be one of ${PUSH_RESULTS.join(', ')}, not ${JSON.stringify(result)}`);
   const plan = releasePlan({ files, ledger: before, map, approved });
   const expected = new Set(plan.apply.map((f) => f.slice(0, 14)));
   const was = new Set(before.map((e) => e.version));
   const is = new Set(after.map((e) => e.version));
   const pushed = didPush(output);
+  const recorded = plan.apply.filter((f) => is.has(f.slice(0, 14)) && pushed.includes(f));
+  const ended = [];
+  if (result !== 'success') {
+    ended.push(`the push did not succeed (${result}): nothing is confirmed as released`);
+    for (const f of recorded) ended.push(`in the history after a push that did not succeed, look at the database before relying on it: ${f}`);
+  } else if (plan.apply.length && !saysLine(output, 'Finished supabase db push.')) ended.push('the push output does not say that it finished: it cannot be read');
   return [
     ...plan.why,
+    ...ended,
     ...plan.apply.filter((f) => !is.has(f.slice(0, 14))).map((f) => `approved and not applied: ${f}`),
     ...plan.apply.filter((f) => is.has(f.slice(0, 14)) && !pushed.includes(f)).map((f) => `in the history, but not applied by this release: ${f}`),
     ...pushed.filter((f) => !plan.apply.includes(f)).map((f) => `the push ran a file nobody approved: ${f}`),
+    ...repeats(pushed).map((f) => `the push names a file more than once: ${f}`),
     ...[...was].filter((v) => !is.has(v)).map((v) => `history row lost: ${v}`),
     ...[...is].filter((v) => !was.has(v) && !expected.has(v)).map((v) => `history row nobody approved: ${v}`),
   ];
@@ -624,6 +668,8 @@ function parseArgs(argv) {
     const next = () => {
       if (i + 1 >= argv.length) throw new DriftInputError(`${a} needs a value`);
       i += 1;
+      // An empty value, such as an unset variable, must not read as "option not given".
+      if (!argv[i].trim()) throw new DriftInputError(`${a} needs a value`);
       return argv[i];
     };
     if (a === '--ledger') args.ledger = next();
@@ -636,6 +682,7 @@ function parseArgs(argv) {
     else if (a === '--stage') args.stage = next();
     else if (a === '--since') args.since = next();
     else if (a === '--pushed') args.pushed = next();
+    else if (a === '--push-result') args.pushResult = next();
     else if (a === '--dry-run') args.dryRun = next();
     else if (a === '--approval') args.approval = next();
     else if (a === '--identity') args.identity = next();
@@ -650,7 +697,7 @@ function parseArgs(argv) {
   const jobs = { '--db-lint': args.dbLint, '--lint': args.lint, '--approval': args.approval, '--require-armed': args.requireArmed, '--identity': args.identity, '--repair-plan': args.repairPlan, '--stage': args.stage, '--dry-run': args.dryRun, '--since': args.since };
   const asked = Object.keys(jobs).filter((k) => jobs[k]);
   if (asked.length > 1) throw new DriftInputError(`${asked.join(' and ')} cannot be used together`);
-  if (Boolean(args.since) !== Boolean(args.pushed)) throw new DriftInputError('--since and --pushed are needed together');
+  if (new Set([args.since, args.pushed, args.pushResult].map(Boolean)).size > 1) throw new DriftInputError('--since, --pushed and --push-result are needed together');
   for (const k of ['stage', 'dryRun']) if (args[k] && args.mode !== 'pre-push') throw new DriftInputError(`${k === 'stage' ? '--stage' : '--dry-run'} needs --mode pre-push`);
   if (args.since && args.mode !== 'report') throw new DriftInputError('--since needs --mode report');
   return args;
@@ -678,7 +725,7 @@ export function main(argv, out = console) {
   if (args.approval) {
     const file = files.find((f) => f.valid && f.file === args.approval.replace(/\.sql$/, ''));
     if (!file) throw new DriftInputError(`no migration file of that name: ${args.approval}`);
-    out.log(JSON.stringify({ file: file.file, sha256: fingerprint(file.sql) }));
+    out.log(JSON.stringify({ file: file.file, sha256: fingerprint(file.sql), check: '' }));
     return 0;
   }
   if (args.requireArmed) {
@@ -733,12 +780,15 @@ export function main(argv, out = console) {
     return why.length ? 1 : 0;
   }
   if (args.since) {
-    const lost = releaseVerdict({ files, before: parseLedger(readFileSync(args.since, 'utf8')), after: ledger, map, approved, output: readFileSync(args.pushed, 'utf8') });
+    const lost = releaseVerdict({ files, before: parseLedger(readFileSync(args.since, 'utf8')), after: ledger, map, approved, output: readFileSync(args.pushed, 'utf8'), result: args.pushResult });
     for (const w of lost) out.error(`RELEASE: ${w}`);
-    out.log(lost.length ? 'report: FAILED' : 'report: OK (the approved files were added, and nothing else changed)');
+    out.log(lost.length ? 'report: FAILED' : 'report: OK (the push succeeded, and the history gained the approved files and nothing else)');
+    // Versions are all this step can see. What the files did is for somebody to look at.
+    if (!lost.length) for (const { file, check } of approved) out.log(`recorded, result not checked here. Now check ${file}: ${check}`);
     return lost.length ? 1 : 0;
   }
   const why = verdict(drift, args.mode, approved && approved.map((a) => a.file));
+  if (approved) why.push(...releasePlan({ files, ledger, map, approved }).why);
   if (args.json) out.log(JSON.stringify({ mode: args.mode, ok: why.length === 0, why, ...drift }, null, 2));
   else {
     out.log(`files ${files.length}: applied ${drift.applied.length}, applied under another version ${drift.mappedApplied.length}, held ${drift.held.length}, unapplied ${drift.unapplied.length}, ledger orphans ${drift.orphans.length}`);

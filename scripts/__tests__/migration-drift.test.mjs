@@ -78,8 +78,9 @@ function frozenFiles(all) {
 
 // Every test that compares files with the frozen ledger (or a ledger derived from it) reads this.
 const snapshot = frozenFiles(files);
-/** Approvals as production-apply.json holds them: the name, and the fingerprint of the SQL that was reviewed. */
-const approve = (...names) => names.map((file) => ({ file, sha256: fingerprint(snapshot.find((f) => f.file === file)?.sql ?? '') }));
+/** Approvals as production-apply.json holds them: the name, the fingerprint of the SQL that was reviewed, and a result check. */
+const CHECK = 'the table exists with row security on';
+const approve = (...names) => names.map((file) => ({ file, sha256: fingerprint(snapshot.find((f) => f.file === file)?.sql ?? ''), check: CHECK }));
 
 // The same snapshot as a folder, for runs of the command line tool. The tool reads a folder, so a
 // ledger run that read the live folder would change the day main gained a migration.
@@ -574,7 +575,7 @@ test('repair-plan.sh refuses without a ledger file and prints a plan with one; i
 
 // ── Repair plan scope and the arming switch ───────────────────────────────
 
-test('the plan separates replaced rows (known replacement) from legacy history (a named decision with a backup step)', () => {
+test('the plan separates replaced rows (known replacement) from legacy history (a named decision)', () => {
   const drift = computeDrift({ files: snapshot, ledger: todayLedger, map });
   const plan = repairPlan(drift, map, snapshot, todayLedger);
   const reverted = plan.split('\n').filter((l) => l.startsWith('supabase migration repair') && l.includes('--status reverted'));
@@ -583,9 +584,34 @@ test('the plan separates replaced rows (known replacement) from legacy history (
   for (const m of map.mapped) assert.ok(replacedCmd.includes(m.ledgerVersion), `${m.ledgerVersion} is replaced`);
   assert.ok(!replacedCmd.includes('001'), 'legacy history must not ride along with the routine step');
   assert.match(plan, /DECISION NEEDED\. 118 ledger row/);
-  assert.match(plan, /create table supabase_migrations\.schema_migrations_saved_<date> as table supabase_migrations\.schema_migrations;/, 'the backup keeps every column, the SQL included');
-  assert.doesNotMatch(plan, /select version, name/);
   assert.match(plan, /# {4}001 initial_schema/, 'each legacy row is listed with its name');
+});
+
+test('every repair plan starts with a full copy of the history, before any command', () => {
+  const COPY = 'create table supabase_migrations.schema_migrations_saved_<date> as table supabase_migrations.schema_migrations;';
+  const COUNT = 'select (select count(*) from supabase_migrations.schema_migrations) as live, (select count(*) from supabase_migrations.schema_migrations_saved_<date>) as saved;';
+  const drift = computeDrift({ files: snapshot, ledger: todayLedger, map });
+  const replacedVersions = new Set(map.mapped.map((m) => m.ledgerVersion));
+  const none = { ...drift, mappedApplied: [], orphans: [], held: [] };
+  // one kind of row at a time: each printed plan must stand on its own
+  const cases = {
+    everything: drift,
+    'only hand-applied files': { ...none, mappedApplied: drift.mappedApplied },
+    'only replaced rows': { ...none, mappedApplied: drift.mappedApplied, orphans: drift.orphans.filter((v) => replacedVersions.has(v)) },
+    'only legacy rows': { ...none, orphans: drift.orphans.filter((v) => !replacedVersions.has(v)) },
+    'only held files': { ...none, held: drift.held },
+  };
+  for (const [label, d] of Object.entries(cases)) {
+    const plan = repairPlan(d, map, snapshot, todayLedger);
+    const first = plan.indexOf('migration repair');
+    assert.ok(first > 0, `${label}: the plan holds a command`);
+    for (const words of [COPY, COUNT]) assert.ok(plan.includes(words) && plan.indexOf(words) < first, `${label}: the copy and its check come before the first command`);
+    assert.equal(plan.split(COPY).length, 2, `${label}: one copy, not one per step`);
+  }
+  assert.match(repairPlan(none, map, snapshot, todayLedger), /# Nothing to repair\.$/);
+  // the runbook gives the steps the same numbers
+  const runbook = readFileSync(join(ROOT, 'docs/runbooks/db-migrations.md'), 'utf8');
+  assert.match(runbook, /Plan step 1 copies the whole table[\s\S]*Plan step 2 records[\s\S]*plan step 3 removes[\s\S]*Plan step 4 is a separate decision[\s\S]*Plan step 5 lists held/);
 });
 
 test('repairPlan refuses an inconsistent map instead of printing commands from it', () => {
@@ -753,16 +779,33 @@ test('an approval is refused, never skipped, unless its file is waiting and unch
   assert.deepEqual(why(approve('20990101000000_nothing')), ['approved file does not exist: 20990101000000_nothing']);
   assert.deepEqual(why(approve(recorded)), [`approved file is already in the production history, take it off approvedFiles: ${recorded}`]);
   assert.deepEqual(why(approve(elsewhere.file)), [`approved file is already in the production history as ${elsewhere.ledgerVersion}, take it off approvedFiles: ${elsewhere.file}`]);
-  assert.deepEqual(why([{ file: MISSING[1], sha256: fingerprint('select 1;') }]), [`approved file has changed since it was approved: ${MISSING[1]}`]);
+  assert.deepEqual(why([{ file: MISSING[1], sha256: fingerprint('select 1;'), check: CHECK }]), [`approved file has changed since it was approved: ${MISSING[1]}`]);
 });
 
-test('one bad approval refuses the whole list', () => {
-  const [good] = approve(MISSING[1]);
-  assert.deepEqual(parseApprovals({ approvedFiles: [good] }), [good]);
+test('one bad approval refuses the whole list, and says what is wrong with it', () => {
+  const [good, other] = approve(...MISSING);
+  assert.deepEqual(parseApprovals({ approvedFiles: [good, other] }), [good, other]);
   assert.deepEqual(parseApprovals({ approvedFiles: [] }), []);
-  const bad = { 'a bare name': MISSING[0], 'nothing': null, 'a number': 7, 'a list': [good], 'no fingerprint': { file: MISSING[0] }, 'a short fingerprint': { ...good, sha256: 'abc' },
-    'a path': { ...good, file: `../${good.file}` }, 'an ending': { ...good, file: `${good.file}.sql` }, 'an extra field': { ...good, note: 'x' }, 'a repeat': good };
-  for (const [label, entry] of Object.entries(bad)) assert.throws(() => parseApprovals({ approvedFiles: [good, entry] }), DriftInputError, label);
+  const SHAPE = 'must hold exactly "file", "sha256" and "check"';
+  const NAME = 'needs a "file" that is a migration name without .sql';
+  const PRINT = 'needs a "sha256" that is the fingerprint --approval prints';
+  const RESULT = 'needs a "check" of one line, 10 to 300 characters, saying how to see that the file did its work';
+  const { check: _check, ...noCheck } = other;
+  const { sha256: _sha, ...noPrint } = other;
+  // `other` is a different file from `good`, and each entry has one thing wrong, so only the rule named can refuse it
+  const bad = {
+    'a bare name': [MISSING[1], SHAPE], nothing: [null, SHAPE], 'a number': [7, SHAPE], 'a list': [[other], SHAPE],
+    'no fingerprint': [noPrint, SHAPE], 'no check': [noCheck, SHAPE], 'an extra field': [{ ...other, note: 'x' }, SHAPE],
+    'a path': [{ ...other, file: `../${other.file}` }, NAME], 'an ending': [{ ...other, file: `${other.file}.sql` }, NAME], 'a name in a list': [{ ...other, file: [other.file] }, NAME],
+    'a short fingerprint': [{ ...other, sha256: 'abc' }, PRINT], 'a long fingerprint': [{ ...other, sha256: `${other.sha256}0` }, PRINT],
+    'a capital fingerprint': [{ ...other, sha256: 'A'.repeat(64) }, PRINT], 'a fingerprint in a list': [{ ...other, sha256: [other.sha256] }, PRINT],
+    'an empty check, as printed': [{ ...other, check: '' }, RESULT], 'a check of spaces': [{ ...other, check: ' '.repeat(20) }, RESULT], 'a check of two lines': [{ ...other, check: `${CHECK}\n${CHECK}` }, RESULT],
+    'a check in a list': [{ ...other, check: [CHECK] }, RESULT], 'a check that is too long': [{ ...other, check: 'x'.repeat(301) }, RESULT],
+  };
+  for (const [label, [entry, words]] of Object.entries(bad)) {
+    assert.throws(() => parseApprovals({ approvedFiles: [good, entry] }), (e) => e instanceof DriftInputError && e.message === `approvedFiles entry 2 ${words}: the whole list is refused`, label);
+  }
+  assert.throws(() => parseApprovals({ approvedFiles: [good, good] }), (e) => e.message === `approvedFiles lists ${good.file} more than once: the whole list is refused`);
   for (const armed of [null, 'x', {}, { approvedFiles: 'all' }]) assert.throws(() => parseApprovals(armed), DriftInputError);
 });
 
@@ -778,19 +821,36 @@ test('the dry run must list the plan, file for file', () => {
   assert.deepEqual(dryRunVerdict({ plan, output: 'Remote database is up to date.\n' }), [`the dry run would not apply an approved file: ${MISSING[1]}`]);
   const none = releasePlan({ files: snapshot, ledger: todayLedger, map, approved: [] });
   assert.deepEqual(dryRunVerdict({ plan: none, output: 'Remote database is up to date.\n' }), []);
-  assert.equal(dryRunVerdict({ plan: none, output: 'something else' }).length, 1, 'output that cannot be read is not "nothing to do"');
+  const UNREAD = 'the dry run output names no file and does not say the database is up to date: it cannot be read';
+  for (const output of ['something else', 'Remote database is not up to date.\n', 'Local database is up to date.\n', 'Is it up to date?']) assert.deepEqual(dryRunVerdict({ plan: none, output }), [UNREAD], output);
+  assert.deepEqual(dryRunVerdict({ plan, output: DRY(MISSING[1], MISSING[1]) }), [`the dry run names a file more than once: ${MISSING[1]}`]);
+  assert.deepEqual(dryRunVerdict({ plan, output: `${DRY(MISSING[1])}Remote database is up to date.\n` }), ['the dry run output names files and also says the database is up to date: it cannot be read']);
 });
 
-test('after the push: this push applied the approved file, nothing was lost and nothing else appeared', () => {
-  const check = (after, output = PUSH(MISSING[1])) => releaseVerdict({ files: snapshot, before: todayLedger, after, map, approved: approve(MISSING[1]), output });
+test('after the push: OK means the push succeeded, applied the approved file, lost nothing and added nothing else', () => {
+  const check = (after, output = PUSH(MISSING[1]), result = 'success') => releaseVerdict({ files: snapshot, before: todayLedger, after, map, approved: approve(MISSING[1]), output, result });
   const added = { version: MISSING[1].slice(0, 14), name: null };
   assert.deepEqual(didPush(PUSH(...MISSING)), MISSING);
   assert.deepEqual(check([...todayLedger, added]), []);
   assert.deepEqual(check(todayLedger), [`approved and not applied: ${MISSING[1]}`]);
-  assert.deepEqual(check([...todayLedger, added], 'Remote database is up to date.\n'), [`in the history, but not applied by this release: ${MISSING[1]}`]);
+  assert.deepEqual(check([...todayLedger, added], 'Finished supabase db push.\n'), [`in the history, but not applied by this release: ${MISSING[1]}`]);
   assert.deepEqual(check([...todayLedger, added], PUSH(MISSING[1], '001_already_recorded')), ['the push ran a file nobody approved: 001_already_recorded']);
+  assert.deepEqual(check([...todayLedger, added], PUSH(MISSING[1], MISSING[1])), [`the push names a file more than once: ${MISSING[1]}`]);
+  assert.deepEqual(check([...todayLedger, added], PUSH(MISSING[1]).replace('Finished supabase db push.\n', '')), ['the push output does not say that it finished: it cannot be read']);
   assert.deepEqual(check([...todayLedger.slice(1), added]), [`history row lost: ${todayLedger[0].version}`]);
   assert.deepEqual(check([...todayLedger, added, { version: '20261105040000', name: null }]), ['history row nobody approved: 20261105040000']);
+});
+
+test('a push that did not succeed is never OK, whatever the history and its output say', () => {
+  const added = { version: MISSING[1].slice(0, 14), name: null };
+  const check = (after, result) => releaseVerdict({ files: snapshot, before: todayLedger, after, map, approved: approve(MISSING[1]), output: PUSH(MISSING[1]), result });
+  for (const result of ['failure', 'cancelled']) {
+    const ended = `the push did not succeed (${result}): nothing is confirmed as released`;
+    // the file started and failed, and something else recorded the same version: the case that once read as released
+    assert.deepEqual(check([...todayLedger, added], result), [ended, `in the history after a push that did not succeed, look at the database before relying on it: ${MISSING[1]}`]);
+    assert.deepEqual(check(todayLedger, result), [ended, `approved and not applied: ${MISSING[1]}`]);
+  }
+  for (const result of ['', 'skipped', 'SUCCESS', undefined]) assert.throws(() => check([...todayLedger, added], result), /the push result must be one of success, failure, cancelled/);
 });
 
 test('a history read with a repeated, broken or unreadable row is refused', () => {
@@ -798,43 +858,107 @@ test('a history read with a repeated, broken or unreadable row is refused', () =
   assert.deepEqual(parseLedger(table('  ` ` | `001` | `001`', '  `20261119090000` | ` ` | `x`')).map((e) => e.version), ['001']);
   assert.throws(() => parseLedger(table('  ` ` | `001` | `001`', '  ` ` | `001` | `001`')), /more than once/);
   assert.throws(() => parseLedger(table('  ` ` | `001` | `001`', '  20261119090000')), /row is broken/);
+  for (const cut of ['  `003', '  7', '  ` `', '  `2026']) assert.throws(() => parseLedger(table('  ` ` | `001` | `001`', cut)), /row is broken/, `a cut-off row: ${cut}`);
+  assert.deepEqual(parseLedger(`Connecting to remote database...\n${table('  ` ` | `001` | `001`')}\n\n`).map((e) => e.version), ['001'], 'words before the table and empty lines after it are not rows');
   assert.throws(() => parseLedger(`  Time | Local | Remote\n x | y | \`001\`\n x | y`), /row is broken/);
   assert.throws(() => parseLedger('[{"version":"001"},{"name":"no version"}]'), /no version/);
   assert.throws(() => parseLedger('[{"version":"001"},7]'), /not readable/);
   assert.throws(() => parseLedger('001 a\n001 b'), /more than once/);
 });
 
-test('the command line fills an empty release folder once, and refuses a used one', () => {
+const inFolder = (dir) => readdirSync(dir).map((name) => ({ name, sql: readFileSync(join(dir, name), 'utf8') }));
+/** A scratch folder, and the tool's jobs run against an arming file in it. */
+const releaseRun = (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'release-'));
-  try {
-    const armed = join(dir, 'armed.json');
-    const list = (approvedFiles) => writeFileSync(armed, JSON.stringify({ armed: true, projectRef: map.prodProjectRef, approvedFiles }));
-    const run = (stage, extra = []) => main(['--ledger', FIXTURE, '--mode', 'pre-push', '--armed-file', armed, '--stage', stage, ...extra], capture());
-    list(approve(map.held[0].file));
-    assert.equal(run(join(dir, 'a')), 1);
-    assert.throws(() => readdirSync(join(dir, 'a')), 'a refused plan writes nothing');
-    list([...approve(MISSING[1]), 'not an approval']);
-    assert.throws(() => run(join(dir, 'a')), DriftInputError);
-    assert.throws(() => main(['--require-armed', '--armed-file', armed], capture()), DriftInputError, 'a bad list stops the job at its first step');
-    assert.throws(() => readdirSync(join(dir, 'a')));
-    list(approve(MISSING[1]));
-    assert.equal(main(['--require-armed', '--armed-file', armed], capture()), 0);
-    assert.equal(run(join(dir, 'b')), 0);
-    const written = readdirSync(join(dir, 'b')).map((name) => ({ name, sql: readFileSync(join(dir, 'b', name), 'utf8') }));
-    assert.deepEqual(byName(written), byName([...stops, real(MISSING[1])]), 'what is on disk is the plan');
-    assert.throws(() => run(join(dir, 'b')), DriftInputError);
-    const text = (name, body) => { writeFileSync(join(dir, name), body); return join(dir, name); };
-    const dry = (body) => main(['--ledger', FIXTURE, '--mode', 'pre-push', '--armed-file', armed, '--dry-run', text('dry.txt', body)], capture());
-    assert.deepEqual([dry(DRY(MISSING[1])), dry(DRY(...MISSING))], [0, 1]);
-    const after = text('after.txt', toText([...todayLedger, { version: MISSING[1].slice(0, 14), name: null }]));
-    const report = (file, body = PUSH(MISSING[1])) => main(['--ledger', file, '--mode', 'report', '--since', FIXTURE, '--armed-file', armed, '--pushed', text('push.txt', body)], capture());
-    assert.deepEqual([report(after), report(FIXTURE), report(after, 'nothing')], [0, 1, 1]);
-    const out = capture();
-    assert.equal(main(['--approval', `${MISSING[1]}.sql`], out), 0);
-    assert.deepEqual(JSON.parse(out.lines.join('')), approve(MISSING[1])[0], 'the printed approval is the one the list takes');
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const armed = join(dir, 'armed.json');
+  const text = (name, body) => { writeFileSync(join(dir, name), body); return join(dir, name); };
+  const list = (approvedFiles) => text('armed.json', JSON.stringify({ armed: true, projectRef: map.prodProjectRef, approvedFiles }));
+  const run = (argv) => { const out = capture(); return { code: main(argv, out), said: out.lines.join('\n') }; };
+  const base = ['--armed-file', armed];
+  return {
+    dir, list, text,
+    stage: (name) => run(['--ledger', FIXTURE, '--mode', 'pre-push', ...base, '--stage', join(dir, name)]),
+    dry: (body) => run(['--ledger', FIXTURE, '--mode', 'pre-push', ...base, '--dry-run', text('dry.txt', body)]),
+    report: (ledger, body, result = 'success') => run(['--ledger', text('after.txt', toText(ledger)), '--mode', 'report', '--since', FIXTURE, ...base, '--pushed', text('push.txt', body), '--push-result', result]),
+    requireArmed: () => run(['--require-armed', ...base]),
+  };
+};
+
+test('the folder on disk is the plan, byte for byte, for one file, for two and for none', (t) => {
+  const r = releaseRun(t);
+  for (const [label, names] of Object.entries({ none: [], one: [MISSING[1]], two: MISSING })) {
+    r.list(approve(...names));
+    assert.equal(r.requireArmed().code, 0);
+    assert.equal(r.stage(label).code, 0, label);
+    assert.deepEqual(byName(inFolder(join(r.dir, label))), byName([...stops, ...names.map(real)]), `approving ${label}`);
+    assert.throws(() => r.stage(label), /the release folder is not empty/);
   }
+});
+
+test('every reason to refuse a plan stops the folder, the dry run and the last check', (t) => {
+  const r = releaseRun(t);
+  const recorded = snapshot.find((f) => todayLedger.some((e) => e.version === f.version)).file;
+  const elsewhere = map.mapped.find((m) => todayLedger.some((e) => e.version === m.ledgerVersion) && !todayLedger.some((e) => e.version === m.file.slice(0, 14)));
+  const [good] = approve(MISSING[1]);
+  const added = [...todayLedger, { version: MISSING[1].slice(0, 14), name: null }];
+  const refused = {
+    'a held file': [approve(map.held[0].file)[0], `approved file is still held in migration-ledger-map.json: ${map.held[0].file}`],
+    'a file that does not exist': [approve('20990101000000_nothing')[0], 'approved file does not exist: 20990101000000_nothing'],
+    'a recorded file': [approve(recorded)[0], `approved file is already in the production history, take it off approvedFiles: ${recorded}`],
+    'a file recorded under another version': [approve(elsewhere.file)[0], `approved file is already in the production history as ${elsewhere.ledgerVersion}, take it off approvedFiles: ${elsewhere.file}`],
+    'a changed file': [{ ...approve(MISSING[0])[0], sha256: fingerprint('select 1;') }, `approved file has changed since it was approved: ${MISSING[0]}`],
+  };
+  for (const [label, [entry, words]] of Object.entries(refused)) {
+    r.list([good, entry]);
+    // each job is given what it would accept for the good file alone, so only the refused approval can stop it
+    const applied = label === 'a changed file' ? MISSING : [MISSING[1]];
+    const after = [...todayLedger, ...applied.map((f) => ({ version: f.slice(0, 14), name: null }))];
+    for (const [job, { code, said }] of Object.entries({ folder: r.stage('refused'), 'dry run': r.dry(DRY(...applied)), 'last check': r.report(after, PUSH(...applied)) })) {
+      assert.equal(code, 1, `${label}: ${job}`);
+      assert.deepEqual(said.split('\n').filter((l) => l.startsWith('RELEASE: ')), [`RELEASE: ${words}`], `${label}: ${job}`);
+    }
+    assert.throws(() => readdirSync(join(r.dir, 'refused')), 'a refused plan writes nothing');
+  }
+  r.list([good, 'not an approval']);
+  for (const job of [() => r.requireArmed(), () => r.stage('refused'), () => r.dry(DRY(MISSING[1])), () => r.report(added, PUSH(MISSING[1]))]) assert.throws(job, /approvedFiles entry 2 must hold exactly/);
+  assert.throws(() => readdirSync(join(r.dir, 'refused')));
+});
+
+test('the dry run and the last check pass from the command line only when everything agrees', (t) => {
+  const r = releaseRun(t);
+  r.list(approve(MISSING[1]));
+  const added = [...todayLedger, { version: MISSING[1].slice(0, 14), name: null }];
+  assert.deepEqual([r.dry(DRY(MISSING[1])).code, r.dry(DRY(...MISSING)).code], [0, 1]);
+  const ok = r.report(added, PUSH(MISSING[1]));
+  assert.equal(ok.code, 0);
+  assert.ok(ok.said.includes(`recorded, result not checked here. Now check ${MISSING[1]}: ${CHECK}`), 'a recorded version is not a result, so the check is printed');
+  assert.deepEqual([r.report(todayLedger, PUSH(MISSING[1])).code, r.report(added, 'nothing').code, r.report(added, PUSH(MISSING[1]), 'failure').code], [1, 1, 1]);
+  assert.ok(!r.report(added, PUSH(MISSING[1]), 'failure').said.includes('OK'));
+  assert.throws(() => r.report(added, PUSH(MISSING[1]), 'skipped'), /the push result must be one of/);
+  // the older check without a release folder reads the fingerprint too
+  const repaired = r.text('repaired.txt', toText(repairedLedger().filter((e) => e.version !== MISSING[1].slice(0, 14))));
+  const plain = () => main(['--ledger', repaired, '--mode', 'pre-push', '--armed-file', join(r.dir, 'armed.json')], capture());
+  assert.equal(plain(), 0);
+  r.list([{ ...approve(MISSING[1])[0], sha256: fingerprint('select 1;') }]);
+  assert.equal(plain(), 1);
+});
+
+test('a printed approval is refused until its check is filled in', () => {
+  const out = capture();
+  assert.equal(main(['--approval', `${MISSING[1]}.sql`], out), 0);
+  const printed = JSON.parse(out.lines.join(''));
+  assert.deepEqual({ ...printed, check: CHECK }, approve(MISSING[1])[0]);
+  assert.throws(() => parseApprovals({ approvedFiles: [printed] }), /needs a "check"/);
+});
+
+test('a ledger map that is the wrong shape is refused by name', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'map-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const load = (body) => { writeFileSync(join(dir, 'map.json'), JSON.stringify(body)); return loadMap(join(dir, 'map.json')); };
+  assert.deepEqual(load(map), map);
+  const bad = { prodProjectRef: [7, ''], migrationsDir: [null, ''], identitySentinels: ['x', [], [7]], mapped: [{}, [null], [{ file: 'x' }], [{ file: 1, ledgerVersion: '1' }]], held: ['x', [{ file: 'x' }], [7]] };
+  for (const [key, values] of Object.entries(bad)) for (const value of values) assert.throws(() => load({ ...map, [key]: value }), (e) => e instanceof DriftInputError && e.message === `ledger map has a "${key}" that cannot be read`, `${key}: ${JSON.stringify(value)}`);
 });
 
 test('the command line does one job per run, and says what is wrong without a stack trace', () => {
@@ -844,13 +968,21 @@ test('the command line does one job per run, and says what is wrong without a st
   refused(['--lint', '--require-armed'], /cannot be used together/);
   refused(['--ledger', FIXTURE, '--stage', 'x'], /--stage needs --mode pre-push/);
   refused(['--ledger', FIXTURE, '--dry-run', 'x'], /--dry-run needs --mode pre-push/);
-  refused(['--ledger', FIXTURE, '--since', FIXTURE], /needed together/);
-  refused(['--ledger', FIXTURE, '--pushed', FIXTURE], /needed together/);
+  const after = { '--since': FIXTURE, '--pushed': FIXTURE, '--push-result': 'success' };
+  for (const leftOut of Object.keys(after)) refused(['--ledger', FIXTURE, ...Object.entries(after).filter(([k]) => k !== leftOut).flat()], /--since, --pushed and --push-result are needed together/);
+  refused(['--ledger', FIXTURE, '--mode', 'pre-push', ...Object.entries(after).flat()], /--since needs --mode report/);
+  for (const option of ['--ledger', '--map', '--db-lint', '--lint-baseline', '--dir', '--armed-file', '--mode', '--stage', '--since', '--pushed', '--push-result', '--dry-run', '--approval', '--identity']) {
+    for (const value of [[''], [' ']]) refused(['--lint', option, ...value], new RegExp(`^${option} needs a value$`));
+    // straight to the tool: the helper used here adds an option of its own at the end
+    assert.throws(() => cliMain(['--lint', option], capture()), (e) => e.message === `${option} needs a value`);
+  }
   const dir = mkdtempSync(join(tmpdir(), 'bad-'));
   try {
     const bad = join(dir, 'bad.json');
     writeFileSync(bad, '{ nope');
-    for (const argv of [['--require-armed', '--armed-file', bad], ['--lint', '--map', bad], ['--ledger', dir], ['--ledger', join(dir, 'absent')]]) {
+    const shape = join(dir, 'shape.json');
+    writeFileSync(shape, JSON.stringify({ ...map, held: 'none' }));
+    for (const argv of [['--require-armed', '--armed-file', bad], ['--lint', '--map', bad], ['--lint', '--map', shape], ['--ledger', dir], ['--ledger', join(dir, 'absent')]]) {
       const run = spawnSync(process.execPath, [join(ROOT, 'scripts/db/migration-drift.mjs'), ...argv], { encoding: 'utf8' });
       assert.equal(run.status, 2, argv.join(' '));
       assert.match(run.stderr, /^migration-drift: .+\n$/, 'one line, no trace');
@@ -970,7 +1102,7 @@ export function workflowProblems(source) {
     link: idx(/supabase link/),
     ledger: idx(/migration list --linked/),
     identity: idx(/--identity/),
-    plan: idx(/--mode pre-push/),
+    plan: idx(/--mode pre-push --stage /),
     dry: idx(/db push[^\n]*--dry-run/),
     compare: idx(/--dry-run dry-run\.txt/),
     apply: steps.findIndex((st) => st.run && /db push/.test(st.run) && !/--dry-run/.test(st.run)),
@@ -993,7 +1125,9 @@ export function workflowProblems(source) {
   // db push applies whatever its folder holds, so it may only ever be given the filled release folder.
   for (const i of [found.dry, found.apply]) if (i !== -1 && !/ --workdir db-release > (?:dry-run|push)\.txt 2>&1 \|\| status=\$\?$/m.test(steps[i].run)) problems.push('db push must read the release folder, never the migrations folder');
   if (found.plan !== -1 && !/ --stage db-release\/supabase\/migrations /.test(steps[found.plan].run)) problems.push('the plan step must fill the release folder');
-  if (found.after !== -1 && !/ --since prod-ledger\.txt --pushed push\.txt$/m.test(steps[found.after].run)) problems.push('the last check must compare with the history read before the push, and with what the push said it did');
+  if (found.after !== -1 && !/ --since prod-ledger\.txt --pushed push\.txt --push-result "\$PUSH_RESULT"$/m.test(steps[found.after].run)) problems.push('the last check must compare with the history read before the push, with what the push said it did, and with how it ended');
+  if (found.after !== -1 && prod.raw.steps[found.after].env?.PUSH_RESULT !== '${{ steps.apply.outcome }}') problems.push('the last check must be told by GitHub how the push ended');
+  if (found.apply !== -1 && /\b(?:cat|tee|head|tail|less)\b/.test(steps[found.apply].run)) problems.push('the push step must not print the whole database output: the log can be public');
   if (found.after !== -1 && prod.raw.steps[found.after].if !== "always() && steps.apply.outcome != 'skipped'") problems.push('the last check must run after a failed push as well');
   if (found.apply !== -1 && prod.raw.steps[found.apply].id !== 'apply') problems.push('the apply step must be named apply, because the last check asks how it ended');
   for (const [i, step] of prod.raw.steps.entries()) if (i !== found.after && step.if !== undefined) problems.push(`step "${step.name ?? step.uses}" must not have a condition`);
@@ -1029,6 +1163,9 @@ test('the workflow contract FAILS on planted defects (negative controls)', () =>
     'a push from the migrations folder': (t) => t.replace('supabase db push --linked --include-all --skip-vault --workdir db-release', 'supabase db push --linked --include-all --skip-vault --workdir apps/web'),
     'no comparison of the dry run': (t) => t.replace('--mode pre-push --dry-run dry-run.txt', '--mode pre-push'),
     'a last check that ignores what the push said': (t) => t.replace(' --pushed push.txt', ''),
+    'a last check that is not told how the push ended': (t) => t.replace(' --push-result "$PUSH_RESULT"', ''),
+    'a last check that is told the push succeeded': (t) => t.replace('PUSH_RESULT: ${{ steps.apply.outcome }}', 'PUSH_RESULT: success'),
+    'a push step that prints everything the database said': (t) => t.replace('          [ "$status" -eq 0 ] ||', '          cat push.txt\n          [ "$status" -eq 0 ] ||'),
     'a last check that a failed push skips': (t) => t.replace("        if: always() && steps.apply.outcome != 'skipped'\n", ''),
     'a push that is allowed to fail': (t) => t.replace('        id: apply\n', '        id: apply\n        continue-on-error: true\n'),
     'a release folder that is not filled by the plan': (t) => t.replace(' --stage db-release/supabase/migrations', ''),
@@ -1052,28 +1189,48 @@ test('the production steps must stay in order (negative controls)', () => {
   const rebuilt = (list) => good.slice(0, cut) + head + list.join('');
   assert.equal(rebuilt(parts), good, 'taking the job apart and putting it together changes nothing');
   const names = ['name: Link to', 'name: Read the production ledger', 'name: Prove this is', 'name: Show the plan', 'name: Dry run of', 'name: Check that the dry run', 'name: Apply\n', 'name: Check that only'];
-  for (let i = 1; i < names.length; i += 1) {
-    const list = [...parts];
-    const [a, b] = [at(names[i - 1]), at(names[i])];
-    [list[a], list[b]] = [list[b], list[a]];
-    assert.deepEqual(workflowProblems(rebuilt(list)), [ORDER], `${names[i].trim()} before ${names[i - 1].trim()}`);
+  for (let i = 0; i < names.length; i += 1) {
+    for (let k = i + 1; k < names.length; k += 1) {
+      const list = [...parts];
+      const [a, b] = [at(names[i]), at(names[k])];
+      [list[a], list[b]] = [list[b], list[a]];
+      assert.deepEqual(workflowProblems(rebuilt(list)), [ORDER], `${names[k].trim()} and ${names[i].trim()} the wrong way round`);
+    }
   }
+  // the two checks that need no database come before anything is installed, and in that order
+  const FIRST = 'arming and secrets checks must run before the Supabase CLI is installed';
+  const [arming, secrets, cli] = [at('name: Require the repository arming'), at('name: Require the production secrets'), at('uses: supabase/setup-cli')];
+  const swapped = (x, y) => { const list = [...parts]; [list[x], list[y]] = [list[y], list[x]]; return workflowProblems(rebuilt(list)); };
+  assert.deepEqual(swapped(arming, secrets), [ORDER]);
+  assert.deepEqual(swapped(secrets, cli), [FIRST]);
+  assert.deepEqual(swapped(arming, cli), [ORDER, FIRST]);
 });
 
-test('the shell in the push steps passes on a failure, keeps the output and still shows it', () => {
+test('the shell in the push steps passes on a failure, keeps the output, and shows no database message', () => {
   const steps = parseWorkflowYaml(readFileSync(WORKFLOW, 'utf8')).jobs['apply-production'].steps;
   const dir = mkdtempSync(join(tmpdir(), 'shell-'));
   try {
-    writeFileSync(join(dir, 'supabase'), '#!/bin/sh\necho "said on out"; echo "said on err" >&2; exit "$STUB_EXIT"\n', { mode: 0o755 });
+    const said = `${PUSH(MISSING[1])}NOTICE: a customer row\nERROR: duplicate key (email)=(someone@example.invalid) (SQLSTATE 23505)\n`;
+    writeFileSync(join(dir, 'said'), said);
+    writeFileSync(join(dir, 'supabase'), '#!/bin/sh\ncat said; echo "said on err" >&2; exit "$STUB_EXIT"\n', { mode: 0o755 });
     for (const [name, file] of [['Dry run of db push', 'dry-run.txt'], ['Apply', 'push.txt']]) {
       const { run } = steps.find((s) => s.name === name);
       for (const code of [0, 3]) {
         // GitHub runs a step with `bash -e`
         const r = spawnSync('bash', ['-e', '-c', run], { cwd: dir, encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, STUB_EXIT: String(code) } });
         assert.equal(r.status, code, `${name} must end as the command ended`);
-        for (const text of [r.stdout, readFileSync(join(dir, file), 'utf8')]) assert.match(text, /said on out[\s\S]*said on err/);
+        assert.equal(readFileSync(join(dir, file), 'utf8'), `${said}said on err\n`, 'the file keeps everything');
+        // a dry run runs no SQL, so its output holds no rows and is shown whole
+        const shown = name === 'Apply'
+          ? `Applying migration ${MISSING[1]}.sql\nFinished supabase db push\nSQLSTATE 23505\n${code ? '::error::The push did not succeed. The full message is in the Supabase dashboard: Logs, Postgres.\n' : ''}`
+          : `${said}said on err\n`;
+        assert.equal(r.stdout + r.stderr, shown);
       }
     }
+    // output with none of the known words does not turn a good push into a failed step
+    writeFileSync(join(dir, 'said'), 'nothing known\n');
+    const quiet = spawnSync('bash', ['-e', '-c', steps.find((s) => s.name === 'Apply').run], { cwd: dir, encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, STUB_EXIT: '0' } });
+    assert.deepEqual([quiet.status, quiet.stdout + quiet.stderr], [0, '']);
     // a history that cannot be read stops the last check, whatever comes after it
     writeFileSync(join(dir, 'node'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     const last = steps.find((s) => s.name === 'Check that only the approved files were added').run;
@@ -1121,7 +1278,7 @@ test('the pull-request job must keep its lint and its empty-database replay (neg
 // name the rest: an input to an action, a value in `env`, a reordered step. So no change to the workflow
 // file passes on its own. An intended change updates this digest in the same reviewed change, next to the
 // contract it has to satisfy.
-const WORKFLOW_SHA256 = '3a47d2de2cce717fa6b111ad543129341392e45eb0f5da7bae97e1a89e9feaf9';
+const WORKFLOW_SHA256 = 'a61f0e1717daf0ce4701fab765d0b285ce184c00fdf00d8a5940841cf089d962';
 const workflowDigest = (source) => createHash('sha256').update(source).digest('hex');
 
 test('the workflow file is pinned byte for byte: no change to it passes without a reviewed change here', () => {

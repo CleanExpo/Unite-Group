@@ -9,7 +9,7 @@ production drifted from `main` and nothing noticed.
 | When | What runs | Touches production? |
 | -- | -- | -- |
 | Pull request that changes `apps/web/supabase/migrations/**` | Lints file names, replays every migration on a throwaway local Supabase stack, runs the drift check on that stack | No |
-| Push to `main` that changes migrations | One job in the `production-db` environment: checks secrets, links, proves identity, shows the plan, fills a release folder with approved files only, dry run, checks that the dry run is the plan, `supabase db push --include-all` from that folder, then checks, even after a failed push, that this push added those files and nothing else | Yes, after a reviewer approves |
+| Push to `main` that changes migrations | One job in the `production-db` environment: checks secrets, links, proves identity, shows the plan, fills a release folder with approved files only, dry run, checks that the dry run is the plan, `supabase db push --include-all` from that folder, then a last check: it passes only if the push succeeded and the history gained those files and nothing else | Yes, after a reviewer approves |
 
 All comparison logic is in `scripts/db/migration-drift.mjs`. The file-to-ledger reconciliation lives in
 `scripts/db/migration-ledger-map.json`, the single owner of that fact. Tests: `scripts/__tests__/migration-drift.test.mjs`.
@@ -35,27 +35,37 @@ is not in the folder. The plan names every file that was left out.
 3. **Arm the workflow.** Change `"armed"` to `true` in `scripts/db/production-apply.json`, list every file the
    apply may run in `"approvedFiles"`, and merge that change. Print each entry with
    `node scripts/db/migration-drift.mjs --approval <file>`: it holds the file name and a fingerprint of its SQL, so
-   an approval ends if the file is edited. One bad entry refuses the whole list. A pending
+   an approval ends if the file is edited. Fill in its empty `"check"`: one line saying how to see afterwards that
+   the file did its work, such as "public.portal_projects exists with row security on". An empty one is refused.
+   One bad entry refuses the whole list. A pending
    file that is not listed is left out and named in the plan, so arming once never approves a migration merged later: each later migration
    needs its own reviewed change to `approvedFiles`.
    Until then the production job stops at its first check, whatever the environment settings are, because GitHub
    creates a missing environment with no reviewers and a repository-level secret of the same name would satisfy
    the secrets check. The committed switch is the human gate that does not depend on those settings.
 
-After step 3, re-run the workflow from the Actions tab (Database migrations, Run workflow, branch `main`) and
-approve the `production-db` deployment. The files listed
-in `approvedFiles` are applied then, and nothing else.
+Merging step 3 starts a run by itself, because the workflow watches `scripts/db/`. Open that run in the Actions tab
+and approve the `production-db` deployment. Do not start a second one by hand unless that run is gone. Files not listed
+in `approvedFiles` are not in the folder the push reads.
+
+When the run is green, do the check printed for each file. The job proves that the push succeeded and that the history
+holds the approved versions. It does not prove what a file did: some skip their work with a notice when something they
+need is missing, and are recorded as done all the same.
 
 When the apply has finished, empty `approvedFiles` in a reviewed change. A file that is already recorded is refused,
 not skipped, so a list left full stops the next run with a message naming the file.
 
-If the push fails, read the last check. It runs anyway, and names every approved file that was not applied. Files
-before the failed one stay applied. Fix the cause and approve only what is left.
+If the push fails, the job fails, and nothing in it confirms a release. The last check normally still runs and lists
+which approved versions are in the history and which are not. A cancelled run, or one that hits its time limit, may stop
+before it. In every such case read the history and look at the objects in the database before deciding what is left.
+The job log shows only the file names and the error code, because the log can be public and a database message can quote
+a row. The full message is in the Supabase dashboard, under Logs, Postgres.
 
 ## Tidying the history (optional, and separate)
 
-No release waits for this. As read on 30/12/2026, 118 history rows had no file here and
-11 files were held (count them again with the commands below before relying on this). To make the history match the files, from a checkout of `main` with the Supabase CLI logged in:
+No release waits for this. As read on 30/12/2026, 118 history rows had no file here and no known
+replacement, another 27 were hand-applied files recorded under a different version, and 11 files were held (count them
+again with the commands below before relying on this). To make the history match the files, from a checkout of `main` with the Supabase CLI logged in:
 
 ```bash
 supabase link --project-ref lksfwktwtmyznckodsau --workdir apps/web
@@ -64,12 +74,13 @@ scripts/db/repair-plan.sh prod-ledger.txt
 ```
 
 The script only prints. Review the output. All of it changes the migration history table only, never the schema.
-- Plan step 1 records the hand-applied files under their own file versions, and plan step 2 removes the old rows they
-  replace. Each has a known replacement. Run both.
-- Plan step 3 is a separate decision: older history rows (early numbered migrations, repair replays, backups) that
-  have no file here. Removing one also removes the SQL it ran, which is kept nowhere else. Copy the whole table first
-  with the SQL shown, check the copy has every row, then run the command.
-- Plan step 4 lists held files. For each one, check read-only whether its objects already exist in production. If
+- Plan step 1 copies the whole table and checks the copy. Do it before any other step, whichever steps you run: a
+  removed row takes the SQL it ran with it.
+- Plan step 2 records the hand-applied files under their own file versions, and plan step 3 removes the old rows they
+  replace. Run both.
+- Plan step 4 is a separate decision: older history rows (early numbered migrations, repair replays, backups) that
+  have no file here. After it, the SQL they ran exists only in the copy.
+- Plan step 5 lists held files. For each one, check read-only whether its objects already exist in production. If
   they do, record it as applied. If not, remove its entry from `held` in
   `scripts/db/migration-ledger-map.json` in a reviewed change and list it in `approvedFiles`.
   `20260908020000_coaching_seed_klim_spiroski` writes a named client's data and needs its own yes or no before
@@ -79,7 +90,7 @@ The script only prints. Review the output. All of it changes the migration histo
 
 - Run from any ref but `main`, or while `armed` is false, or without both secrets, or against a project that is not
   `lksfwktwtmyznckodsau` with the expected migration history.
-- Approve a held file, or a file that does not exist.
+- Approve a held file, or a file that does not exist, or a file with no result check.
 - Apply a held file, or a pending file that `approvedFiles` in `scripts/db/production-apply.json` does not name.
 - Apply anything on a pull request.
 
@@ -106,10 +117,12 @@ The script only prints. Review the output. All of it changes the migration histo
   until the pinned digest is updated in the same reviewed change. The same test runs in the general CI job
   (`npm run verify:readiness`), so it does not depend on the workflow it checks.
 - `supabase db push` has no per-file exclude, which is why it is given the release folder and not the migrations folder.
-- An approved file that needs an earlier, unapproved one fails when it runs. Approve both. Do not count on a failed
-  file having changed nothing: most are undone, but a file that commits part way, or uses a command that cannot be
-  undone, such as `create index concurrently`, can leave part of its work behind. Check the database before a retry.
-- The check after a push compares versions and what the push said it did. It does not read back the objects.
+- Nothing here works out which files need which. An approved file that needs an earlier, unapproved one may fail, or may
+  skip its work with a notice and be recorded as done (`20261025010000_uni3006_revoke_anon_crm` can). Read each file
+  for what it needs, approve that too, and do its result check. Do not count on a failed file having changed nothing:
+  most are undone, but a file that commits part way, or uses a command that cannot be undone, such as `create index concurrently`, can leave part of its work behind. Check the database before a retry.
+- The check after a push compares how the push ended, what it said it did, and the versions in the history. It does not
+  read back the objects, and it prints each result check without running it.
 - Project rule: validate each migration on a Supabase database branch before production. This workflow replays
   every migration on a local stack in pull requests, which is not the same thing. Branch validation stays a
   founder-gated step until the owner decides whether the local replay satisfies the rule.
