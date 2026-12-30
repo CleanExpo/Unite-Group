@@ -499,7 +499,7 @@ export function releaseVerdict({ files, before, after, map, approved, output, re
     ...plan.why,
     ...ended,
     ...plan.apply.filter((f) => !is.has(f.slice(0, 14))).map((f) => `approved and not recorded in the history${result === 'success' ? '' : ' (it may have run in part, look at the database)'}: ${f}`),
-    ...plan.apply.filter((f) => is.has(f.slice(0, 14)) && !pushed.includes(f)).map((f) => `in the history, but not applied by this release: ${f}`),
+    ...plan.apply.filter((f) => is.has(f.slice(0, 14)) && !pushed.includes(f)).map((f) => `in the history, but the push output does not show who put it there, look at the database: ${f}`),
     ...pushed.filter((f) => !plan.apply.includes(f)).map((f) => `the push ran a file nobody approved: ${f}`),
     ...repeats(pushed).map((f) => `the push names a file more than once: ${f}`),
     ...[...was].filter((v) => !is.has(v)).map((v) => `history version lost: ${v}`),
@@ -698,14 +698,18 @@ export function main(argv, out = console) {
   }
   if (args.stage) {
     const plan = releasePlan({ files, ledger, map, approved });
-    out.log(`history ${ledger.length} versions; ${plan.apply.length} file(s) to apply`);
-    for (const f of plan.apply) out.log(`will apply: ${f}`);
-    for (const f of plan.leftOut) out.log(`left out, not approved: ${f}`);
     for (const w of plan.why) out.error(`RELEASE: ${w}`);
-    if (plan.why.length) return 1;
+    if (plan.why.length) {
+      out.log('pre-push: FAILED (0 files to apply)');
+      return 1;
+    }
     mkdirSync(args.stage, { recursive: true });
     if (readdirSync(args.stage).length) throw new DriftInputError(`the release folder is not empty: ${args.stage}`);
     for (const f of plan.staged) writeFileSync(join(args.stage, f.name), f.sql);
+    // Said only now: a plan that was refused, or a folder that could not be written, applies nothing.
+    out.log(`history ${ledger.length} versions; ${plan.apply.length} file(s) to apply`);
+    for (const f of plan.apply) out.log(`will apply: ${f}`);
+    for (const f of plan.leftOut) out.log(`left out, not approved: ${f}`);
     out.log('pre-push: OK');
     return 0;
   }
@@ -729,7 +733,7 @@ export function main(argv, out = console) {
   if (args.json) out.log(JSON.stringify({ mode: args.mode, ok: why.length === 0, why, ...drift }, null, 2));
   else {
     out.log(`files ${files.length}: applied ${drift.applied.length}, applied under another version ${drift.mappedApplied.length}, held ${drift.held.length}, unapplied ${drift.unapplied.length}, ledger orphans ${drift.orphans.length}`);
-    if (args.mode === 'pre-push') for (const f of drift.unapplied) out.log(`will apply: ${f}`);
+    if (args.mode === 'pre-push' && !why.length) for (const f of drift.unapplied) out.log(`will apply: ${f}`);
     for (const w of why) out.error(`DRIFT: ${w}`);
     out.log(why.length ? `${args.mode}: FAILED` : `${args.mode}: OK`);
   }

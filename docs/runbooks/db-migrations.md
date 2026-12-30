@@ -133,6 +133,8 @@ The project rule is "Never modify applied migrations, always create a new migrat
   mapped to that version, so the release refuses to approve it and never puts it in the release folder. The
   old and new file differ only where no founder exists at all.
 - **The other seed.** `20260908020000_coaching_seed_klim_spiroski` got the same skip. It is not in the production
-  ledger snapshot and it is held, so it is not an applied migration. "Old history rows and held files" above says what has to happen before it can be.
+  ledger snapshot and it is held. Whether its SQL was ever run by hand is **not verified**: a manual run leaves no history
+  row. Before anyone decides whether that client needs seeding, look in the database, read only, for the rows this file
+  writes. Then follow "Old history rows and held files" above.
 - **The rule stands for everything else.** A later migration that needs the same treatment needs its own entry
   here, naming the file, its ledger version and why a new migration could not do the job.

@@ -761,12 +761,38 @@ test('after the push: OK means the push succeeded, applied the approved file, an
   assert.deepEqual(didPush(PUSH(...MISSING)), MISSING);
   assert.deepEqual(check([...todayLedger, added]), []);
   assert.deepEqual(check(todayLedger), [`approved and not recorded in the history: ${MISSING[1]}`]);
-  assert.deepEqual(check([...todayLedger, added], 'Finished supabase db push.\n'), [`in the history, but not applied by this release: ${MISSING[1]}`]);
+  assert.deepEqual(check([...todayLedger, added], 'Finished supabase db push.\n'), [`in the history, but the push output does not show who put it there, look at the database: ${MISSING[1]}`]);
   assert.deepEqual(check([...todayLedger, added], PUSH(MISSING[1], '001_already_recorded')), ['the push ran a file nobody approved: 001_already_recorded']);
   assert.deepEqual(check([...todayLedger, added], PUSH(MISSING[1], MISSING[1])), [`the push names a file more than once: ${MISSING[1]}`]);
   assert.deepEqual(check([...todayLedger, added], PUSH(MISSING[1]).replace('Finished supabase db push.\n', '')), ['the push output does not say that it finished: it cannot be read']);
   assert.deepEqual(check([...todayLedger.slice(1), added]), [`history version lost: ${todayLedger[0].version}`]);
   assert.deepEqual(check([...todayLedger, added, { version: '20261105040000', name: null }]), ['history version nobody approved: 20261105040000']);
+});
+
+test('every lost history row is named, wherever it was in the history', () => {
+  const added = { version: MISSING[1].slice(0, 14), name: null };
+  const last = todayLedger.length - 1;
+  for (const gone of [[0], [1], [Math.floor(last / 2)], [last], [4, 6], [0, 1, Math.floor(last / 2), last - 1, last]]) {
+    const after = [...todayLedger.filter((_, i) => !gone.includes(i)), added];
+    assert.deepEqual(releaseVerdict({ files: snapshot, before: todayLedger, after, map, approved: approve(MISSING[1]), output: PUSH(MISSING[1]), result: 'success' }),
+      gone.map((i) => `history version lost: ${todayLedger[i].version}`), `rows ${gone}`);
+  }
+});
+
+test('a release of two files that did not succeed says what is known of each one', () => {
+  const row = (f) => ({ version: f.slice(0, 14), name: null });
+  const LOOK = (f) => `in the history after a push that did not succeed, look at the database before relying on it: ${f}`;
+  const NOT = (f) => `approved and not recorded in the history (it may have run in part, look at the database): ${f}`;
+  const WHO = (f) => `in the history, but the push output does not show who put it there, look at the database: ${f}`;
+  const [a, b] = MISSING;
+  for (const result of ['failure', 'cancelled']) {
+    const check = (names, started) => releaseVerdict({ files: snapshot, before: todayLedger, after: [...todayLedger, ...names.map(row)], map, approved: approve(a, b), output: PUSH(...started), result });
+    const ended = `the push did not succeed (${result}): nothing is confirmed as released`;
+    assert.deepEqual(check([a, b], [a, b]), [ended, LOOK(a), LOOK(b)]);
+    assert.deepEqual(check([a], [a, b]), [ended, LOOK(a), NOT(b)]);
+    assert.deepEqual(check([], [a, b]), [ended, NOT(a), NOT(b)]);
+    assert.deepEqual(check([a, b], [a]), [ended, LOOK(a), WHO(b)], 'a missing line in the output is not proof of who did it');
+  }
 });
 
 test('a push that did not succeed is never OK, whatever the history and its output say', () => {
@@ -870,6 +896,36 @@ test('the dry run and the last check pass from the command line only when everyt
   assert.equal(plain(), 0);
   r.list([{ ...approve(MISSING[1])[0], sha256: fingerprint('select 1;') }]);
   assert.equal(plain(), 1);
+});
+
+test('a last check that fails prints no success line and no "now check"', (t) => {
+  const r = releaseRun(t);
+  r.list(approve(...MISSING));
+  const row = (f) => ({ version: f.slice(0, 14), name: null });
+  const all = [...todayLedger, ...MISSING.map(row)];
+  const good = r.report(all, PUSH(...MISSING));
+  assert.deepEqual([good.code, good.said.split('\n').filter((l) => l.startsWith('recorded, ')).length], [0, 2]);
+  const bad = {
+    failed: r.report([...todayLedger, row(MISSING[0])], PUSH(...MISSING), 'failure'), 'failed, all recorded': r.report(all, PUSH(...MISSING), 'failure'), cancelled: r.report(all, PUSH(...MISSING), 'cancelled'),
+    'one of two': r.report([...todayLedger, row(MISSING[0])], PUSH(...MISSING)), 'none of two': r.report(todayLedger, PUSH(...MISSING)), 'a row lost': r.report(all.slice(1), PUSH(...MISSING)),
+  };
+  for (const [label, { code, said }] of Object.entries(bad)) {
+    assert.equal(code, 1, label);
+    const rest = said.split('\n').filter((l) => !l.startsWith('RELEASE: '));
+    assert.deepEqual(rest, ['report: FAILED'], label);
+  }
+});
+
+test('a refused plan never says that a file will be applied', (t) => {
+  const r = releaseRun(t);
+  r.list([approve(MISSING[0])[0], { ...approve(MISSING[1])[0], sha256: '0'.repeat(64) }]);
+  const { code, said } = r.stage('refused');
+  assert.deepEqual([code, said.split('\n')], [1, [`RELEASE: approved file has changed since it was approved: ${MISSING[1]}`, 'pre-push: FAILED (0 files to apply)']]);
+  const plain = capture();
+  assert.equal(main(['--ledger', FIXTURE, '--mode', 'pre-push', '--armed-file', join(r.dir, 'armed.json')], plain), 1);
+  assert.ok(!plain.lines.join('\n').includes('will apply'), 'nor does the older check without a folder');
+  r.list(approve(...MISSING));
+  assert.deepEqual(r.stage('good').said.split('\n').filter((l) => l.startsWith('will apply: ')), MISSING.map((f) => `will apply: ${f}`));
 });
 
 test('an approval is tied to every character of the file, not to the start of it', () => {
