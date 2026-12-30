@@ -28,7 +28,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
   return (
     <main className={styles.page}>
       <h1 className={styles.title}>Open your business portal</h1>
-      <p className={styles.lead}>Your invite opens your business portal. Opening it costs nothing.</p>
+      <p className={styles.lead}>Your invite gives you the portal on the free plan. Nothing is charged.</p>
       <JoinSteps step={step} code={code} email={user?.email ?? null} />
     </main>
   )

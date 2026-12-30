@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 import { noIndexPageMetadata } from '@/lib/page-metadata'
+import { projectPath } from '@/lib/portal/paths'
 import { formatAuDate } from '@/lib/portal/projects/forecast'
 import { portalProjectsContext } from '@/lib/portal/projects/server'
 import { loadProjectView, ROW_CAP, type ProjectItem, type ProjectView } from '@/lib/portal/projects/service'
@@ -32,21 +33,33 @@ const GROUP_ORDER: { group: StateGroup; title: string }[] = [
   { group: 'released', title: 'Released' },
 ]
 
-export default async function PortalProjectPage() {
+/** Which project, from the link. Anything that is not a project name is treated as a project we do not have. */
+const wanted = (v: string | string[] | undefined) => (v === undefined ? undefined : typeof v === 'string' && /^[a-z0-9-]{1,64}$/.test(v) ? v : '-')
+
+export default async function PortalProjectPage({ searchParams }: { searchParams: Promise<{ project?: string | string[] }> }) {
+  const slug = wanted((await searchParams).project)
   const { access, db } = await portalProjectsContext()
   return (
     <main id="main" className={s.page}>
       <div className={s.wrap}>
         {access.kind !== 'ok'
-          ? <AccessPanel access={access} returnTo="/portal/project" />
-          : <ProjectBody result={await loadProjectView(access, db)} />}
+          ? <AccessPanel access={access} returnTo={slug ? projectPath(slug) : '/portal/project'} />
+          : <ProjectBody asked={slug !== undefined} result={await loadProjectView(access, db, slug)} />}
       </div>
     </main>
   )
 }
 
-function ProjectBody({ result }: { result: Awaited<ReturnType<typeof loadProjectView>> }) {
+function ProjectBody({ result, asked }: { result: Awaited<ReturnType<typeof loadProjectView>>; asked: boolean }) {
   if (!result.ok) return <p role="alert" className={s.err}>{result.message}</p>
+  if (!result.view && asked) {
+    return (
+      <section className={s.card}>
+        <h1 className={s.title}>We could not find that project</h1>
+        <p className={s.lede}>The link may be old. <a href="/portal">Go to your portal</a> to see everything we are doing for you.</p>
+      </section>
+    )
+  }
   if (!result.view) {
     return (
       <section className={s.card}>
@@ -79,6 +92,19 @@ function ProjectPage({ view }: { view: ProjectView }) {
           </p>
         )}
       </header>
+
+      {view.otherProjects.length > 0 && (
+        <nav className={s.card} aria-label="Your other projects">
+          <h2 className={s.h2}>Your other projects</h2>
+          <ul className={s.list}>
+            {view.otherProjects.map((p) => (
+              <li key={p.slug} className={s.item}>
+                <a href={projectPath(p.slug)}>{p.name}</a>{p.waiting > 0 && <span className={s.badge}> {p.waiting === 1 ? '1 thing needs you' : `${p.waiting} things need you`}</span>}
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
 
       <Section title="Needs your decision" empty="Nothing is waiting on you right now." items={view.waitingOnYou} respond />
       <Section title="Current blockers" empty="No blockers." items={view.blockers} />

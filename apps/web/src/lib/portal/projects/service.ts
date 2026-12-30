@@ -21,9 +21,9 @@ export interface PortalProjectsDb {
     select(columns: string): {
       eq(column: 'tenant_slug', value: string): {
         order(column: 'created_at' | 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> }
-        eq(column: 'project_id', value: string): {
+        eq(column: 'project_id' | 'waiting_on', value: string): {
           order(column: 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> }
-          eq(column: 'waiting_on', value: 'client'): { order(column: 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> } }
+          gt(column: 'id', value: string): { order(column: 'id', options: { ascending: boolean }): { limit(n: number): Result<unknown> } }
         }
       }
     }
@@ -56,6 +56,8 @@ export interface ProjectView {
   nextForecast: ProjectItem | null
   /** True when the project has more than ROW_CAP items: only the newest ROW_CAP and everything waiting on the client are shown, and the page says so. */
   truncated: boolean
+  /** Every other project this client has, with how many things need them there, so nothing waits on a page they cannot see. */
+  otherProjects: { slug: string; name: string; waiting: number }[]
 }
 
 const PROJECT_COLUMNS = 'id, tenant_slug, slug, name, objective, health, health_reason, production_hold, hold_reason, current_milestone, updated_at'
@@ -70,6 +72,10 @@ const AUTHORS: readonly AuthorKind[] = ['client_human', 'client_bot', 'staff', '
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 /** Below PostgREST's default max-rows (1000), so our own cap, not the server's, decides when a list is incomplete. */
 export const ROW_CAP = 500
+/** Everything waiting on the client is read page by page to the end. This many pages (10,000 items) means something is
+ *  wrong, and the page then says it could not load, never a smaller number. */
+const MAX_WAITING_PAGES = 20
+const FIRST_ID = '00000000-0000-0000-0000-000000000000'
 
 type ProjectRow = {
   id: string; tenant_slug: string; slug: string; name: string; objective: string | null; health: string
@@ -112,9 +118,35 @@ function toItem(row: ItemRow, now: Date): ProjectItem | null {
   }
 }
 
+/** Everything this client has been asked for, in every project, or null when it could not all be read. */
+async function readWaiting(db: PortalProjectsDb, tenant: string): Promise<ItemRow[] | null> {
+  const all: ItemRow[] = []
+  let after = FIRST_ID
+  for (let page = 0; page < MAX_WAITING_PAGES; page++) {
+    const r = await db.from('portal_project_items').select(ITEM_COLUMNS).eq('tenant_slug', tenant).eq('waiting_on', 'client')
+      .gt('id', after).order('id', { ascending: true }).limit(ROW_CAP)
+    if (r.error || !Array.isArray(r.data)) return null
+    const rows = r.data as ItemRow[]
+    all.push(...rows)
+    if (rows.length < ROW_CAP) return all.filter((x) => x.tenant_slug === tenant)
+    after = rows[rows.length - 1]!.id
+  }
+  return null
+}
+
+/** One row per item, the newest version of each. The later read wins a tie. */
+function newestOfEach(earlier: ItemRow[], later: ItemRow[]): ItemRow[] {
+  const byId = new Map(earlier.map((r) => [r.id, r]))
+  for (const r of later) {
+    const had = byId.get(r.id)
+    if (!had || Date.parse(r.updated_at) >= Date.parse(had.updated_at)) byId.set(r.id, r)
+  }
+  return [...byId.values()].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+}
+
 /**
  * The client's project page. A failed read is an error, never an empty project.
- * With no slug, the tenant's oldest project is shown (one project per client today).
+ * With no slug, the tenant's oldest project is shown, and otherProjects says what is waiting in the rest.
  */
 export async function loadProjectView(
   access: PortalAccess, db: PortalProjectsDb, projectSlug?: string, now: Date = new Date(),
@@ -136,17 +168,11 @@ export async function loadProjectView(
     .order('updated_at', { ascending: false }).limit(ROW_CAP + 1)
   if (i.error || !Array.isArray(i.data)) return failed
   const truncated = i.data.length > ROW_CAP
-  // A cut list could leave out something that needs the client, and "nothing needs you" must be true. So when it is cut,
-  // everything that can need them is read on its own as well, and put first.
-  let rows = (i.data as ItemRow[]).slice(0, ROW_CAP)
-  if (truncated) {
-    const w = await db.from('portal_project_items').select(ITEM_COLUMNS).eq('tenant_slug', tenant).eq('project_id', row.id)
-      .eq('waiting_on', 'client').order('updated_at', { ascending: false }).limit(ROW_CAP)
-    if (w.error || !Array.isArray(w.data)) return failed
-    const shown = new Set(rows.map((r) => r.id))
-    rows = [...(w.data as ItemRow[]).filter((r) => !shown.has(r.id)), ...rows]
-  }
-  const items = rows
+  // "Nothing needs you" must be true, so everything that can need them is always read on its own, to the end, after the
+  // list above. A question asked between the two reads is then in the second one, and the newer version is shown.
+  const waiting = await readWaiting(db, tenant)
+  if (!waiting) return failed
+  const items = newestOfEach((i.data as ItemRow[]).slice(0, ROW_CAP), waiting.filter((r) => r.project_id === row.id))
     .filter((r) => r.tenant_slug === tenant && r.project_id === row.id)
     .map((r) => toItem(r, now))
     .filter((x): x is ProjectItem => x !== null)
@@ -161,6 +187,9 @@ export async function loadProjectView(
       changedThisWeek: items.filter((x) => now.getTime() - Date.parse(x.updatedAt) <= WEEK_MS),
       nextForecast: forecasted[0] ?? null,
       truncated,
+      otherProjects: projects.filter((r) => r.id !== row.id).map((r) => ({
+        slug: r.slug, name: r.name, waiting: waiting.filter((w) => w.project_id === r.id && toItem(w, now)?.group === 'waiting_on_you').length,
+      })),
     },
   }
 }

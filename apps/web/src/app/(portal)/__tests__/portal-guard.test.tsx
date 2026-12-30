@@ -18,6 +18,7 @@ vi.mock('@/lib/portal/owner', () => ({ getPortalOwner: vi.fn() }))
 import { redirect } from 'next/navigation'
 import { getUser } from '@/lib/supabase/server'
 import { getPortalOwner } from '@/lib/portal/owner'
+import { portalProjectsContext } from '@/lib/portal/projects/server'
 import type { PortalOwner } from '@/lib/portal/changes/types'
 import { NO_PASSWORD_LINE, PORTAL_STEPS } from '@/components/portal/portal-copy'
 import { NO_PASSWORD_LINE as SETUP_NO_PASSWORD_LINE } from '@/lib/portal/setup/items'
@@ -92,6 +93,24 @@ describe('portal owner guard (/portal guards itself)', () => {
     expect(NO_PASSWORD_LINE).toBe("You never give us your password. You click Allow on Google's or Microsoft's own screen.")
     // one home for the promise line: the welcome page and the setup checklist read the same constant
     expect(NO_PASSWORD_LINE).toBe(SETUP_NO_PASSWORD_LINE)
+  })
+
+  it("shows a confirmed owner their own project first, read as them", async () => {
+    given({ user: { id: 'u1', email: null }, owner: OWNER })
+    const row = { id: 'i1', project_id: 'p1', tenant_slug: OWNER.tenantSlug, kind: 'requirement', title: 'New photo', state: 'awaiting_client_review', waiting_on: 'client', author_kind: 'client_human', updated_at: '2026-12-29T00:00:00Z', created_at: '2026-12-29T00:00:00Z' }
+    const rows = { portal_projects: [{ id: 'p1', tenant_slug: OWNER.tenantSlug, slug: 'site', name: 'Site', updated_at: '2026-12-29T00:00:00Z' }], portal_project_items: [row, { ...row, id: 'i2', title: 'Not theirs', tenant_slug: 'someone-else' }] }
+    const from = (t: keyof typeof rows) => { const step = { select: () => step, eq: () => step, gt: () => step, order: () => ({ limit: async () => ({ data: rows[t], error: null }) }) }; return step }
+    vi.mocked(portalProjectsContext).mockResolvedValueOnce({ access: { kind: 'ok', owner: OWNER }, db: { from, rpc: vi.fn() } as never })
+    const page = await render()
+    expect(page).toContain('1 thing needs you.'); expect(page).toContain('New photo'); expect(page).toContain('/portal/project?project=site')
+    expect(page).not.toContain('Not theirs')
+  })
+
+  it('still opens when the project cannot be read, and says so', async () => {
+    given({ user: { id: 'u1', email: null }, owner: OWNER })
+    vi.mocked(portalProjectsContext).mockRejectedValueOnce(new Error('down'))
+    const page = await render()
+    expect(page).toContain('We could not load your project just now.'); expect(page).not.toContain('Nothing needs you')
   })
 
   it('has no (portal) group layout that could lock signed-out invite holders out of /portal/join', () => {

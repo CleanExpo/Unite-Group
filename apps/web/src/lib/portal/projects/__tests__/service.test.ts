@@ -20,63 +20,87 @@ const item = (over: Record<string, unknown> = {}) => ({
   created_at: '2026-11-10T00:00:00Z', updated_at: '2026-11-18T00:00:00Z', ...over,
 })
 
-function fakeDb(tables: { projects?: unknown; items?: unknown; error?: 'projects' | 'items' }, rpc = vi.fn()) {
+type Row = Record<string, unknown>
+/** Answers like the real database: it filters, sorts and limits by what was asked. `between` runs before the second item read. */
+function fakeDb(tables: { projects?: unknown; items?: unknown; error?: 'projects' | 'items' | 'waiting'; between?: (items: Row[]) => Row[] }, rpc = vi.fn()) {
   const eqs: string[] = []
   const limits: number[] = []
+  let items = (tables.items ?? []) as Row[]
   const db: PortalProjectsDb = {
     rpc,
     from(table) {
-      return {
-        select() {
-          return {
-            eq(_c, v) {
-              eqs.push(`${table}:${v}`)
-              const order = (waitingOn?: string) => ({ limit: async (n: number) => {
-                limits.push(n)
-                const isP = table === 'portal_projects'
-                if (tables.error === (isP ? 'projects' : 'items')) return { data: null, error: { message: 'boom' } }
-                const all = ((isP ? tables.projects : tables.items) ?? []) as { waiting_on?: string }[]
-                const data = waitingOn ? all.filter((x) => x.waiting_on === waitingOn) : all
-                return { data: data.slice(0, n), error: null }
-              } })
-              return {
-                order: () => order(),
-                eq(_c2: string, v2: string) {
-                  eqs.push(`${table}:${v2}`)
-                  return { order: () => order(), eq: (_c3: string, v3: string) => ({ order: () => order(v3) }) }
-                },
-              }
-            },
-          }
-        },
+      const isP = table === 'portal_projects'
+      const filters: [string, unknown][] = []
+      let after = ''
+      const read = (column: string, ascending: boolean) => async (n: number) => {
+        limits.push(n)
+        const waiting = filters.some(([c]) => c === 'waiting_on')
+        if (tables.error === (isP ? 'projects' : waiting ? 'waiting' : 'items')) return { data: null, error: { message: 'boom' } }
+        if (waiting && tables.between) { items = tables.between(items); tables.between = undefined }
+        const rows = (isP ? ((tables.projects ?? []) as Row[]) : items)
+          // the tenant filter is deliberately not applied, so the test shows that code checks it again
+          .filter((r) => filters.every(([c, v]) => c === 'tenant_slug' || c === 'project_id' || r[c] === v))
+          .filter((r) => after === '' || String(r.id) > after)
+        rows.sort((x, y) => (String(x[column]) < String(y[column]) ? -1 : String(x[column]) > String(y[column]) ? 1 : 0) * (ascending ? 1 : -1))
+        return { data: rows.slice(0, n), error: null }
       }
+      const step = {
+        eq(c: string, v: string) { filters.push([c, v]); eqs.push(`${table}:${v}`); return step },
+        gt(_c: string, v: string) { after = v; return step },
+        order: (c: string, o: { ascending: boolean }) => ({ limit: read(c, o.ascending) }),
+      }
+      return { select: () => step } as never
     },
   }
   return { db, eqs, rpc, limits }
 }
+const load = async (tables: Parameters<typeof fakeDb>[0], slug?: string) => {
+  const r = await loadProjectView(OWNER, fakeDb(tables).db, slug, NOW)
+  if (!r.ok || !r.view) throw new Error('expected a view')
+  return r.view
+}
+const id = (n: number) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`
 
 describe('honest lists', () => {
   it('shows the newest items and flags the list as cut when there are more than the cap, never failing or hiding it', async () => {
-    const many = Array.from({ length: ROW_CAP + 5 }, (_, n) => item({ id: `i${n}` }))
-    const { db, limits } = fakeDb({ projects: [project()], items: many })
-    const r = await loadProjectView(OWNER, db, undefined, NOW)
-    if (!r.ok || !r.view) throw new Error('expected a view')
-    expect(limits).toEqual([ROW_CAP, ROW_CAP + 1, ROW_CAP])
-    expect(r.view.truncated).toBe(true)
-    expect(r.view.items).toHaveLength(ROW_CAP)
-    expect(r.view.items[0].id).toBe('i0')
+    const view = await load({ projects: [project()], items: Array.from({ length: ROW_CAP + 5 }, (_, n) => item({ id: id(n), state: 'in_development', waiting_on: 'unite' })) })
+    expect(view.truncated).toBe(true)
+    expect(view.items).toHaveLength(ROW_CAP)
+    expect(view.waitingOnYou).toEqual([])
   })
 
-  it('never says nothing needs the client because the list was cut', async () => {
-    const many = [...Array.from({ length: ROW_CAP + 5 }, (_, n) => item({ id: `i${n}`, state: 'in_development', waiting_on: 'unite' })), item({ id: 'old', state: 'awaiting_client_review', waiting_on: 'client' })]
-    const r = await loadProjectView(OWNER, fakeDb({ projects: [project()], items: many }).db, undefined, NOW)
-    expect(r.ok && r.view?.waitingOnYou.map((i) => i.id)).toEqual(['old'])
+  it('counts everything waiting on the client, however many there are and however old', async () => {
+    const newer = Array.from({ length: ROW_CAP + 5 }, (_, n) => item({ id: id(n), state: 'in_development', waiting_on: 'unite' }))
+    for (const count of [1, ROW_CAP, ROW_CAP + 1, 2 * ROW_CAP + 3]) {
+      const old = Array.from({ length: count }, (_, n) => item({ id: id(10_000 + n), updated_at: '2026-01-01T00:00:00Z' }))
+      expect((await load({ projects: [project()], items: [...newer, ...old] })).waitingOnYou).toHaveLength(count)
+    }
+  })
+
+  it('shows the newest version of an item, so a question asked while the page loads is not missed', async () => {
+    const before = item({ id: id(1), state: 'proposed', waiting_on: 'unite' })
+    const asked = item({ id: id(1), state: 'clarification_required', waiting_on: 'client', decision_needed: 'Which one?', updated_at: '2026-11-18T00:00:01Z' })
+    const view = await load({ projects: [project()], items: [before], between: () => [asked] })
+    expect(view.items).toHaveLength(1)
+    expect(view.waitingOnYou.map((i) => i.decisionNeeded)).toEqual(['Which one?'])
+  })
+
+  it('says it could not load, never "nothing needs you", when the waiting list cannot be read', async () => {
+    expect(await loadProjectView(OWNER, fakeDb({ projects: [project()], items: [], error: 'waiting' }).db)).toMatchObject({ ok: false, code: 'failed' })
+  })
+
+  it('shows the project asked for, and what is waiting in the others', async () => {
+    const tables = { projects: [project({ created_at: '1' }), project({ id: 'p2', slug: 'growth', name: 'Growth', created_at: '2' })], items: [item({ id: id(1), project_id: 'p2' }), item({ id: id(2), project_id: 'p2', state: 'in_development', waiting_on: 'client' })] }
+    const first = await load(tables)
+    expect(first.project.slug).toBe('demo-erp'); expect(first.waitingOnYou).toEqual([])
+    expect(first.otherProjects).toEqual([{ slug: 'growth', name: 'Growth', waiting: 1 }])
+    const second = await load(tables, 'growth')
+    expect(second.waitingOnYou.map((i) => i.id)).toEqual([id(1)]); expect(second.otherProjects).toEqual([{ slug: 'demo-erp', name: 'Demo ERP', waiting: 0 }])
+    expect(await loadProjectView(OWNER, fakeDb(tables).db, 'nope')).toEqual({ ok: true, view: null })
   })
 
   it('does not flag a list of exactly the cap as cut', async () => {
-    const exact = Array.from({ length: ROW_CAP }, (_, n) => item({ id: `i${n}` }))
-    const r = await loadProjectView(OWNER, fakeDb({ projects: [project()], items: exact }).db, undefined, NOW)
-    expect(r.ok && r.view?.truncated).toBe(false)
+    expect((await load({ projects: [project()], items: Array.from({ length: ROW_CAP }, (_, n) => item({ id: id(n) })) })).truncated).toBe(false)
   })
 
   it('does not say "waiting on you" once the client has asked for changes and the team owes the next step', async () => {
@@ -101,13 +125,21 @@ describe('client project view', () => {
     expect(eqs).toEqual([])
   })
 
+  it("never counts another client's row, even one filed under this client's project", async () => {
+    const view = await load({
+      projects: [project(), project({ id: 'p2', slug: 'growth', name: 'Growth' })],
+      items: [item({ id: 'x1', project_id: 'p2' }), item({ id: 'x2', project_id: 'p2', tenant_slug: 'other-co' })],
+    })
+    expect(view.otherProjects).toEqual([{ slug: 'growth', name: 'Growth', waiting: 1 }])
+  })
+
   it('scopes reads to the owner tenant and drops any row from another tenant or project', async () => {
     const { db, eqs } = fakeDb({
       projects: [project(), project({ id: 'p9', tenant_slug: 'other-co', slug: 'demo-erp' })],
       items: [item(), item({ id: 'x2', tenant_slug: 'other-co' }), item({ id: 'x3', project_id: 'p9' })],
     })
     const r = await loadProjectView(OWNER, db, undefined, NOW)
-    expect(eqs).toEqual(['portal_projects:acme-demo', 'portal_project_items:acme-demo', 'portal_project_items:p1'])
+    expect(eqs).toEqual(['portal_projects:acme-demo', 'portal_project_items:acme-demo', 'portal_project_items:p1', 'portal_project_items:acme-demo', 'portal_project_items:client'])
     expect(r.ok && r.view?.items.map((i) => i.id)).toEqual([ITEM_ID])
   })
 
@@ -129,7 +161,7 @@ describe('client project view', () => {
     })
     const r = await loadProjectView(OWNER, db, undefined, NOW)
     if (!r.ok || !r.view) throw new Error('expected a view')
-    expect(r.view.items.map((i) => i.id)).toEqual([ITEM_ID, 'b1', 'f1'])
+    expect(r.view.items.map((i) => i.id)).toEqual([ITEM_ID, 'f1', 'b1'])
     expect(r.view.waitingOnYou.map((i) => i.id)).toEqual([ITEM_ID])
     expect(r.view.blockers.map((i) => i.id)).toEqual(['b1'])
     expect(r.view.changedThisWeek.map((i) => i.id)).toEqual([ITEM_ID, 'f1'])

@@ -23,16 +23,19 @@ function db(projects: unknown[] | null, items: unknown[] | null): PortalProjects
     rpc: vi.fn(),
     from(table) {
       return {
-        select: () => ({
-          eq: () => {
-            const order = () => ({ limit: async (n: number) => {
-              const data = table === 'portal_projects' ? projects : items
+        select: () => {
+          let waiting = false
+          const step = {
+            eq: (c: string) => { waiting ||= c === 'waiting_on'; return step },
+            gt: () => step,
+            order: () => ({ limit: async (n: number) => {
+              const data = table === 'portal_projects' ? projects : waiting ? items?.filter((i) => (i as { waiting_on: string }).waiting_on === 'client') : items
               return data ? { data: data.slice(0, n), error: null } : { data: null, error: { message: 'boom' } }
-            } })
-            return { order, eq: () => ({ order, eq: () => ({ order }) }) }
-          },
-        }),
-      }
+            } }),
+          }
+          return step
+        },
+      } as never
     },
   }
 }
@@ -57,9 +60,9 @@ const ITEMS = [
   { ...base, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4', title: 'Bot idea', state: 'proposed', source: 'telegram', author_kind: 'client_bot', evidence_count: 0, summary_is_ai_proposal: true, plain_summary: 'Add a stock alert' },
 ]
 
-async function render(access: PortalAccess, d: PortalProjectsDb): Promise<string> {
+async function render(access: PortalAccess, d: PortalProjectsDb, project?: string | string[]): Promise<string> {
   vi.mocked(portalProjectsContext).mockResolvedValue({ access, db: d })
-  const { prelude } = await prerender(<>{await ProjectPage()}</>)
+  const { prelude } = await prerender(<>{await ProjectPage({ searchParams: Promise.resolve({ project }) })}</>)
   return new Response(prelude).text()
 }
 
@@ -130,5 +133,20 @@ describe('/portal/project', () => {
     const html = await render({ kind: 'ok', owner: OWNER as never }, db(null, ITEMS))
     expect(html).toContain('We could not load your project')
     expect(html).not.toContain('Nothing is waiting on you')
+  })
+
+  it('opens the project the link names, and never shows another one in its place', async () => {
+    const ok = { kind: 'ok', owner: OWNER as never } as PortalAccess
+    const two = [PROJECT, { ...PROJECT, id: 'p2', slug: 'growth', name: 'Growth project' }]
+    const asked = [{ ...ITEMS[3], project_id: 'p2' }]
+    const growth = await render(ok, db(two, asked), 'growth')
+    expect(growth).toContain('Growth project</h1>'); expect(growth).toContain('Which branches should see this?')
+    const first = await render(ok, db(two, asked))
+    expect(first).toContain('href="/portal/project?project=growth"'); expect(first).toContain('1 thing needs you')
+    for (const bad of ['nope', '../founder', ['growth', 'demo-erp']]) {
+      const html = await render(ok, db(two, asked), bad)
+      expect(html).toContain('We could not find that project'); expect(html).not.toContain('Demo ERP')
+    }
+    expect(await render({ kind: 'sign_in' }, db(two, asked), 'growth')).toContain(encodeURIComponent('/portal/project?project=growth'))
   })
 })

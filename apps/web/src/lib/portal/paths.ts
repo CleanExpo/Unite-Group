@@ -30,3 +30,6 @@ export function safePortalReturn(raw: unknown): string {
   if (url.origin !== SAFE_ORIGIN || !isPortalPath(url.pathname) || url.pathname === PORTAL_VERIFY_PATH) return PORTAL_PATH
   return url.pathname + url.search
 }
+
+/** The page for one project, so a client with two is always taken to the right one. */
+export const projectPath = (slug: string) => `/portal/project?project=${encodeURIComponent(slug)}`

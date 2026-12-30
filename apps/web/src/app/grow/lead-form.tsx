@@ -36,9 +36,7 @@ export function LeadForm() {
   const [status, setStatus] = useState<Status>({ kind: 'idle' })
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    const query = new URLSearchParams(window.location.search)
-    const ref = query.get('ref')
-    const source = query.get('src') ?? (ref ? `referral-${ref}` : null)
+    const source = new URLSearchParams(window.location.search).get('src')
     const body = JSON.stringify(buildLeadBody(new FormData(event.currentTarget), source))
     setStatus({ kind: 'sending' })
     try {

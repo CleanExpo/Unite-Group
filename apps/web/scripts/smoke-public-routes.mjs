@@ -71,7 +71,6 @@ export const SMOKE_PATHS = Object.freeze([
   { path: '/privacy-policy', pattern: '/privacy-policy', status: 200 },
   { path: '/terms-of-service', pattern: '/terms-of-service', status: 200 },
   { path: '/grow', pattern: '/grow', status: 200 },
-  { path: '/grow/thanks', pattern: '/grow/thanks', status: 200, bodyIncludes: 'Once Stripe confirms your payment', note: 'fixed words only; never claims a payment was received' },
   { path: '/video/ten-clips', pattern: '/video/ten-clips', status: 200 },
   { path: '/get-a-website', pattern: '/get-a-website', status: 200 },
   { path: '/bots', pattern: '/bots', status: 200 },

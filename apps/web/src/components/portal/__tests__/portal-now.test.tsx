@@ -8,7 +8,7 @@ import { PortalWelcome } from '../portal-welcome'
 import { PortalNow, stageOf } from '../portal-now'
 
 const item = (id: string, state: string, group: string) => ({ id, title: `Request ${id}`, state, group, updatedAt: '2026-12-29T02:00:00Z', blockerReason: 'Waiting on your domain provider.' }) as unknown as ProjectItem
-const view = (items: ProjectItem[]) => ({ items, waitingOnYou: items.filter((i) => i.group === 'waiting_on_you') }) as unknown as ProjectView
+const view = (items: ProjectItem[], otherProjects: ProjectView['otherProjects'] = []) => ({ project: { slug: 'site' }, items, waitingOnYou: items.filter((i) => i.group === 'waiting_on_you'), otherProjects }) as unknown as ProjectView
 
 describe('PortalNow', () => {
   it('puts what needs the client first, once', () => {
@@ -32,7 +32,16 @@ describe('PortalNow', () => {
     render(<PortalNow now={view([item('c', 'blocked', 'with_us')])} />)
     expect(screen.getByText('Waiting on your domain provider.')).toBeTruthy()
   })
-  it('gives every state a stage, and shows "Live" only once it is checked live', () => {
-    for (const state of ITEM_STATES) expect(stageOf(state) === 4).toBe(state === 'production_verified' || state === 'done')
+  it('counts what is waiting in another project, and links to it', () => {
+    render(<PortalNow now={view([], [{ slug: 'growth', name: 'Growth', waiting: 2 }, { slug: 'old', name: 'Old', waiting: 0 }])} />)
+    expect(screen.getByRole('heading', { name: '2 things need you.' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: /Growth: 2 things need you/ }).getAttribute('href')).toBe('/portal/project?project=growth')
+    expect(screen.queryByText(/Old/)).toBeNull()
+  })
+  it('gives every state its own stage, and only a blocked one has none', () => {
+    expect(Object.fromEntries(ITEM_STATES.map((state) => [state, stageOf(state)]))).toEqual({
+      proposed: 0, clarification_required: 0, approved_scope: 1, ready_for_development: 1, in_development: 2, in_testing: 2, technically_verified: 2,
+      awaiting_client_review: 3, client_accepted: 3, approved_for_release: 3, deployed: 3, production_verified: 4, done: 4, blocked: null,
+    })
   })
 })

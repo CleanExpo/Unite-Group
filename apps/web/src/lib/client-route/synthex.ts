@@ -20,9 +20,10 @@ export function clientKeys(raw: string | undefined): Record<string, string> {
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
     const entries = Object.entries(parsed as Record<string, unknown>)
-      .filter((e): e is [string, string] => /^[a-z0-9-]{1,64}$/.test(e[0]) && typeof e[1] === 'string' && e[1].trim() !== '')
-    // One key for two clients would show one client's details in the other's plan: refuse them all.
-    return new Set(entries.map((e) => e[1])).size === entries.length ? Object.fromEntries(entries) : {}
+    // One bad entry refuses the whole list. A key is used exactly as written, so a space anywhere in it is a mistake, and
+    // one key for two clients would show one client's details in the other's plan.
+    const good = entries.every((e): e is [string, string] => /^[a-z0-9-]{1,64}$/.test(e[0]) && typeof e[1] === 'string' && /^[\x21-\x7e]{1,500}$/.test(e[1]))
+    return good && new Set(entries.map((e) => e[1])).size === entries.length ? (Object.fromEntries(entries) as Record<string, string>) : {}
   } catch { return {} }
 }
 

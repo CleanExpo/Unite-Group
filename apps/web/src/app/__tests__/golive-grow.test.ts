@@ -42,7 +42,6 @@ import CardsShowroomPage from '../cards/page'
 import CardOrderPage from '../cards/order/page'
 import CardTermsPage from '../cards/terms/page'
 import CardThanksPage from '../cards/thanks/page'
-import GrowThanksPage from '../grow/thanks/page'
 import PricingPage from '../pricing/page'
 import TenClipsPage from '../video/ten-clips/page'
 import GetAWebsitePage from '../get-a-website/page'
@@ -81,7 +80,6 @@ const RENDERS: Record<string, () => Promise<ReactElement>> = {
   '/cards': sync(CardsShowroomPage),
   '/cards/order': () => CardOrderPage({ searchParams: noProps }),
   '/cards/terms': sync(CardTermsPage),
-  '/grow/thanks': () => GrowThanksPage(),
   '/cards/thanks': () => CardThanksPage({ searchParams: noProps }),
   '/pricing': sync(PricingPage),
   '/video/ten-clips': sync(TenClipsPage),
@@ -133,7 +131,6 @@ const hasGrowString = (src: string) => growStrings(src).length > 0
  * looked at what it does and added it.
  */
 const REVIEWED_GROW_STRINGS: Record<string, number> = {
-  'app/grow/thanks/page.tsx': 1, // its own path in the page metadata, not a link
   'components/public/site/site-nav.tsx': 1, // the main nav link, allowed
   'components/public/home/home-page.tsx': 1, // the home hero link, allowed
   'app/privacy-policy/page.tsx': 1, // section 10 names the /grow form as a collection point, allowed
