@@ -9,7 +9,7 @@ production drifted from `main` and nothing noticed.
 | When | What runs | Touches production? |
 | -- | -- | -- |
 | Pull request that changes `apps/web/supabase/migrations/**` | Lints file names, replays every migration on a throwaway local Supabase stack, runs the drift check on that stack | No |
-| Push to `main` that changes migrations | One job in the `production-db` environment: checks secrets, links, proves identity, shows the plan, fills a release folder with approved files only, dry run, `supabase db push --include-all` from that folder, then checks that only those files were added | Yes, after a reviewer approves |
+| Push to `main` that changes migrations | One job in the `production-db` environment: checks secrets, links, proves identity, shows the plan, fills a release folder with approved files only, dry run, checks that the dry run is the plan, `supabase db push --include-all` from that folder, then checks, even after a failed push, that this push added those files and nothing else | Yes, after a reviewer approves |
 
 All comparison logic is in `scripts/db/migration-drift.mjs`. The file-to-ledger reconciliation lives in
 `scripts/db/migration-ledger-map.json`, the single owner of that fact. Tests: `scripts/__tests__/migration-drift.test.mjs`.
@@ -18,9 +18,9 @@ Why a map is needed: production recorded some hand-applied migrations under diff
 file names, and `supabase db push` refuses to run while the ledger holds versions that have no file.
 
 **The release folder.** `supabase db push` is never pointed at the migrations folder. The job makes a folder that
-holds one file for every version already in the production history, plus the approved files. Where a recorded version
-has no file here, a placeholder stands in. It never runs, because that version is already recorded, and it aborts if
-it ever does. So an apply needs no history row changed or removed, and a held or unapproved file cannot be applied: it
+holds a placeholder for every version already in the production history, plus the approved files. A placeholder never
+runs, because its version is already recorded, and it stops the push if it ever does. The recorded files' own SQL is
+not in the folder, so the only SQL that can change anything is approved SQL. So an apply needs no history row changed or removed, and a held or unapproved file cannot be applied: it
 is not in the folder. The plan names every file that was left out.
 
 ## Founder steps (once, in this order)
@@ -33,7 +33,9 @@ is not in the folder. The plan names every file that was left out.
    `SUPABASE_ACCESS_TOKEN` (Supabase dashboard, Account, Access Tokens) and `SUPABASE_DB_PASSWORD`
    (production database password). The job fails closed with a clear message if either is missing.
 3. **Arm the workflow.** Change `"armed"` to `true` in `scripts/db/production-apply.json`, list every file the
-   apply may run in `"approvedFiles"` (file names without `.sql`), and merge that change. A pending
+   apply may run in `"approvedFiles"`, and merge that change. Print each entry with
+   `node scripts/db/migration-drift.mjs --approval <file>`: it holds the file name and a fingerprint of its SQL, so
+   an approval ends if the file is edited. One bad entry refuses the whole list. A pending
    file that is not listed is left out and named in the plan, so arming once never approves a migration merged later: each later migration
    needs its own reviewed change to `approvedFiles`.
    Until then the production job stops at its first check, whatever the environment settings are, because GitHub
@@ -44,10 +46,16 @@ After step 3, re-run the workflow from the Actions tab (Database migrations, Run
 approve the `production-db` deployment. The files listed
 in `approvedFiles` are applied then, and nothing else.
 
+When the apply has finished, empty `approvedFiles` in a reviewed change. A file that is already recorded is refused,
+not skipped, so a list left full stops the next run with a message naming the file.
+
+If the push fails, read the last check. It runs anyway, and names every approved file that was not applied. Files
+before the failed one stay applied. Fix the cause and approve only what is left.
+
 ## Tidying the history (optional, and separate)
 
-No release waits for this. Production still records some files under other versions, 118 rows have no file here, and
-11 files are held. To make the history match the files, from a checkout of `main` with the Supabase CLI logged in:
+No release waits for this. As read on 30/12/2026, 118 history rows had no file here and
+11 files were held (count them again with the commands below before relying on this). To make the history match the files, from a checkout of `main` with the Supabase CLI logged in:
 
 ```bash
 supabase link --project-ref lksfwktwtmyznckodsau --workdir apps/web
@@ -59,8 +67,8 @@ The script only prints. Review the output. All of it changes the migration histo
 - Plan step 1 records the hand-applied files under their own file versions, and plan step 2 removes the old rows they
   replace. Each has a known replacement. Run both.
 - Plan step 3 is a separate decision: older history rows (early numbered migrations, repair replays, backups) that
-  have no file here. Save them first
-  with the SQL shown, then run the command.
+  have no file here. Removing one also removes the SQL it ran, which is kept nowhere else. Copy the whole table first
+  with the SQL shown, check the copy has every row, then run the command.
 - Plan step 4 lists held files. For each one, check read-only whether its objects already exist in production. If
   they do, record it as applied. If not, remove its entry from `held` in
   `scripts/db/migration-ledger-map.json` in a reviewed change and list it in `approvedFiles`.
@@ -98,7 +106,10 @@ The script only prints. Review the output. All of it changes the migration histo
   until the pinned digest is updated in the same reviewed change. The same test runs in the general CI job
   (`npm run verify:readiness`), so it does not depend on the workflow it checks.
 - `supabase db push` has no per-file exclude, which is why it is given the release folder and not the migrations folder.
-- An approved file that needs an earlier, unapproved one fails when it runs, and that file changes nothing. Approve both.
+- An approved file that needs an earlier, unapproved one fails when it runs. Approve both. Do not count on a failed
+  file having changed nothing: most are undone, but a file that commits part way, or uses a command that cannot be
+  undone, such as `create index concurrently`, can leave part of its work behind. Check the database before a retry.
+- The check after a push compares versions and what the push said it did. It does not read back the objects.
 - Project rule: validate each migration on a Supabase database branch before production. This workflow replays
   every migration on a local stack in pull requests, which is not the same thing. Branch validation stays a
   founder-gated step until the owner decides whether the local replay satisfies the rule.
@@ -118,10 +129,10 @@ The project rule is "Never modify applied migrations, always create a new migrat
 - **Why production is not affected.** Production already has this seed, recorded under ledger version
   `20261024185219` (the entry in `scripts/db/migration-ledger-map.json`; the row is in
   `scripts/db/__fixtures__/prod-ledger-2026-11-23.txt`). The ledger tracks versions, not file contents, and
-  `supabase db push` skips a version it has already recorded. Founder step 3 records the seed under its own file
-  version, and the production job refuses to run until that is done, so the edited file is never run there. The
+  `supabase db push` skips a version it has already recorded. The seed is
+  mapped to that version, so the release refuses to approve it and never puts it in the release folder. The
   old and new file differ only where no founder exists at all.
 - **The other seed.** `20260908020000_coaching_seed_klim_spiroski` got the same skip. It is not in the production
-  ledger snapshot and it is held, so it is not an applied migration; founder step 3 decides what happens to it.
+  ledger snapshot and it is held, so it is not an applied migration; plan step 4 above decides what happens to it.
 - **The rule stands for everything else.** A later migration that needs the same treatment needs its own entry
   here, naming the file, its ledger version and why a new migration could not do the job.

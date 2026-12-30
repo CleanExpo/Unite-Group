@@ -174,18 +174,33 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked --include-all --skip-vault --dry-run --workdir db-release
+        run: |
+          status=0
+          supabase db push --linked --include-all --skip-vault --dry-run --workdir db-release > dry-run.txt 2>&1 || status=$?
+          cat dry-run.txt
+          exit "$status"
+
+      - name: Check that the dry run is the plan
+        run: node scripts/db/migration-drift.mjs --ledger prod-ledger.txt --mode pre-push --dry-run dry-run.txt
 
       - name: Apply
+        id: apply
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked --include-all --skip-vault --workdir db-release
+        run: |
+          status=0
+          supabase db push --linked --include-all --skip-vault --workdir db-release > push.txt 2>&1 || status=$?
+          cat push.txt
+          exit "$status"
 
+      # Runs after a failed push too: a push can fail with some files already applied, and that is when somebody
+      # most needs to be told what is in the database.
       - name: Check that only the approved files were added
+        if: always() && steps.apply.outcome != 'skipped'
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
           supabase migration list --linked --workdir db-release > prod-ledger-after.txt
-          node scripts/db/migration-drift.mjs --ledger prod-ledger-after.txt --mode report --since prod-ledger.txt
+          node scripts/db/migration-drift.mjs --ledger prod-ledger-after.txt --mode report --since prod-ledger.txt --pushed push.txt
