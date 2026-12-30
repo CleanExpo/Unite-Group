@@ -35,6 +35,7 @@ const MAYBE_POSTED = new Set(['internal_error', 'fatal_error', 'service_unavaila
 const MAX_PAGES = 5
 
 type Json = Record<string, unknown>
+const words = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() !== '' ? v : undefined)
 
 export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () => number = Date.now): SlackPort {
   // Slack takes JSON only for posting. Every question is sent as a plain form, which all of its methods accept.
@@ -51,15 +52,24 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
   }
 
   // The key must belong to the workspace the client agreed to. A key for another workspace is refused before any post.
-  /** Our own number as a poster in Slack, from the workspace check. */
-  let ourBot: unknown
+  /** Our own numbers as a poster in Slack, from the workspace check. */
+  let us: { bot?: string; user?: string } = {}
   const teamMatches = async (teamId: string): Promise<true | string> => {
     try {
       const { json } = await call('auth.test', {})
       if (json?.ok !== true) return `workspace check failed: ${String(json?.error ?? 'no answer')}`
-      ourBot = json.bot_id
+      us = { bot: words(json.bot_id), user: words(json.user_id) }
+      if (!words(json.team_id)) return 'workspace check failed: Slack did not say which workspace'
       return json.team_id === teamId ? true : 'wrong_workspace'
     } catch { return 'workspace check failed: no answer' }
+  }
+
+  /** Could this message in the channel be one of ours? Yes, unless Slack says who wrote it and it is not us. */
+  const maybeOurs = (m: Json) => {
+    const bot = words(m.bot_id); const user = words(m.user)
+    if ((bot && bot === us.bot) || (user && user === us.user)) return true
+    // Someone else's number rules it out only when we know our own to compare it with.
+    return bot ? !us.bot : !user || !us.user
   }
 
   // Read again before every post, because a channel can be opened up at any time: it must be private, in use, not shared
@@ -68,10 +78,11 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
     try {
       const { status, json } = await call('conversations.info', { channel: channelId })
       if (json?.ok !== true) {
-        const error = typeof json?.error === 'string' ? json.error : `http_${status}`
-        return { refuse: Boolean(json) && status < 500 && status !== 429 && !BUSY.has(error), problem: `channel check failed: ${error}` }
+        const error = words(json?.error) ?? `http_${status}`
+        return { refuse: json?.ok === false && words(json.error) !== undefined && status < 500 && status !== 429 && !BUSY.has(error), problem: `channel check failed: ${error}` }
       }
       const c = (json.channel ?? {}) as Json
+      if (!words(c.id)) return { refuse: false, problem: 'channel check failed: Slack did not say which channel' }
       const ok = c.id === channelId && c.is_private === true && c.is_member === true && c.is_archived === false
         && c.is_im !== true && c.is_mpim !== true && c.is_shared === false && c.is_ext_shared === false && c.is_pending_ext_shared === false
       return ok ? true : { refuse: true, problem: 'the channel is not a private channel of ours' }
@@ -105,12 +116,16 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
         return { kind: 'unsure', problem: 'no answer from Slack' }
       }
       const { status, retryAfter, json } = answer
-      if (json?.ok === true && typeof json.ts === 'string') {
-        return json.channel === to.channelId ? { kind: 'sent', ts: json.ts } : { kind: 'elsewhere', problem: `Slack put it in ${typeof json.channel === 'string' && /^[A-Z0-9]{5,30}$/.test(json.channel) ? json.channel : 'a channel it did not name'}` }
+      const ts = words(json?.ts); const where = words(json?.channel)
+      if (json?.ok === true) {
+        // Only a complete answer is a receipt, and only a channel Slack names is the wrong one. Otherwise we look for it.
+        if (!ts || !where || !/^[A-Z0-9]{2,30}$/.test(where)) return { kind: 'unsure', problem: 'Slack took it but did not say where' }
+        return where === to.channelId ? { kind: 'sent', ts } : { kind: 'elsewhere', problem: `Slack put it in ${where}` }
       }
-      const error = typeof json?.error === 'string' ? json.error : `http_${status}`
+      const error = words(json?.error) ?? `http_${status}`
       if (status === 429 || error === 'ratelimited' || error === 'rate_limited') return { kind: 'retry', problem: 'Slack is busy', waitSeconds: retryAfter }
-      if (!json || status >= 500 || MAYBE_POSTED.has(error) || json.ok === true) return { kind: 'unsure', problem: error }
+      // "It did not go out" is said only when Slack plainly refused it, and said why.
+      if (json?.ok !== false || !words(json.error) || status >= 500 || MAYBE_POSTED.has(error)) return { kind: 'unsure', problem: error }
       if (BUSY.has(error)) return { kind: 'retry', problem: error, waitSeconds: 120 }
       return { kind: 'refused', problem: error }
     },
@@ -134,18 +149,16 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
           }, Math.min(TIMEOUT_MS, left))
           if (json?.ok !== true || !Array.isArray(json.messages)) return { kind: 'unknown', problem: String(json?.error ?? 'no answer') }
           for (const m of json.messages as Json[]) {
-            const meta = m.metadata as { event_type?: unknown; event_payload?: { id?: unknown } } | undefined
-            if (meta?.event_type !== EVENT_TYPE) {
-              if (!meta && typeof ourBot === 'string' && m.bot_id === ourBot) unnamed = true
-              continue
-            }
-            const named = meta.event_payload?.id
-            if (named === id && typeof m.ts === 'string') return { kind: 'found', ts: m.ts }
-            if (named === id || typeof named !== 'string' || named === '') unnamed = true
+            const meta = m.metadata as { event_type?: unknown; event_payload?: { id?: unknown } } | null | undefined
+            const type = words(meta?.event_type); const named = words(meta?.event_payload?.id); const ts = words(m.ts)
+            if (type === EVENT_TYPE && named === id && ts) return { kind: 'found', ts }
+            // Ruled out only by a full label that is not this one, or by being someone else's. Anything less could be this one.
+            const labelled = type !== undefined && (type !== EVENT_TYPE || (named !== undefined && named !== id))
+            if (!labelled && (type === EVENT_TYPE || maybeOurs(m))) unnamed = true
           }
           cursor = (json.response_metadata as { next_cursor?: string } | undefined)?.next_cursor || undefined
           if (!cursor && unnamed) return { kind: 'unknown', problem: 'Slack did not say which of our messages is which' }
-          if (!cursor) return json.has_more === true ? { kind: 'unknown', problem: 'history was cut short' } : { kind: 'absent' }
+          if (!cursor) return json.has_more === false ? { kind: 'absent' } : { kind: 'unknown', problem: 'Slack did not say that was the whole history' }
         } catch { return { kind: 'unknown', problem: 'no answer from Slack' } }
       }
       return { kind: 'unknown', problem: 'too many messages to check' }

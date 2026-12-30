@@ -145,12 +145,19 @@ grant select on table public.portal_project_item_asks to service_role;
 alter table public.portal_project_items add column if not exists ask_id uuid references public.portal_project_item_asks(id) on delete restrict;
 grant select (ask_id) on table public.portal_project_items to authenticated;
 
+-- The words, without the empty space around them, or nothing when there are none. The same empty space the portal ignores,
+-- so words that would look blank on their screen are never treated as a question or an answer.
+create or replace function public.portal_text(p text)
+returns text language sql immutable set search_path = '' as $$
+  select nullif(btrim(p, E' \t\n\r\f\x0b' || U&'\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF'), '');
+$$;
+
 -- What an item is asking the client for right now, or nothing. A question counts only when its words are there to read.
 create or replace function public.portal_project_item_asking(i public.portal_project_items)
 returns text language sql immutable set search_path = '' as $$
   select case
     when i.state = 'awaiting_client_review' then 'review'
-    when i.state = 'clarification_required' and i.waiting_on = 'client' and nullif(btrim(i.decision_needed), '') is not null then 'question'
+    when i.state = 'clarification_required' and i.waiting_on = 'client' and public.portal_text(i.decision_needed) is not null then 'question'
   end;
 $$;
 
@@ -161,10 +168,12 @@ declare v_kind text := public.portal_project_item_asking(new);
 begin
   if tg_op = 'UPDATE' then
     new.ask_id := old.ask_id;
-    -- The same ask, while what they are asked, and for a check also what they are shown, stays the same.
-    if v_kind is not distinct from public.portal_project_item_asking(old) and (v_kind is null
-       or (v_kind = 'question' and new.decision_needed = old.decision_needed)
-       or (v_kind = 'review' and (new.title, new.plain_summary) is not distinct from (old.title, old.plain_summary))) then return new; end if;
+    -- The same ask, while everything the team wrote that their screen shows with it stays the same. (What the client wrote never
+    -- changes.) The evidence counts even when only its content changed: the work they are looking at is then not the same work.
+    if v_kind is not distinct from public.portal_project_item_asking(old) and (v_kind is null or
+        (new.title, new.plain_summary, new.summary_is_ai_proposal, new.decision_needed, new.blocker_reason, new.evidence, new.forecast_window, new.forecast_confidence, new.forecast_basis)
+        is not distinct from
+        (old.title, old.plain_summary, old.summary_is_ai_proposal, old.decision_needed, old.blocker_reason, old.evidence, old.forecast_window, old.forecast_confidence, old.forecast_basis)) then return new; end if;
     update public.portal_project_item_asks set closed_at = now() where id = old.ask_id and closed_at is null;
   end if;
   new.ask_id := null;
@@ -199,7 +208,7 @@ declare
   v_uid uuid := auth.uid();
   v public.portal_project_items;
   v_to text;
-  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_note text := public.portal_text(p_note);
 begin
   if v_tenant is null or v_uid is null then raise exception 'portal_not_owner'; end if;
   if p_verdict is null or p_verdict not in ('accept', 'request_changes', 'answer')
@@ -208,6 +217,10 @@ begin
   then raise exception 'portal_bad_input'; end if;
   select i.* into v from public.portal_project_items as i where i.id = p_item_id and i.tenant_slug = v_tenant for update;
   if not found then raise exception 'portal_not_found'; end if;
+  -- The same reply to the same ask, sent again because the first answer never got back to them: it is saved, so say so.
+  if exists (select 1 from public.portal_project_item_asks a where a.id = p_ask_id and a.item_id = p_item_id and a.verdict = p_verdict and a.answer is not distinct from v_note) then
+    return case p_verdict when 'accept' then 'client_accepted' when 'request_changes' then 'clarification_required' else 'proposed' end;
+  end if;
   -- THE table of client actions. lib/portal/projects/state.ts clientActions() mirrors it for display only.
   v_to := case
     when public.portal_project_item_asking(v) = 'review' and p_verdict = 'accept' then 'client_accepted'
@@ -226,6 +239,7 @@ end $$;
 revoke all on function public.portal_respond_to_project_item(uuid, text, text, uuid) from public, anon;
 grant execute on function public.portal_respond_to_project_item(uuid, text, text, uuid) to authenticated;
 revoke all on function public.portal_project_item_asking(public.portal_project_items) from public, anon, authenticated;
+revoke all on function public.portal_text(text) from public, anon, authenticated;
 revoke all on function public.portal_project_item_number_ask() from public, anon, authenticated;
 
 -- Is this client live right now? Only ever the one named client. Used by every claim, check and save.
@@ -257,7 +271,7 @@ returns boolean language sql immutable set search_path = '' as $$
   select coalesce(case p_kind
     -- It says "you do not need to do anything yet".
     when 'received' then i.state in ('proposed', 'clarification_required') and i.waiting_on <> 'client'
-    when 'question' then i.state = 'clarification_required' and i.waiting_on = 'client' and nullif(btrim(i.decision_needed), '') is not null
+    when 'question' then i.state = 'clarification_required' and i.waiting_on = 'client' and public.portal_text(i.decision_needed) is not null
     when 'agreed' then i.state in ('approved_scope', 'ready_for_development', 'in_development')
     when 'review' then i.state = 'awaiting_client_review'
     when 'live' then i.state in ('production_verified', 'done')
@@ -282,7 +296,7 @@ begin
   v_kind := case
     when new.action in ('submit', 'answer', 'request_changes') then 'received'
     -- Only when the portal shows a question. A team note is private, so it is never used as one: see client_route_ask.
-    when new.action = 'advance' and new.to_state = 'clarification_required' and nullif(btrim(v_item.decision_needed), '') is not null then 'question'
+    when new.action = 'advance' and new.to_state = 'clarification_required' and public.portal_text(v_item.decision_needed) is not null then 'question'
     when new.action = 'advance' and new.to_state = 'approved_scope' then 'agreed'
     when new.action = 'advance' and new.to_state = 'awaiting_client_review' then 'review'
     when new.action = 'advance' and new.to_state = 'production_verified' then 'live'
@@ -300,17 +314,18 @@ begin
       where item_id = new.item_id and status in ('active', 'needs_person') and step <> 'task';
   end if;
 
-  if not exists (select 1 from public.client_route_clients c where c.tenant_slug = new.tenant_slug) then return null; end if;
+  -- Whose it is comes from the request itself, never from the row that reports the movement.
+  if not exists (select 1 from public.client_route_clients c where c.tenant_slug = v_item.tenant_slug) then return null; end if;
   -- While the route is off, requests are still kept, so none is lost, and they are picked up when it is switched on.
   if v_new_work and v_item.kind in ('requirement', 'defect') then
     insert into public.client_route_runs (item_id, round, tenant_slug)
-      select new.item_id, coalesce(max(r.round), 0) + 1, new.tenant_slug from public.client_route_runs r where r.item_id = new.item_id;
+      select new.item_id, coalesce(max(r.round), 0) + 1, v_item.tenant_slug from public.client_route_runs r where r.item_id = new.item_id;
   end if;
   -- No message is stored up to be sent later in a burst: not while it is off, paused, or has no channel yet.
-  if v_kind is not null and public.client_route_is_live(new.tenant_slug) then
+  if v_kind is not null and public.client_route_is_live(v_item.tenant_slug) then
     insert into public.client_route_messages (tenant_slug, item_id, event_id, kind)
-      select new.tenant_slug, new.item_id, new.id, v_kind from public.client_route_clients c
-        where c.tenant_slug = new.tenant_slug and c.slack_channel_id is not null and not c.slack_paused;
+      select v_item.tenant_slug, new.item_id, new.id, v_kind from public.client_route_clients c
+        where c.tenant_slug = v_item.tenant_slug and c.slack_channel_id is not null and not c.slack_paused;
   end if;
   return null;
 end $$;
@@ -322,17 +337,28 @@ create trigger client_route_on_item_event after insert on public.portal_project_
 -- Two questions are the same when only their spaces and capitals differ.
 create or replace function public.client_route_same_words(a text, b text)
 returns boolean language sql immutable set search_path = '' as $$
-  select lower(regexp_replace(btrim(a), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(b), '\s+', ' ', 'g'));
+  select lower(regexp_replace(public.portal_text(a), '\s+', ' ', 'g')) = lower(regexp_replace(public.portal_text(b), '\s+', ' ', 'g'));
+$$;
+
+-- Where a request stands: how many times it has moved, and how many times the client has been asked something. Both only ever
+-- go up, so the same answer means nothing has happened in between. Linking its task is our own housekeeping, not a move.
+create or replace function public.client_route_seen(p_item_id uuid)
+returns text language sql stable security definer set search_path = '' as $$
+  select (select count(*) from public.portal_project_item_events e where e.item_id = p_item_id and e.action <> 'link_task')
+    || '.' || (select count(*) from public.portal_project_item_asks a where a.item_id = p_item_id);
 $$;
 
 -- Ask the client a question. The words are written for the client and shown in their portal, then Slack points to them.
 -- Only the named client can be asked, and only while the route is on. Asking again what is already being asked changes
 -- nothing, so the client is not told twice. Asking what they have already answered is refused, until they next check work.
-create or replace function public.client_route_ask(p_item_id uuid, p_question text)
+-- p_seen is where the request stood when the person read it (client_route_brief gives it as 'seen'). If anything has been
+-- asked, answered, agreed or moved since, it is refused. So a question sent again late, or by two people at once, never
+-- replaces a newer one, never asks what has just been answered, and never undoes an agreement nobody told them about.
+create or replace function public.client_route_ask(p_item_id uuid, p_question text, p_seen text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare v_ask uuid;
 begin
-  if nullif(btrim(p_question), '') is null or char_length(p_question) > 1000 then raise exception 'client_route_bad_input'; end if;
+  if public.portal_text(p_question) is null or char_length(p_question) > 1000 then raise exception 'client_route_bad_input'; end if;
   perform 1 from public.portal_project_items i where i.id = p_item_id for update;
   perform public.client_route_need_live((select i.tenant_slug from public.portal_project_items i where i.id = p_item_id));
   select i.ask_id into v_ask from public.portal_project_items i where i.id = p_item_id;
@@ -341,11 +367,12 @@ begin
       and not exists (select 1 from public.portal_project_item_asks l where l.item_id = p_item_id and l.kind = 'review' and l.number > a.number)) then
     raise exception 'client_route_already_answered';
   end if;
+  if public.client_route_seen(p_item_id) is distinct from p_seen then raise exception 'client_route_out_of_date'; end if;
   -- After "please change this" the request is already in this state, so it steps back first and the question is a new one.
   if exists (select 1 from public.portal_project_items i where i.id = p_item_id and i.state = 'clarification_required') then
     perform public.portal_team_advance_project_item(p_item_id, 'proposed');
   end if;
-  update public.portal_project_items set decision_needed = btrim(p_question) where id = p_item_id;
+  update public.portal_project_items set decision_needed = public.portal_text(p_question) where id = p_item_id;
   perform public.portal_team_advance_project_item(p_item_id, 'clarification_required');
 end $$;
 
@@ -355,7 +382,7 @@ create or replace function public.client_route_agree(p_run_id uuid, p_words text
 returns void language plpgsql security definer set search_path = '' as $$
 declare v_item uuid; v public.client_route_runs;
 begin
-  if nullif(btrim(p_words), '') is null or char_length(p_words) > 2000 or nullif(btrim(p_approved_by), '') is null or char_length(p_approved_by) > 120 then
+  if public.portal_text(p_words) is null or char_length(p_words) > 2000 or public.portal_text(p_approved_by) is null or char_length(p_approved_by) > 120 then
     raise exception 'client_route_bad_input';
   end if;
   select r.item_id into v_item from public.client_route_runs r where r.id = p_run_id;
@@ -363,29 +390,32 @@ begin
   select r.* into v from public.client_route_runs r where r.id = p_run_id for update;
   if not found or v.status <> 'needs_person' or v.step <> 'decide' or not public.client_route_undecided(v_item) then raise exception 'client_route_out_of_date'; end if;
   perform public.client_route_need_live(v.tenant_slug);
-  update public.portal_project_items set plain_summary = btrim(p_words), summary_is_ai_proposal = false where id = v_item;
-  perform public.portal_team_advance_project_item(v_item, 'approved_scope', 'Agreed by ' || btrim(p_approved_by) || ', tracking ' || p_run_id::text);
+  update public.portal_project_items set plain_summary = public.portal_text(p_words), summary_is_ai_proposal = false where id = v_item;
+  perform public.portal_team_advance_project_item(v_item, 'approved_scope', 'Agreed by ' || public.portal_text(p_approved_by) || ', tracking ' || p_run_id::text);
 end $$;
 
 -- ===== work =====
--- Everything the client has said since the request was made, oldest first, each beside what they were asked. A reply from
--- before questions were kept is in the event log alone. It is included as kind 'earlier', which says its question is not known.
+-- Everything the client has said since the request was made, oldest first, each beside what they were asked and 'shown', our own
+-- words about the work that were on their screen at the time (after an agreement: the words that were agreed; before one, just
+-- their own request). "Make that lighter" means nothing without them. Accepting without a word counts too. A reply from before questions were kept is in the event log alone. It is included as kind 'earlier', which says so.
 create or replace function public.client_route_exchange(p_item_id uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'question', s.question, 'verdict', s.verdict, 'answer', s.answer) order by s.at, s.number), '[]'::jsonb)
-    from (select a.kind, a.question, a.verdict, a.answer, a.closed_at as at, a.number from public.portal_project_item_asks a where a.item_id = p_item_id and a.answer is not null
+  select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'question', s.question, 'shown', s.shown, 'verdict', s.verdict, 'answer', s.answer) order by s.at, s.number), '[]'::jsonb)
+    from (select a.kind, a.question, a.shown, a.verdict, a.answer, a.closed_at as at, a.number
+        from public.portal_project_item_asks a where a.item_id = p_item_id and a.verdict is not null
       union all
       -- A kept reply and its event are saved together, so they carry the same moment.
-      select 'earlier', null, e.action, e.note, e.created_at, 0 from public.portal_project_item_events e
-        where e.item_id = p_item_id and e.actor_kind = 'owner' and e.action in ('accept', 'request_changes', 'answer') and nullif(btrim(e.note), '') is not null
+      select 'earlier', null, null, e.action, public.portal_text(e.note), e.created_at, 0 from public.portal_project_item_events e
+        where e.item_id = p_item_id and e.actor_kind = 'owner' and e.action in ('accept', 'request_changes', 'answer') and (e.action = 'accept' or public.portal_text(e.note) is not null)
           and not exists (select 1 from public.portal_project_item_asks a where a.item_id = e.item_id and a.verdict = e.action and a.closed_at = e.created_at)) s;
 $$;
 
--- What a person reads before client_route_agree: the request, everything said since, and the plan.
+-- What a person reads before client_route_agree or client_route_ask: the request, everything said since, our words on the
+-- client's screen now, and the plan.
 create or replace function public.client_route_brief(p_run_id uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('runId', r.id, 'step', r.step, 'status', r.status, 'problem', r.last_problem, 'title', i.title,
-      'request', i.client_text, 'exchange', public.client_route_exchange(i.id), 'plan', r.plan)
+  select jsonb_build_object('runId', r.id, 'itemId', i.id, 'seen', public.client_route_seen(i.id), 'step', r.step, 'status', r.status, 'problem', r.last_problem, 'title', i.title,
+      'request', i.client_text, 'exchange', public.client_route_exchange(i.id), 'shownNow', i.plain_summary, 'plan', r.plan)
     from public.client_route_runs r join public.portal_project_items i on i.id = r.item_id where r.id = p_run_id;
 $$;
 
@@ -416,7 +446,7 @@ begin
   -- The request is always locked before its run, the same order as the client's own answer, so the two never deadlock.
   perform 1 from public.portal_project_items i where i.id = (select r.item_id from public.client_route_runs r where r.id = p_id) for update;
   select r.* into v from public.client_route_runs r where r.id = p_id for update;
-  if not found or p_lease is null or v.lease is distinct from p_lease or v.lease_until < now() or v.status <> 'active' then return false; end if;
+  if not found or p_lease is null or v.lease is distinct from p_lease or v.lease_until < clock_timestamp() or v.status <> 'active' then return false; end if; -- the time now, after any wait
   -- Switched off while the step was running: keep nothing, and do this step again once it is back on.
   if not public.client_route_is_live(v.tenant_slug) then
     update public.client_route_runs set lease = null, lease_until = null, attempts = greatest(0, attempts - 1), updated_at = now() where id = p_id;
@@ -440,25 +470,25 @@ end $$;
 
 -- Reserve one plan from the daily allowance immediately BEFORE Pi is asked. Repeating it for the same run costs nothing
 -- while its last turn is less than a day old. After that it needs room again, so an old reservation never slips past the limit.
+-- The limit is read every time, as it is now: if it has been lowered, only the first ones to get a place keep it, and zero
+-- stops them all.
 -- The locks come first and the questions last, so an answer from before a wait is never used.
 -- 'ok', 'limit', or 'stopped' when the route was switched off, the work was taken over, or the request has been decided:
 -- then Pi must not be asked.
 create or replace function public.client_route_reserve_plan(p_id uuid, p_lease uuid)
 returns text language plpgsql security definer set search_path = '' as $$
-declare v public.client_route_runs; v_tenant text;
+declare v public.client_route_runs; v_tenant text; v_has boolean;
 begin
   select r.tenant_slug into v_tenant from public.client_route_runs r where r.id = p_id;
   perform pg_advisory_xact_lock(hashtext('client_route_plan:' || v_tenant));
   select r.* into v from public.client_route_runs r where r.id = p_id for update;
   if not found or p_lease is null or v.lease is distinct from p_lease or v.lease_until < clock_timestamp() or v.status <> 'active' or not public.client_route_is_live(v.tenant_slug)
     or not public.client_route_undecided(v.item_id) then return 'stopped'; end if;
-  if v.plan_asked_at > now() - interval '1 day' then
-    update public.client_route_runs set plan_asked_at = now() where id = p_id;
-    return 'ok';
-  end if;
-  if (select count(*) from public.client_route_runs r where r.tenant_slug = v.tenant_slug and r.plan_asked_at > now() - interval '1 day')
+  v_has := coalesce(v.plan_asked_at > now() - interval '1 day', false);
+  if (select count(*) from public.client_route_runs r where r.tenant_slug = v.tenant_slug and r.id <> v.id and r.plan_asked_at > now() - interval '1 day'
+        and (not v_has or (r.plan_requested_at, r.id) < (v.plan_requested_at, v.id)))
      >= (select k.max_plans_per_day from public.client_route_control k) then return 'limit'; end if;
-  update public.client_route_runs set plan_requested_at = now(), plan_asked_at = now() where id = p_id;
+  update public.client_route_runs set plan_requested_at = case when v_has then plan_requested_at else now() end, plan_asked_at = now() where id = p_id;
   return 'ok';
 end $$;
 
@@ -584,11 +614,24 @@ begin
     into v_messages from taken t join public.client_route_clients c on c.tenant_slug = t.tenant_slug;
   return coalesce(v_runs, '[]'::jsonb) || coalesce(v_messages, '[]'::jsonb);
 end $$;
+-- Which of those may still be told, asked immediately before the email leaves: the switch may have been turned off, the
+-- client changed, or the work moved on since they were taken.
+create or replace function public.client_route_alerts_due(p_told jsonb)
+returns jsonb language sql volatile security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('source', t.source, 'id', t.id, 'until', t.until)), '[]'::jsonb)
+    from jsonb_to_recordset(p_told) as t(source text, id uuid, until timestamptz)
+    where t.until > clock_timestamp() and (
+      (t.source = 'run' and exists (select 1 from public.client_route_runs r where r.id = t.id and r.status = 'needs_person'
+        and r.alerted_at is null and r.alert_until = t.until and public.client_route_tells_staff(r.tenant_slug)))
+      or (t.source = 'message' and exists (select 1 from public.client_route_messages m where m.id = t.id and m.status = 'needs_person'
+        and m.alerted_at is null and m.alert_until = t.until and public.client_route_tells_staff(m.tenant_slug))));
+$$;
 -- Marks exactly what that email said. Each row is matched on the moment it was taken, in the update itself, so anything
 -- that changed while the email was being sent is told again. It never waits for a row someone else is changing, so it can
--- never hold up a client's reply: a row it has to leave is told again, and that email says it may be a repeat.
+-- never hold up a client's reply. It answers how many it had to leave, so they are tried again. One left for good is told
+-- again, and that email says it may be a repeat.
 create or replace function public.client_route_alerts_sent(p_told jsonb)
-returns void language plpgsql security definer set search_path = '' as $$
+returns integer language plpgsql security definer set search_path = '' as $$
 begin
   with told as (select r.id from public.client_route_runs r join jsonb_to_recordset(p_told) as t(source text, id uuid, until timestamptz)
       on t.source = 'run' and r.id = t.id and r.alert_until = t.until for update of r skip locked)
@@ -596,6 +639,9 @@ begin
   with told as (select m.id from public.client_route_messages m join jsonb_to_recordset(p_told) as t(source text, id uuid, until timestamptz)
       on t.source = 'message' and m.id = t.id and m.alert_until = t.until for update of m skip locked)
     update public.client_route_messages m set alerted_at = now() from told where m.id = told.id;
+  return (select count(*) from jsonb_to_recordset(p_told) as t(source text, id uuid, until timestamptz) where
+    exists (select 1 from public.client_route_runs r where t.source = 'run' and r.id = t.id and r.alert_until = t.until and r.alerted_at is null)
+    or exists (select 1 from public.client_route_messages m where t.source = 'message' and m.id = t.id and m.alert_until = t.until and m.alerted_at is null));
 end $$;
 
 -- Every function here is for the server only.

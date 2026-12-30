@@ -19,6 +19,8 @@ export function clientKeys(raw: string | undefined): Record<string, string> {
   try {
     const parsed: unknown = JSON.parse(raw)
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+    // A client named twice would quietly keep only one of the keys. Written out again it is then shorter, so that is refused too.
+    if (JSON.stringify(parsed).length !== raw.replace(/\s/g, '').length) return {}
     const entries = Object.entries(parsed as Record<string, unknown>)
     // One bad entry refuses the whole list. A key is used exactly as written, so a space anywhere in it is a mistake, and
     // one key for two clients would show one client's details in the other's plan.

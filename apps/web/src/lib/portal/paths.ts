@@ -34,11 +34,13 @@ export function safePortalReturn(raw: unknown): string {
 const PROJECT_PAGE = '/portal/project'
 /**
  * Where to come back to after signing in. The project page keeps its project, so a link in a message still opens the right
- * one. Everything else comes back to the page alone, and any other setting in the address is dropped.
+ * one. A link that names no project, or two, stays a link to nothing, so it never opens some other project. Everything else
+ * comes back to the page alone, and any other setting in the address is dropped.
  */
 export function returnAfterSignIn(pathname: string, params: URLSearchParams): string {
-  const project = params.get('project')
-  return pathname === PROJECT_PAGE && project !== null && /^[a-z0-9-]{1,64}$/.test(project) ? projectPath(project) : pathname
+  const named = params.getAll('project')
+  if (pathname !== PROJECT_PAGE || named.length === 0) return pathname
+  return projectPath(named.length === 1 && /^[a-z0-9-]{1,64}$/.test(named[0]!) ? named[0]! : '')
 }
 
 /** The page for one project, so a client with two is always taken to the right one. */

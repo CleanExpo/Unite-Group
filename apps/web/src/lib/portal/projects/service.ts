@@ -154,7 +154,8 @@ export async function loadProjectView(
   if (!p.rows) return p.code === '42P01' || p.code === 'PGRST205' ? { ok: true, view: null } : failed
   const oldestFirst = (x: ProjectRow, y: ProjectRow) => (x.created_at < y.created_at ? -1 : x.created_at > y.created_at ? 1 : 0)
   const projects = p.rows.sort(oldestFirst)
-  const row = projectSlug ? projects.find((r) => r.slug === projectSlug) : projects[0]
+  // An empty name is a link that names no real project. It is never answered with some other project.
+  const row = projectSlug === undefined ? projects[0] : projects.find((r) => r.slug === projectSlug)
   if (!row) return { ok: true, view: null }
   // "Nothing needs you" and "No blockers" must be true, so every item is read, to the end. Each item is read exactly once,
   // so the page can never mix an older copy of one with a newer copy of the same one.

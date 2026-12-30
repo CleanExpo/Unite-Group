@@ -33,8 +33,8 @@ const GROUP_ORDER: { group: StateGroup; title: string }[] = [
   { group: 'released', title: 'Released' },
 ]
 
-/** Which project, from the link. Anything that is not a project name is treated as a project we do not have. */
-const wanted = (v: string | string[] | undefined) => (v === undefined ? undefined : typeof v === 'string' && /^[a-z0-9-]{1,64}$/.test(v) ? v : '-')
+/** Which project, from the link. Anything that is not one project name becomes '', which no project can be called. */
+const wanted = (v: string | string[] | undefined) => (v === undefined ? undefined : typeof v === 'string' && /^[a-z0-9-]{1,64}$/.test(v) ? v : '')
 
 export default async function PortalProjectPage({ searchParams }: { searchParams: Promise<{ project?: string | string[] }> }) {
   const slug = wanted((await searchParams).project)
@@ -43,7 +43,7 @@ export default async function PortalProjectPage({ searchParams }: { searchParams
     <main id="main" className={s.page}>
       <div className={s.wrap}>
         {access.kind !== 'ok'
-          ? <AccessPanel access={access} returnTo={slug ? projectPath(slug) : '/portal/project'} />
+          ? <AccessPanel access={access} returnTo={slug === undefined ? '/portal/project' : projectPath(slug)} />
           : <ProjectBody asked={slug !== undefined} result={await loadProjectView(access, db, slug)} />}
       </div>
     </main>

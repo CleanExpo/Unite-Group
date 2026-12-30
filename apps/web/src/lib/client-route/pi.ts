@@ -21,17 +21,25 @@ const MAX_AGE_S = 300
 /** The most words Pi's door takes for one request, in characters. */
 const MAX_REQUEST = 4000
 
-/** One thing the client said after sending the request, beside what they were asked. A 'review' is a check of
- *  finished work. 'earlier' was said before questions were kept, so what they were asked is not known, and that is said. */
-export interface Exchange { kind: 'question' | 'review' | 'earlier'; question: string | null; verdict: 'accept' | 'request_changes' | 'answer'; answer: string }
+/** One thing the client said after sending the request, beside what they were asked, and our words about the work that were
+ *  on their screen at the time ('shown'; null when that was not kept). A 'review' is a check of finished work.
+ *  'earlier' was said before questions were kept, so what they were asked is not known, and that is said. */
+export interface Exchange { kind: 'question' | 'review' | 'earlier'; question: string | null; shown: string | null; verdict: 'accept' | 'request_changes' | 'answer'; /** Null only when they accepted without a word. */ answer: string | null }
 
 /** The request and everything said since, in order, so no answer is read without its question. Null when it is too long
  *  for Pi: it is never cut, because a missing part could change what the client asked for. */
 export function requestWords(request: string, exchange: Exchange[]): string | null {
-  const said = exchange.map((e) => e.kind === 'earlier'
-    ? `The client wrote this earlier. What they were asked was not kept: ${e.answer}`
-    : e.kind === 'question' ? `We asked: ${e.question}\nThe client answered: ${e.answer}`
-      : `The client checked the finished work and ${e.verdict === 'accept' ? 'accepted it' : 'asked for a change'}: ${e.answer}`)
+  // Before anything is agreed, all that is on their screen is their own request.
+  let shown = request
+  const said = exchange.map((e) => {
+    // Our words are given each time they changed, before the reply that was about them.
+    const ours = e.shown !== null && e.shown !== shown ? `We described the work to the client as: ${e.shown}\n` : ''
+    shown = e.shown ?? shown
+    if (e.kind === 'question') return `${ours}We asked: ${e.question}\nThe client answered: ${e.answer}`
+    if (e.kind === 'earlier' && e.verdict !== 'accept') return `The client wrote this earlier. What they were asked was not kept: ${e.answer}`
+    const what = `${ours}The client checked the finished work and ${e.verdict === 'accept' ? 'accepted it' : 'asked for a change'}`
+    return e.answer === null ? `${what}.` : `${what}: ${e.answer}`
+  })
   const words = [request, ...said].join('\n\n')
   return [...words].length > MAX_REQUEST ? null : words
 }

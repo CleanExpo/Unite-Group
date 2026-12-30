@@ -96,7 +96,8 @@ export async function runOnce(d: RouteDeps): Promise<'moved' | 'waiting' | 'stop
         if (answer.kind === 'refused') return await person('await_plan', answer.problem)
         // Written by an AI that read the client's own words, so it is for a person to read, never shown to the client as is.
         if (answer.kind === 'ready') return await person('decide', 'plan ready: needs a yes', answer.plan)
-        if (c.planRequestedAt && now() - Date.parse(c.planRequestedAt) > PLAN_PATIENCE_MS) return await person('await_plan', 'Pi took too long')
+        // Counted only once Pi has it. Until then the wait was ours, not Pi's.
+        if (c.step === 'await_plan' && c.planRequestedAt && now() - Date.parse(c.planRequestedAt) > PLAN_PATIENCE_MS) return await person('await_plan', 'Pi took too long')
         return await save('waiting', { step: 'await_plan', status: 'active', waitSeconds: 60 })
       }
     }

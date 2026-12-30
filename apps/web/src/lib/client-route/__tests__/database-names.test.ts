@@ -15,7 +15,7 @@ const code = readdirSync(root).filter((f) => f.endsWith('.ts')).map((f) => readF
 const calls = [...code.matchAll(/'(client_route_(?!message')\w+)'(?:,\s*\{([^}]*)\})?/g)].map((m) => ({ fn: m[1]!, args: [...(m[2] ?? '').matchAll(/\b(p_\w+)\b\s*[:,}]?/g)].map((a) => a[1]!) }))
 
 describe('the code and the database agree', () => {
-  it('found the calls to check', () => { expect(new Set(calls.map((c) => c.fn)).size).toBe(8) })
+  it('found the calls to check', () => { expect(new Set(calls.map((c) => c.fn)).size).toBe(9) })
   it.each(calls.map((c) => [c.fn, c.args] as const))('%s', (fn, args) => {
     const f = defined.get(fn)
     expect(f, 'no such function in the database').toBeTruthy()

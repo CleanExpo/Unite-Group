@@ -180,6 +180,10 @@ describe('/portal/project', () => {
       const html = await render(ok, db(two, asked), bad)
       expect(html).toContain('We could not find that project'); expect(html).not.toContain('Demo ERP')
     }
+    // Even a project with the oddest name a project can have is never opened by a broken link, signed in or on the way there.
+    const odd = [{ ...PROJECT, id: 'p3', slug: '-', name: 'Odd project' }, ...two]
+    for (const bad of ['', 'A B', '../founder', ['growth', '-']]) expect(await render(ok, db(odd, asked), bad)).toContain('We could not find that project')
+    expect(await render({ kind: 'sign_in' }, db(two, asked), ['growth', 'demo-erp'])).toContain(encodeURIComponent('/portal/project?project='))
     expect(await render({ kind: 'sign_in' }, db(two, asked), 'growth')).toContain(encodeURIComponent('/portal/project?project=growth'))
   })
 })
