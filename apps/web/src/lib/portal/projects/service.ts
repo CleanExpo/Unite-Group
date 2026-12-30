@@ -21,10 +21,6 @@ export interface PortalProjectsDb {
     select(columns: string): {
       eq(column: 'tenant_slug', value: string): {
         gt(column: 'id', value: string): { order(column: 'id', options: { ascending: boolean }): { limit(n: number): Result<unknown> } }
-        eq(column: 'project_id' | 'waiting_on', value: string): {
-          order(column: 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> }
-          gt(column: 'id', value: string): { order(column: 'id', options: { ascending: boolean }): { limit(n: number): Result<unknown> } }
-        }
       }
     }
   }
@@ -56,7 +52,7 @@ export interface ProjectView {
   blockers: ProjectItem[]
   changedThisWeek: ProjectItem[]
   nextForecast: ProjectItem | null
-  /** True when the project has more than ROW_CAP items: only the newest ROW_CAP and everything waiting on the client are shown, and the page says so. */
+  /** True when older items are left out: only the newest ROW_CAP, and everything waiting on the client or blocked, are shown, and the page says so. */
   truncated: boolean
   /** Every other project this client has, with how many things need them there, so nothing waits on a page they cannot see. */
   otherProjects: { slug: string; name: string; waiting: number }[]
@@ -65,16 +61,21 @@ export interface ProjectView {
 const PROJECT_COLUMNS = 'id, tenant_slug, slug, name, objective, health, health_reason, production_hold, hold_reason, current_milestone, created_at, updated_at'
 const ITEM_COLUMNS = 'id, project_id, tenant_slug, kind, title, client_text, plain_summary, summary_is_ai_proposal, state, waiting_on, '
   + 'source, author_kind, evidence_count, blocker_reason, decision_needed, client_note, forecast_window, forecast_confidence, '
-  + 'forecast_basis, forecast_updated_at, ask_id, created_at, updated_at'
+  + 'forecast_basis, forecast_updated_at, created_at, updated_at'
+/** ask_id comes with 20261231090000. A database that has the projects but not that yet still shows the page. */
+const ITEM_COLUMNS_WITH_ASK = `${ITEM_COLUMNS}, ask_id`
+const NO_SUCH_COLUMN = '42703'
+const NO_SUCH_FUNCTION = 'PGRST202'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const KEY_RE = /^[A-Za-z0-9_-]{8,64}$/
 const SLUG_RE = /^[a-z0-9-]{1,64}$/
 const HEALTH: readonly ProjectHealth[] = ['on_track', 'at_risk', 'blocked', 'on_hold', 'unknown']
 const AUTHORS: readonly AuthorKind[] = ['client_human', 'client_bot', 'staff', 'agent']
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
-/** Below PostgREST's default max-rows (1000), so our own cap, not the server's, decides when a list is incomplete. */
+/** How many items the page shows, and how many are read at a time. Below PostgREST's default max-rows (1000), so our own
+ *  number, not the server's, decides when a list is complete. */
 export const ROW_CAP = 500
-/** Projects, and everything waiting on the client, are read page by page to the end. This many pages (10,000 rows) means
+/** Projects and items are read page by page to the end. This many pages (10,000 rows) means
  *  something is wrong, and the page then says it could not load, never a smaller number. */
 const MAX_PAGES = 20
 const FIRST_ID = '00000000-0000-0000-0000-000000000000'
@@ -138,16 +139,6 @@ async function readAll<T extends { id: string; tenant_slug: string }>(query: () 
   return { rows: null }
 }
 
-/** One row per item, the newest version of each. The later read wins a tie. */
-function newestOfEach(earlier: ItemRow[], later: ItemRow[]): ItemRow[] {
-  const byId = new Map(earlier.map((r) => [r.id, r]))
-  for (const r of later) {
-    const had = byId.get(r.id)
-    if (!had || Date.parse(r.updated_at) >= Date.parse(had.updated_at)) byId.set(r.id, r)
-  }
-  return [...byId.values()].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
-}
-
 /**
  * The client's project page. A failed read is an error, never an empty project.
  * With no slug, the tenant's oldest project is shown, and otherProjects says what is waiting in the rest.
@@ -165,23 +156,21 @@ export async function loadProjectView(
   const projects = p.rows.sort(oldestFirst)
   const row = projectSlug ? projects.find((r) => r.slug === projectSlug) : projects[0]
   if (!row) return { ok: true, view: null }
-  // "Nothing needs you" must be true, so everything that can need them is read on its own, to the end. It is read BEFORE the
-  // list below: anything asked or finished between the two reads was just updated, so it is at the top of the second one,
-  // and the newer version is shown.
-  const w = await readAll<ItemRow>(() => db.from('portal_project_items').select(ITEM_COLUMNS).eq('tenant_slug', tenant).eq('waiting_on', 'client'), tenant)
-  if (!w.rows) return failed
-  const waiting = w.rows
-  // Fetch one more than we show. If it arrives, the list is cut, and the page says "older items not shown".
-  // Never fail on size and never present a cut list as complete.
-  const i = await db.from('portal_project_items').select(ITEM_COLUMNS).eq('tenant_slug', tenant).eq('project_id', row.id)
-    .order('updated_at', { ascending: false }).limit(ROW_CAP + 1)
-  if (i.error || !Array.isArray(i.data)) return failed
-  const truncated = i.data.length > ROW_CAP
-  const items = newestOfEach(waiting.filter((r) => r.project_id === row.id), (i.data as ItemRow[]).slice(0, ROW_CAP))
-    .filter((r) => r.tenant_slug === tenant && r.project_id === row.id)
-    .map((r) => toItem(r, now))
-    .filter((x): x is ProjectItem => x !== null)
-  const forecasted = items.filter((x) => x.forecast.kind === 'forecast' && x.group !== 'released')
+  // "Nothing needs you" and "No blockers" must be true, so every item is read, to the end. Each item is read exactly once,
+  // so the page can never mix an older copy of one with a newer copy of the same one.
+  const read = (columns: string) => readAll<ItemRow>(() => db.from('portal_project_items').select(columns).eq('tenant_slug', tenant), tenant)
+  let all = await read(ITEM_COLUMNS_WITH_ASK)
+  if (!all.rows && all.code === NO_SUCH_COLUMN) all = await read(ITEM_COLUMNS)
+  if (!all.rows) return failed
+  const rows = all.rows
+  const mine = rows.filter((r) => r.project_id === row.id).sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))
+  // A long list is cut to the newest, plus anything older that needs the client or is blocked. The page says when it is cut.
+  // The next delivery and what changed this week are worked out from everything, not from the cut list.
+  const known = mine.map((r, n) => ({ item: toItem(r, now), n })).filter((x): x is { item: ProjectItem; n: number } => x.item !== null)
+  const items = known.filter((x) => (x.n < ROW_CAP || x.item.group === 'waiting_on_you' || x.item.group === 'blocked')).map((x) => x.item)
+  const truncated = mine.some((r, n) => n >= ROW_CAP && !items.some((x) => x.id === r.id))
+  const everything = known.map((x) => x.item)
+  const forecasted = everything.filter((x) => x.forecast.kind === 'forecast' && x.group !== 'released')
   return {
     ok: true,
     view: {
@@ -189,11 +178,11 @@ export async function loadProjectView(
       items,
       waitingOnYou: items.filter((x) => x.group === 'waiting_on_you'),
       blockers: items.filter((x) => x.group === 'blocked'),
-      changedThisWeek: items.filter((x) => now.getTime() - Date.parse(x.updatedAt) <= WEEK_MS),
+      changedThisWeek: everything.filter((x) => now.getTime() - Date.parse(x.updatedAt) <= WEEK_MS),
       nextForecast: forecasted[0] ?? null,
       truncated,
       otherProjects: projects.filter((r) => r.id !== row.id).map((r) => ({
-        slug: r.slug, name: r.name, waiting: waiting.filter((w) => w.project_id === r.id && toItem(w, now)?.group === 'waiting_on_you').length,
+        slug: r.slug, name: r.name, waiting: rows.filter((w) => w.project_id === r.id && toItem(w, now)?.group === 'waiting_on_you').length,
       })),
     },
   }
@@ -234,9 +223,10 @@ export async function respondToProjectItem(
     return { ok: false, code: 'not_allowed', message: 'This item is not waiting for you.' }
   }
   const want: ItemState = VERDICT_RESULT[verdict]
-  const { data, error } = await db.rpc('portal_respond_to_project_item', {
-    p_item_id: input.itemId, p_verdict: verdict, p_note: note || null, p_ask_id: askId,
-  })
+  const reply = { p_item_id: input.itemId, p_verdict: verdict, p_note: note || null }
+  let { data, error } = await db.rpc('portal_respond_to_project_item', { ...reply, p_ask_id: askId })
+  // Before 20261231090000 there are no numbers, and the reply has no place for one.
+  if (error?.code === NO_SUCH_FUNCTION && askId === null) ({ data, error } = await db.rpc('portal_respond_to_project_item', reply))
   if (error || data !== want) return fromDbError(error)
   return { ok: true, state: want }
 }

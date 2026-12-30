@@ -10,7 +10,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { checkRateLimit } from '@/lib/middleware/rate-limit';
-import { isPortalPath } from '@/lib/portal/paths';
+import { isPortalPath, returnAfterSignIn } from '@/lib/portal/paths';
 import { hasPrivateAccess, isPrivateAccessConfigured } from '@/lib/auth/private-access';
 import { isRscRequest, negotiateDocument } from '@/lib/agent-surface/negotiate';
 import { isAgentApiPath, isMarkdownDocument } from '@/lib/agent-surface/paths';
@@ -343,7 +343,9 @@ export async function proxy(request: NextRequest) {
     }
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = '/auth/login';
-    loginUrl.searchParams.set('redirectTo', pathname);
+    // Only the way back is carried over. Anything else in the address could put a stranger's words on the sign-in page.
+    loginUrl.search = '';
+    loginUrl.searchParams.set('redirectTo', returnAfterSignIn(pathname, request.nextUrl.searchParams));
     return NextResponse.redirect(loginUrl);
   }
 

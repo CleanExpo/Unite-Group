@@ -84,8 +84,24 @@ select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'ok' and
 create temp table run2 as select r.id, gen_random_uuid() lease from public.client_route_runs r where r.item_id = (select id from early);
 update public.client_route_runs r set lease = run2.lease, lease_until = now() + interval '1 minute' from run2 where r.id = run2.id;
 select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'limit' from run2), 'a second plan in a day is not');
+-- The day is counted from the last time Pi was about to be asked, so a place taken long ago and never used is not used later for free.
 update public.client_route_runs set plan_requested_at = now() - interval '25 hours' where id = (select id from run);
+select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'limit' from run2), 'a plan first asked for yesterday and asked again today still counts today');
+select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'ok' from run) and (select plan_requested_at < now() - interval '24 hours' from public.client_route_runs join run using (id)), 'asking again keeps the first time, so waiting too long is still noticed');
+update public.client_route_runs set plan_asked_at = now() - interval '23 hours' where id = (select id from run); select public.client_route_reserve_plan(id, lease) from run;
+select pg_temp.ok((select plan_asked_at > now() - interval '1 minute' from public.client_route_runs join run using (id)), 'each asking counts from its own time');
+update public.client_route_runs set plan_asked_at = now() - interval '25 hours' where id = (select id from run);
+-- What the job is told: nothing about a place that is too old to use, so a fresh start is never called "too slow".
+create function pg_temp.planned() returns text language plpgsql as $$ declare c jsonb; begin
+  update public.client_route_runs set lease = null, lease_until = null, next_attempt_at = now() - interval '9 days' where id = (select id from run); c := public.client_route_claim_run();
+  perform pg_temp.ok(c ->> 'id' = (select id::text from run), 'the work picked up is the one meant'); perform pg_temp.reclaim(); return c ->> 'planRequestedAt'; end $$;
+update public.client_route_runs set lease_until = now() - interval '1 second' where id = (select id from run); select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'stopped' from run), 'work held too long: Pi is not asked'); select pg_temp.reclaim();
+select pg_temp.ok(pg_temp.planned() is null, 'an old place is not mentioned'); update public.client_route_runs set plan_asked_at = now() where id = (select id from run); select pg_temp.ok(pg_temp.planned() is not null, 'a current one is');
+update public.client_route_runs set plan_asked_at = now() - interval '25 hours' where id = (select id from run);
 select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'ok' from run2), 'and is the next day');
+select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'limit' from run), 'an old place needs room again');
+update public.client_route_control set max_plans_per_day = 2;
+select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'ok' from run), 'and with room it gets one'); select pg_temp.ok((select plan_requested_at > now() - interval '1 minute' from public.client_route_runs join run using (id)), 'and starts afresh');
 
 -- ===== A plan is for a person, and only words a person approved are shown =====
 select pg_temp.ok(pg_temp.saverun((select lease from run), 'decide', 'needs_person', '{"summary":"Remove all pages"}'), 'a plan is saved');
@@ -156,6 +172,67 @@ select pg_temp.ok(pg_temp.client((select id from k), 'request_changes', 'Bigger 
 select pg_temp.ok((select verdict = 'request_changes' and answer = 'Bigger please' and question is null from public.portal_project_item_asks where item_id = (select id from k) order by number desc limit 1), 'and kept');
 select pg_temp.ok((select state = 'clarification_required' and waiting_on = 'unite' and ask_id is null from public.portal_project_items where id = (select id from k)), 'then it is the team''s turn');
 select pg_temp.move((select id from k), 'approved_scope');
+
+-- An item that is added already asking something is numbered too, and the words it was shown with are kept.
+insert into public.portal_project_items (project_id, tenant_slug, kind, title, plain_summary, state, waiting_on, source, source_ref, author_kind, decision_needed)
+  select p.id, 'tester', 'decision', 'Pick one', 'Pick a colour', 'clarification_required', 'client', 'staff', 'k9', 'staff', 'Red or blue?' from public.portal_projects p where p.tenant_slug = 'tester' and p.slug = 'site';
+create temp table k9 as select id, ask_id from public.portal_project_items where source_ref = 'k9';
+select pg_temp.ok((select a.number = 1 and a.question = 'Red or blue?' and a.shown = 'Pick a colour' from public.portal_project_item_asks a join k9 on a.id = k9.ask_id), 'numbered from the start');
+-- Changing the words on their screen during a check makes it a new check. An "accept" from the old page is refused.
+select pg_temp.move((select id from k9), 'proposed', 'approved_scope', 'ready_for_development', 'in_development', 'in_testing', 'technically_verified', 'awaiting_client_review');
+create temp table k9r as select pg_temp.asking((select id from k9)) as a;
+update public.portal_project_items set forecast_basis = 'y' where id = (select id from k9); select pg_temp.ok((select a = pg_temp.asking((select id from k9)) from k9r), 'something they are not shown keeps the check');
+do $$ declare c text; old uuid; begin foreach c in array array['plain_summary', 'title'] loop
+  old := pg_temp.asking((select id from k9)); execute format('update public.portal_project_items set %I = %L where id = %L', c, 'New ' || c, (select id from k9));
+  perform pg_temp.ok(old is distinct from pg_temp.asking((select id from k9)), 'a changed ' || c || ' is a new check');
+  perform pg_temp.refused(format('select pg_temp.client(%L, ''accept'', null, %L)', (select id from k9), old), 'portal_out_of_date', 'an old page cannot accept a changed ' || c);
+end loop; end $$;
+select pg_temp.ok(pg_temp.client((select id from k9), 'accept', null, pg_temp.asking((select id from k9))) = 'client_accepted', 'they accept what is on their screen now'); select pg_temp.ok((select shown = 'New plain_summary' and verdict = 'accept' from public.portal_project_item_asks where item_id = (select id from k9) order by number desc limit 1), 'the words they accepted are kept');
+-- A reply needs an open number. One that is missing or already closed saves nothing.
+create temp table k8 as select pg_temp.ask('tester', 'k8') as id; select pg_temp.team_ask((select id from k8), 'Which one?');
+update public.portal_project_item_asks set closed_at = now() where id = pg_temp.asking((select id from k8));
+select pg_temp.refused($$select pg_temp.client((select id from k8), 'answer', 'This one', pg_temp.asking((select id from k8)))$$, 'portal_out_of_date', 'a closed question takes no answer');
+alter table public.portal_project_items disable trigger portal_project_item_number_ask; update public.portal_project_items set ask_id = null where id = (select id from k8); alter table public.portal_project_items enable trigger portal_project_item_number_ask;
+select pg_temp.refused($$select pg_temp.client((select id from k8), 'answer', 'This one', null)$$, 'portal_out_of_date', 'and nor does one with no number');
+-- While the client owes an answer there is nothing to plan or agree.
+create temp table k7 as select pg_temp.ask('tester', 'k7') as id; select public.client_route_ask((select id from k7), 'Which shop?');
+create temp table k7r as select r.id, gen_random_uuid() lease from public.client_route_runs r where r.item_id = (select id from k7);
+update public.client_route_runs set step = 'plan', status = 'active', lease = (select lease from k7r), lease_until = now() + interval '1 minute' where id = (select id from k7r);
+select pg_temp.ok((select not public.client_route_may_act('run', id, lease) and public.client_route_reserve_plan(id, lease) = 'stopped' from k7r) and (select plan_requested_at is null from public.client_route_runs join k7r using (id)), 'nobody plans work while the client owes an answer');
+update public.client_route_runs set step = 'decide', status = 'needs_person' where id = (select id from k7r);
+select pg_temp.refused($$select public.client_route_agree((select id from k7r), 'Yes', 'Owner')$$, 'out_of_date', 'or agrees it');
+select pg_temp.move((select id from k7), 'proposed', 'approved_scope'); select pg_temp.move((select id from k8), 'proposed', 'approved_scope'); select pg_temp.clear();
+
+-- ===== Asked once, and answers read with their questions =====
+create temp table qb as select pg_temp.ask('tester', 'qb1') as id; select pg_temp.clear();
+create function pg_temp.told() returns bigint language sql as $$ select count(*) from public.client_route_messages where item_id = (select id from qb) and kind = 'question' $$;
+select public.client_route_ask((select id from qb), 'Which blue?'); create temp table qb1 as select pg_temp.asking((select id from qb)) as a;
+create temp table qbm as select pg_temp.msg() as c; select pg_temp.ok((select c ->> 'kind' = 'question' and pg_temp.save(c, 'sent', 'no', '1.1') from qbm), 'the client is told of the question');
+select public.client_route_ask((select id from qb), '  which   BLUE? ');
+select pg_temp.ok(pg_temp.told() = 1 and (select a = pg_temp.asking((select id from qb)) from qb1) and pg_temp.msg() is null, 'asking again what is being asked tells nobody twice, and keeps its number');
+select pg_temp.mode('off'); select pg_temp.refused($$select public.client_route_ask((select id from qb), 'Which blue?')$$, 'client_route_off', 'off: even the same question is refused'); select pg_temp.mode('test');
+select pg_temp.client((select id from qb), 'answer', 'Navy', (select a from qb1));
+select pg_temp.refused($$select public.client_route_ask((select id from qb), 'Which blue?')$$, 'client_route_already_answered', 'what they have answered is not asked again');
+select pg_temp.ok(pg_temp.told() = 1 and (select state = 'proposed' from public.portal_project_items where id = (select id from qb)), 'and nothing moved');
+select public.client_route_ask((select id from qb), 'Which page?'); select pg_temp.ok(pg_temp.told() = 2, 'a different question is told'); select pg_temp.client((select id from qb), 'answer', 'The contact page', pg_temp.asking((select id from qb)));
+select pg_temp.refused($$select public.client_route_ask((select id from qb), 'Which blue?')$$, 'client_route_already_answered', 'nor after another question');
+create function pg_temp.said(i uuid) returns text language sql as $$ select string_agg(coalesce(x ->> 'question', '-') || '=' || (x ->> 'verdict') || '=' || (x ->> 'answer'), ' | ' order by n) from jsonb_array_elements(public.client_route_exchange(i)) with ordinality e(x, n) $$;
+select pg_temp.ok(pg_temp.said((select id from qb)) = 'Which blue?=answer=Navy | Which page?=answer=The contact page', 'every answer beside its question, in order');
+update public.client_route_runs set status = 'done' where status = 'active' and tenant_slug = 'tester' and item_id <> (select id from qb); create temp table qbr as select public.client_route_claim_run() as c;
+select pg_temp.ok((select c -> 'exchange' = public.client_route_exchange((select id from qb)) and jsonb_array_length(c -> 'exchange') = 2 from qbr), 'the work that is picked up carries all of it');
+update public.client_route_runs set plan = '{"summary":"P"}' where id = (select (c ->> 'id')::uuid from qbr);
+select pg_temp.ok((select v ->> 'request' = 'Swap the photo' and v -> 'exchange' = c -> 'exchange' and v #>> '{plan,summary}' = 'P' from qbr, public.client_route_brief((c ->> 'id')::uuid) v), 'and so does what a person reads before deciding');
+select pg_temp.move((select id from qb), 'approved_scope', 'ready_for_development', 'in_development', 'in_testing', 'technically_verified', 'awaiting_client_review');
+select pg_temp.client((select id from qb), 'request_changes', 'Lighter please', pg_temp.asking((select id from qb)));
+select pg_temp.ok(pg_temp.said((select id from qb)) like '% | -=request_changes=Lighter please', 'a change they ask for is kept with it');
+select public.client_route_ask((select id from qb), 'Which blue?'); select pg_temp.ok(pg_temp.asking((select id from qb)) is not null and pg_temp.told() = 3, 'after they have checked the work, the same words can be a real question again');
+select pg_temp.move((select id from qb), 'proposed'); select public.client_route_ask((select id from qb), 'Which blue?'); select pg_temp.ok(pg_temp.told() = 4, 'a question taken back can be asked again');
+-- Said before questions were kept: it is in the event log only. It is still read, first, and marked as having no known question.
+insert into public.portal_project_item_events (item_id, tenant_slug, action, from_state, to_state, actor_kind, note, created_at)
+  select id, 'tester', x.action, 'clarification_required', 'proposed', x.who, x.note, now() - interval '9 days' from qb, (values ('answer', 'owner', 'Not on the home page'), ('answer', 'owner', ' '), ('advance', 'team', 'private')) x(action, who, note);
+select pg_temp.ok(pg_temp.said((select id from qb)) like '-=answer=Not on the home page | Which blue?=answer=Navy | Which page?=%' and pg_temp.said((select id from qb)) not like '%private%' and (select public.client_route_exchange(id) #>> '{0,kind}' = 'earlier' and jsonb_array_length(public.client_route_exchange(id)) = 4 from qb), 'an answer from before is not lost, and nothing is said twice');
+select pg_temp.move((select id from qb), 'proposed', 'approved_scope', 'ready_for_development', 'in_development', 'in_testing', 'technically_verified', 'awaiting_client_review');
+select pg_temp.client((select id from qb), 'accept', 'Good, but check the footer', pg_temp.asking((select id from qb))); select pg_temp.ok(pg_temp.said((select id from qb)) like '% | -=accept=Good, but check the footer', 'what they write when accepting is kept too'); select pg_temp.clear();
 
 -- ===== Only true words =====
 select pg_temp.clear();
@@ -239,8 +316,16 @@ select pg_temp.mode('off'); select pg_temp.ok((select not pg_temp.may(c) and not
 update public.client_route_clients set slack_paused = true where tenant_slug = 'tester'; select pg_temp.ok((select not pg_temp.may(c) and not pg_temp.look(c) from m1), 'paused: not posted'); update public.client_route_clients set slack_paused = false where tenant_slug = 'tester';
 update public.client_route_control set test_tenant = 'second'; select pg_temp.ok((select not pg_temp.may(c) from m1), 'no longer the named client: not posted'); update public.client_route_control set test_tenant = 'tester';
 update public.client_route_clients set slack_channel_id = 'CMOVED01' where tenant_slug = 'tester'; select pg_temp.ok((select not pg_temp.may(c) from m1), 'the channel changed: not posted to the old one');
+update public.client_route_clients set slack_channel_id = 'CTESTER1', slack_team_id = 'TOTHER1' where tenant_slug = 'tester'; select pg_temp.ok((select not pg_temp.may(c) from m1), 'the workspace changed: not posted');
+select pg_temp.save(c, 'unsure', 'unsure') from m1; create temp table m1b as select pg_temp.msg() as c;
+select pg_temp.ok((select (c ->> 'moved')::boolean and c ->> 'teamId' = 'TPROOF1' and c ->> 'channelId' = 'CTESTER1' from m1b), 'the old workspace and channel are looked in together');
+update m1 set c = m1b.c from m1b; update public.client_route_clients set slack_channel_id = 'CMOVED01', slack_team_id = 'TPROOF1' where tenant_slug = 'tester';
 select pg_temp.save(c, 'unsure', 'unsure') from m1; create temp table m2 as select pg_temp.msg() as c;
-select pg_temp.ok((select (c ->> 'moved')::boolean and c ->> 'channelId' = 'CTESTER1' from m2), 'the old channel is the one looked in');
+select pg_temp.ok((select (c ->> 'moved')::boolean and c ->> 'teamId' = 'TPROOF1' and c ->> 'channelId' = 'CTESTER1' from m2), 'the old channel is the one looked in');
+-- However many times it is looked for, it is looked for where it was first sent.
+update public.client_route_clients set slack_team_id = 'TOTHER1' where tenant_slug = 'tester'; select pg_temp.save(c, 'unsure', 'unsure') from m2; create temp table m2b as select pg_temp.msg() as c;
+select pg_temp.save(c, 'unsure', 'unsure') from m2b; update m2b set c = pg_temp.msg();
+select pg_temp.ok((select (c ->> 'moved')::boolean and c ->> 'teamId' = 'TPROOF1' and c ->> 'channelId' = 'CTESTER1' from m2b), 'and still is on the next looks'); update m2 set c = m2b.c from m2b; update public.client_route_clients set slack_team_id = 'TPROOF1' where tenant_slug = 'tester';
 select pg_temp.save(c, 'pending') from m2; create temp table m3 as select pg_temp.msg() as c;
 select pg_temp.ok((select c ->> 'channelId' = 'CMOVED01' and not (c ->> 'moved')::boolean from m3), 'then the new one is used');
 update public.client_route_control set max_messages_per_day = 0; select pg_temp.ok((select not pg_temp.may(c) from m3), 'a lowered limit stops one already picked up');
@@ -264,22 +349,30 @@ create temp table u3 as select pg_temp.msg() as c; select pg_temp.ok((select c i
 update public.client_route_control set max_messages_per_day = 6;
 
 -- ===== Telling a person =====
+-- Our own team's emails have their own switch, for the named client only.
+update public.client_route_runs set status = 'needs_person', step = 'task', last_problem = 'x' where item_id = (select id from b);
+select pg_temp.ok(not (select staff_alerts from public.client_route_control) and public.client_route_claim_alerts() = '[]'::jsonb, 'nobody is emailed until a person turns that on');
+update public.client_route_control set staff_alerts = true, test_tenant = 'second'; select pg_temp.ok(not public.client_route_tells_staff('tester') and public.client_route_claim_alerts()::text not like '%Tester%', 'nor about a client who is no longer the named one');
+update public.client_route_control set test_tenant = 'tester';
 create temp table a0 as select public.client_route_claim_alerts() as a; select public.client_route_alerts_sent(a) from a0;
 update public.client_route_messages set next_attempt_at = now() where status = 'pending';
 create temp table f as select pg_temp.msg() as c; select pg_temp.save(c, 'needs_person', 'unsure') from f;
-update public.client_route_runs set status = 'needs_person', step = 'decide', last_problem = 'plan ready' where item_id = (select id from b);
+update public.client_route_runs set status = 'needs_person', step = 'decide', last_problem = 'plan ready', alerted_at = null, alert_until = null where item_id = (select id from b);
 create temp table a1 as select public.client_route_claim_alerts() as a;
 select pg_temp.ok((select jsonb_array_length(a) = 2 and a::text like '%may or may not have gone out%' and a::text like '%A request needs you: plan ready%' from a1), 'a person is told about both, and unsure is never reported as not sent');
 select pg_temp.ok(public.client_route_claim_alerts() = '[]'::jsonb, 'a second job does not send the same news');
+select pg_temp.ok((select bool_and(not (x ->> 'again')::boolean) from a1, jsonb_array_elements(a) x), 'the first time is not called a repeat');
 -- One changes while the email is being sent. What the email said is marked; what it did not say is told again.
 update public.client_route_messages set went = 'no', alert_until = null where id = (select (c ->> 'id')::uuid from f);
 select public.client_route_alerts_sent(a) from a1;
 create temp table a2 as select public.client_route_claim_alerts() as a;
 select pg_temp.ok((select jsonb_array_length(a) = 1 and a::text like '%did not go out%' from a2), 'news that changed during the email is told again');
 update public.client_route_messages set alert_until = now() - interval '1 second' where status = 'needs_person';
-select pg_temp.ok(jsonb_array_length(public.client_route_claim_alerts()) = 1, 'a failed email is tried again');
+create temp table a2b as select public.client_route_claim_alerts() as a; select pg_temp.ok((select jsonb_array_length(a) = 1 and (a #>> '{0,again}')::boolean from a2b), 'one that was never marked is tried again, and says it may be a repeat');
 update public.client_route_messages set went = 'elsewhere', alert_until = null where status = 'needs_person'; select pg_temp.ok(public.client_route_claim_alerts()::text like '%posted in the WRONG channel%', 'a message in the wrong channel is reported as exactly that');
 -- The same for work: a change during the email is told again, and so is a new stop after somebody set it going again.
+update public.client_route_runs set alerted_at = null, alert_until = now() - interval '1 second' where item_id = (select id from b);
+select pg_temp.ok((public.client_route_claim_alerts() #>> '{0,again}')::boolean, 'work that was never marked says it may be a repeat too');
 update public.client_route_runs set alerted_at = null, alert_until = null where item_id = (select id from b);
 create temp table a3 as select public.client_route_claim_alerts() as a; update public.client_route_runs set alert_until = null where item_id = (select id from b);
 select public.client_route_alerts_sent(a) from a3;
@@ -316,4 +409,18 @@ select pg_temp.ok((select relrowsecurity and relforcerowsecurity from pg_class w
 select pg_temp.ok(has_column_privilege('authenticated', 'public.portal_project_items', 'ask_id', 'select') and not has_column_privilege('authenticated', 'public.portal_project_items', 'evidence', 'select') and not has_table_privilege('authenticated', 'public.portal_project_items', 'update'), 'a client can read the number, and nothing more than before');
 select pg_temp.ok((select count(*) = 1 and bool_and(has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) from pg_proc where proname = 'portal_respond_to_project_item'), 'one way to reply, for a signed-in client');
 select pg_temp.ok(not exists (select 1 from pg_proc where proname like 'portal\_project\_item\_%' and prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', oid, 'execute')), 'the helpers are server only');
+
+-- ===== Installed over questions that are already open =====
+-- Put one question and one check back to how they are before this is installed, then install it again over them.
+create temp table z as select pg_temp.ask('second', ref) as id, ref from unnest(array['z1', 'z2', 'z3']) ref;
+select pg_temp.team_ask((select id from z where ref = 'z1'), 'Which door?'); select pg_temp.move((select id from z where ref = 'z2'), 'approved_scope', 'ready_for_development', 'in_development', 'in_testing', 'technically_verified', 'awaiting_client_review');
+drop trigger portal_project_item_number_ask on public.portal_project_items; update public.portal_project_items set ask_id = null where id in (select id from z); alter table public.portal_project_item_asks no force row level security;
+delete from public.portal_project_item_asks where item_id in (select id from z); create temp table before as select id, ask_id from public.portal_project_items where id not in (select id from z);
+\if :{?migration}
+\i :migration
+\else
+\ir ../migrations/20261231090000_client_route.sql
+\endif
+select pg_temp.ok((select string_agg(z.ref || ':' || coalesce(a.kind || ':' || coalesce(a.question, '-') || ':' || (a.closed_at is null), 'none'), ' ' order by z.ref) = 'z1:question:Which door?:true z2:review:-:true z3:none' from z join public.portal_project_items i on i.id = z.id left join public.portal_project_item_asks a on a.id = i.ask_id), 'an open question and an open check get their number when this is installed');
+select pg_temp.ok(not exists (select 1 from before b join public.portal_project_items i using (id) where i.ask_id is distinct from b.ask_id), 'and nothing that had one is changed');
 select 'client route proof: all passed';

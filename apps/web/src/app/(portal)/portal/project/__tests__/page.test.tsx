@@ -1,3 +1,4 @@
+import { cleanup, fireEvent, render as mount, screen, waitFor } from '@testing-library/react'
 import { prerender } from 'react-dom/static.edge'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -5,13 +6,14 @@ vi.mock('next/navigation', () => ({ redirect: vi.fn(), useRouter: () => ({ refre
 vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }))
 vi.mock('@/lib/error-reporting', () => ({ captureClientError: vi.fn() }))
 vi.mock('@/lib/portal/projects/server', () => ({ portalProjectsContext: vi.fn() }))
-vi.mock('../actions', () => ({ submitProjectRequestAction: vi.fn(), respondToItemAction: vi.fn() }))
+vi.mock('../actions', () => ({ submitProjectRequestAction: vi.fn(), respondToItemAction: vi.fn(async () => ({ ok: true, message: 'Saved' })) }))
 
 import { renderedFindings } from '@/__tests__/portal-forbidden-words'
 import type { PortalAccess } from '@/lib/portal/changes/access'
 import { portalProjectsContext } from '@/lib/portal/projects/server'
 import type { PortalProjectsDb } from '@/lib/portal/projects/service'
 
+import { respondToItemAction } from '../actions'
 import ProjectPage from '../page'
 
 const OWNER = { userId: 'u1', ownerId: 'u1', tenantSlug: 'acme-demo', plan: 'comp', aal: 'aal2' } as const
@@ -24,12 +26,12 @@ function db(projects: unknown[] | null, items: unknown[] | null): PortalProjects
     from(table) {
       return {
         select: () => {
-          let waiting = false
+          let after = ''
           const step = {
-            eq: (c: string) => { waiting ||= c === 'waiting_on'; return step },
-            gt: () => step,
+            eq: () => step,
+            gt: (_c: string, v: string) => { after = v; return step },
             order: () => ({ limit: async (n: number) => {
-              const data = table === 'portal_projects' ? projects : waiting ? items?.filter((i) => (i as { waiting_on: string }).waiting_on === 'client') : items
+              const data = table === 'portal_projects' ? projects : [...(items ?? [])].sort((a, b) => ((a as { id: string }).id < (b as { id: string }).id ? -1 : 1)).filter((i) => (i as { id: string }).id > after)
               return data ? { data: data.slice(0, n), error: null } : { data: null, error: { message: 'boom' } }
             } }),
           }
@@ -119,6 +121,32 @@ describe('/portal/project', () => {
       expect(at, words).toBeGreaterThan(-1)
       expect(at, words).toBeLessThan(accept)
     }
+  })
+
+  it('sends each reply with the number of exactly what was on the screen', async () => {
+    const [review, question] = [ITEMS[0]!, ITEMS[3]!]
+    const numbers = { review: 'cccccccc-cccc-4ccc-8ccc-cccccccccc01', question: 'cccccccc-cccc-4ccc-8ccc-cccccccccc02' }
+    const d = db([PROJECT], [{ ...review, ask_id: numbers.review }, { ...question, ask_id: numbers.question }])
+    vi.mocked(portalProjectsContext).mockResolvedValue({ access: { kind: 'ok', owner: OWNER as never }, db: d })
+    // The body is a server component, so it is worked out here the way the server does it, then put on the screen.
+    const page = await ProjectPage({ searchParams: Promise.resolve({}) }); mount(page)
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    await waitFor(() => expect(respondToItemAction).toHaveBeenLastCalledWith({ itemId: review.id, verdict: 'accept', note: '', currentState: 'awaiting_client_review', waitingOn: 'client', askId: numbers.review }))
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'The north one' } }); fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+    await waitFor(() => expect(respondToItemAction).toHaveBeenLastCalledWith({ itemId: question.id, verdict: 'answer', note: 'The north one', currentState: 'clarification_required', waitingOn: 'client', askId: numbers.question }))
+    cleanup()
+  })
+
+  it('starts a new question with an empty box, never with words typed for the last one', async () => {
+    const asked = async (ask_id: string) => {
+      vi.mocked(portalProjectsContext).mockResolvedValue({ access: { kind: 'ok', owner: OWNER as never }, db: db([PROJECT], [{ ...ITEMS[3]!, ask_id }]) })
+      return ProjectPage({ searchParams: Promise.resolve({}) })
+    }
+    const screenOne = mount(await asked('cccccccc-cccc-4ccc-8ccc-cccccccccc01'))
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'For the first one' } })
+    screenOne.rerender(await asked('cccccccc-cccc-4ccc-8ccc-cccccccccc01')); expect(screen.getByLabelText('Your answer')).toHaveValue('For the first one')
+    screenOne.rerender(await asked('cccccccc-cccc-4ccc-8ccc-cccccccccc02')); expect(screen.getByLabelText('Your answer')).toHaveValue('')
+    cleanup()
   })
 
   it('has no answer box when the team wrote only a private note', async () => {

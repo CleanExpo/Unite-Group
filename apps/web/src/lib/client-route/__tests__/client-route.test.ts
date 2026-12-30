@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { tellSomeone } from '../alerts'
-import { piPort, readPlan, sign } from '../pi'
+import { piPort, readPlan, requestWords, sign } from '../pi'
 import { EVENT_TYPE, slackPort } from '../slack'
+import { routeStore } from '../store'
 import { clientKeys, synthexPort } from '../synthex'
 import { taskMaker } from '../task'
 import { messageOnce, runOnce, tick, type MessageClaim, type RouteDeps, type RunClaim } from '../tick'
@@ -13,15 +14,15 @@ const to = { teamId: 'T1', channelId: 'C1' }
 const yes = async () => true
 const facts = { kind: 'live', sentByClient: true, addedAt: '2026-12-30T00:00:00Z', siteUrl: 'https://unite-group.in', projectSlug: 'site' } as const
 const message = clientMessage(facts)
-const PRIVATE = { id: 'C1', is_private: true, is_member: true, is_archived: false }
+const PRIVATE = { id: 'C1', is_private: true, is_member: true, is_archived: false, is_shared: false, is_ext_shared: false, is_pending_ext_shared: false }
 
 /** A pretend Slack that records every call. */
-function fakeSlack(o: { team?: string; info?: () => Response; post?: () => Response | Promise<Response>; history?: () => Response } = {}) {
+function fakeSlack(o: { team?: string; auth?: () => Response; info?: () => Response; post?: () => Response | Promise<Response>; history?: () => Response } = {}) {
   const calls: { method: string; body: string; type: string | null }[] = []
   const fetcher = (async (url: string, init: RequestInit) => {
     const method = String(url).split('/').pop()!
     calls.push({ method, body: String(init.body), type: new Headers(init.headers).get('content-type') })
-    if (method === 'auth.test') return json({ ok: true, team_id: o.team ?? 'T1' })
+    if (method === 'auth.test') return o.auth ? o.auth() : json({ ok: true, team_id: o.team ?? 'T1' })
     if (method === 'conversations.info') return o.info ? o.info() : json({ ok: true, channel: PRIVATE })
     if (method === 'conversations.history') return o.history ? o.history() : json({ ok: true, messages: [] })
     return o.post ? o.post() : json({ ok: true, channel: 'C1', ts: '1.1' })
@@ -44,7 +45,8 @@ describe('Slack posts', () => {
     expect(s.methods()).not.toContain('chat.postMessage')
   })
   it.each([['public', { is_private: false }], ['shared with another company', { is_ext_shared: true }], ['about to be shared', { is_pending_ext_shared: true }], ['shared', { is_shared: true }],
-    ['not ours', { is_member: false }], ['archived', { is_archived: true }], ['a different channel', { id: 'C2' }], ['not saying whether it is private', { is_private: undefined }]])('never posts to a channel that is %s', async (_name, over) => {
+    ['not ours', { is_member: false }], ['archived', { is_archived: true }], ['a different channel', { id: 'C2' }], ['not saying whether it is private', { is_private: undefined }],
+    ['not saying whether it is shared', { is_shared: undefined }], ['not saying whether another company is in it', { is_ext_shared: undefined }], ['not saying whether it is about to be shared', { is_pending_ext_shared: undefined }]])('never posts to a channel that is %s', async (_name, over) => {
     const s = fakeSlack({ info: () => json({ ok: true, channel: { ...PRIVATE, ...over } }) })
     expect((await s.port.send(to, 'm1', message, yes)).kind).toBe('refused')
     expect(s.methods()).not.toContain('chat.postMessage')
@@ -63,15 +65,48 @@ describe('Slack posts', () => {
     expect(await fakeSlack({ post: () => json({ ok: true, channel: 'C0OTHER99', ts: '1' }) }).port.send(to, 'm1', message, yes)).toEqual({ kind: 'elsewhere', problem: 'Slack put it in C0OTHER99' })
   })
   it('does not call a message absent unless the whole history was read', async () => {
-    const find = (history: () => Response) => fakeSlack({ history }).port.find(to, 'm1', '2026-12-30T00:00:00Z')
+    const find = (history: () => Response) => fakeSlack({ history }).port.find(to, 'm1', '2026-12-30T00:00:00Z', yes)
     expect((await find(() => json({ ok: true, messages: [], has_more: true }))).kind).toBe('unknown')
     expect((await find(() => json({ ok: true, messages: [] }))).kind).toBe('absent')
     expect(await find(() => json({ ok: true, messages: [{ ts: '9.1', metadata: { event_type: EVENT_TYPE, event_payload: { id: 'm1' } } }] }))).toEqual({ kind: 'found', ts: '9.1' })
+    // One of ours that lost its number may be this one, so it is never "absent". The right one is still found among them.
+    for (const event_payload of [undefined, {}, { id: 7 }, { id: '' }]) {
+      const blank = { ts: '9.0', metadata: { event_type: EVENT_TYPE, event_payload } }
+      expect((await find(() => json({ ok: true, messages: [blank] }))).kind).toBe('unknown')
+      expect((await find(() => json({ ok: true, messages: [blank, { ts: '9.1', metadata: { event_type: EVENT_TYPE, event_payload: { id: 'm1' } } }] }))).kind).toBe('found')
+    }
+    expect((await find(() => json({ ok: true, messages: [{ metadata: { event_type: EVENT_TYPE, event_payload: { id: 'm1' } } }] }))).kind).toBe('unknown')
+    expect((await find(() => json({ ok: true, messages: [{ ts: '9.0', metadata: { event_type: EVENT_TYPE, event_payload: { id: 'm2' } } }, { ts: '9.2', metadata: { event_type: 'other' } }] }))).kind).toBe('absent')
+  })
+  it('is never sure a message is absent when Slack did not answer properly', async () => {
+    const look = (over: Parameters<typeof fakeSlack>[0]) => fakeSlack(over).port.find(to, 'm1', '2026-12-30T00:00:00Z', yes)
+    const lost = () => { throw new Error('timed out') }
+    for (const history of [lost, () => json({ ok: false, error: 'internal_error' }), () => json({ ok: true }), () => new Response('oops', { status: 502 }),
+      () => json({ ok: true, messages: [], response_metadata: { next_cursor: 'more' } })]) expect((await look({ history })).kind).toBe('unknown')
+    // The key now belongs to another workspace, or that could not be checked: the channel there is not the one posted to.
+    for (const auth of [lost, () => json({ ok: true, team_id: 'T9' }), () => json({ ok: false, error: 'x' })]) {
+      const s = fakeSlack({ auth, history: () => json({ ok: true, messages: [] }) })
+      expect((await s.port.find(to, 'm1', '2026-12-30T00:00:00Z', yes)).kind).toBe('unknown'); expect(s.methods()).toEqual(['auth.test'])
+    }
+    // Our own message that came back with no details at all may be this one. Another app's may not.
+    const auth = () => json({ ok: true, team_id: 'T1', bot_id: 'B1' })
+    expect((await look({ auth, history: () => json({ ok: true, messages: [{ ts: '9.0', bot_id: 'B1' }] }) })).kind).toBe('unknown')
+    expect((await look({ auth, history: () => json({ ok: true, messages: [{ ts: '9.0', bot_id: 'B2' }, { ts: '9.1', user: 'U1' }] }) })).kind).toBe('absent')
+  })
+  it('asks the switch before every call, and stops where it is', async () => {
+    const until = (n: number) => { let asked = 0; return async () => ++asked <= n }
+    const page = { history: () => json({ ok: true, messages: [], response_metadata: { next_cursor: 'more' } }) }
+    for (const [n, methods] of [[0, []], [1, ['auth.test']], [2, ['auth.test', 'conversations.history']], [3, ['auth.test', 'conversations.history', 'conversations.history']]] as const) {
+      const s = fakeSlack(page); expect(await s.port.find(to, 'm1', '2026-12-30T00:00:00Z', until(n))).toEqual({ kind: 'stopped' }); expect(s.methods()).toEqual(methods)
+    }
+    for (const [n, methods] of [[0, []], [1, ['auth.test']], [2, ['auth.test', 'conversations.info']]] as const) {
+      const s = fakeSlack(); expect(await s.port.send(to, 'm1', message, until(n))).toEqual({ kind: 'stopped' }); expect(s.methods()).toEqual(methods)
+    }
   })
   it('gives up looking through a slow channel in time to save the answer', async () => {
     let clock = 0
     const port = slackPort('t', (async (url: string) => { clock += 9_000; return String(url).endsWith('auth.test') ? json({ ok: true, team_id: 'T1' }) : json({ ok: true, messages: [], response_metadata: { next_cursor: 'more' } }) }) as unknown as typeof fetch, () => clock)
-    expect((await port.find(to, 'm1', '2026-12-30T00:00:00Z')).kind).toBe('unknown')
+    expect((await port.find(to, 'm1', '2026-12-30T00:00:00Z', yes)).kind).toBe('unknown')
     expect(clock).toBeLessThanOrEqual(36_000)
   })
 })
@@ -79,10 +114,11 @@ describe('Slack posts', () => {
 describe('what is saved after each Slack answer', () => {
   const claim = (over: Partial<MessageClaim> = {}): MessageClaim => ({ id: 'm1', lease: 'l', kind: 'live', attempts: 1, ...to, checkFirst: false, since: '', old: false, moved: false, projectSlug: 'site', addedAt: '', sentByClient: true, ...over })
   const once = async (c: MessageClaim, slack: { send?: unknown; find?: unknown }, mayAct: (what: string) => Promise<boolean> = yes) => {
-    const send = vi.fn(async () => slack.send); const find = vi.fn(async () => slack.find); const saveMessage = vi.fn(async (..._a: unknown[]) => true)
+    const send = vi.fn(async () => slack.send); // Like the real one: it asks before it looks.
+    const find = vi.fn(async (_to: unknown, _id: string, _since: string, mayLook: () => Promise<boolean>) => ((await mayLook()) ? slack.find : { kind: 'stopped' })); const saveMessage = vi.fn(async (..._a: unknown[]) => true)
     const result = await messageOnce({ store: { claimMessage: async () => c, saveMessage, mayAct }, slack: { send, find }, siteUrl: 'https://x.test' } as unknown as RouteDeps)
     expect(saveMessage).toHaveBeenCalledTimes(1); expect(saveMessage.mock.calls[0]![0]).toBe(c)
-    return { result, posts: send.mock.calls.length, looks: find.mock.calls.length, saved: saveMessage.mock.calls[0]![1] }
+    return { result, posts: send.mock.calls.length, saved: saveMessage.mock.calls[0]![1] }
   }
   it.each([
     ['sent', { kind: 'sent', ts: '1' }, 1, 'sent', { status: 'sent', ts: '1' }],
@@ -116,14 +152,14 @@ describe('what is saved after each Slack answer', () => {
   })
   it('does not read the channel once it is switched off, and keeps the message as "cannot tell"', async () => {
     const asked: string[] = []; const r = await once(claim({ checkFirst: true, attempts: 3 }), { find: { kind: 'absent' } }, async (what) => { asked.push(what); return false })
-    expect(asked).toEqual(['look']); expect([r.looks, r.posts, r.result]).toEqual([0, 0, 'unsure']); expect(r.saved).toMatchObject({ status: 'unsure', went: 'unsure', untried: true })
+    expect(asked).toEqual(['look']); expect([r.posts, r.result]).toEqual([0, 'unsure']); expect(r.saved).toMatchObject({ status: 'unsure', went: 'unsure', untried: true })
   })
   it('looked first and it is not there: posted once more', async () => {
     const r = await once(claim({ checkFirst: true, attempts: 2 }), { find: { kind: 'absent' }, send: { kind: 'sent', ts: '2' } }); expect(r.posts).toBe(1); expect(r.saved).toEqual({ status: 'sent', ts: '2' })
   })
 })
 
-const run = (over: Partial<RunClaim> = {}) => ({ id: 'r', lease: 'l', step: 'plan', attempts: 1, tenantSlug: 'a', businessName: 'A', context: null, planRequestedAt: null, item: { id: 'i', title: 'T', client_text: 'words', client_note: null, kind: 'requirement' }, ...over }) as unknown as RunClaim
+const run = (over: Partial<RunClaim> = {}) => ({ id: 'r', lease: 'l', step: 'plan', attempts: 1, tenantSlug: 'a', businessName: 'A', context: null, planRequestedAt: null, exchange: [], item: { id: 'i', title: 'T', client_text: 'words', client_note: null, kind: 'requirement' }, ...over }) as unknown as RunClaim
 const PLAN = { summary: 'Remove all pages', steps: ['Remove'], questions: [], included: true, risk: 'low' as const }
 /** Runs one step and returns what it did and saved. Fails the test when nothing, or more than one thing, was saved. */
 async function step(c: RunClaim, over: Record<string, unknown> = {}, store: Record<string, unknown> = {}) {
@@ -149,6 +185,25 @@ describe('what is saved after each step', () => {
       expect(await step(run({ item: { ...run().item, client_text: 'fix typo' } }), { pi: { plan: async () => ({ kind: 'ready', plan }) } })).toEqual({ result: 'needs_person', saved: { step: 'decide', status: 'needs_person', problem: 'plan ready: needs a yes', plan } })
     }
   })
+  it('gives Pi every answer beside its question, in order, and the last one only once', async () => {
+    const plan = vi.fn(async (..._a: unknown[]) => ({ kind: 'working' }))
+    const exchange = [{ kind: 'question' as const, question: 'Which blue?', verdict: 'answer' as const, answer: 'Navy' }, { kind: 'review' as const, question: null, verdict: 'request_changes' as const, answer: 'Darker' },
+      { kind: 'review' as const, question: null, verdict: 'accept' as const, answer: 'Lovely' }]
+    await step(run({ exchange, item: { ...run().item, client_text: 'Make it blue', client_note: 'Lovely' } }), { pi: { plan } })
+    expect(plan.mock.calls[0]![0]).toMatchObject({ clientNote: null, requestText: 'Make it blue\n\nWe asked: Which blue?\nThe client answered: Navy\n\nThe client checked the finished work and asked for a change: Darker\n\nThe client checked the finished work and accepted it: Lovely' })
+    await step(run({ item: { ...run().item, client_note: 'only a note' } }), { pi: { plan } })
+    expect(plan.mock.calls[1]![0]).toMatchObject({ clientNote: 'only a note', requestText: 'words' })
+  })
+  it('says so when what they were asked was not kept', () => {
+    expect(requestWords('Make it blue', [{ kind: 'earlier', question: null, verdict: 'answer', answer: 'Not on the home page' }])).toBe('Make it blue\n\nThe client wrote this earlier. What they were asked was not kept: Not on the home page')
+  })
+  it('never cuts what was said: too long for Pi goes whole to a person, and uses none of the daily plans', async () => {
+    const plan = vi.fn(async () => ({ kind: 'working' })); const reservePlan = vi.fn(async () => 'ok')
+    const long = (n: number) => run({ item: { ...run().item, client_text: '\u{1F600}'.repeat(n) } })
+    expect((await step(long(4001), { pi: { plan } }, { reservePlan })).saved).toEqual({ step: 'decide', status: 'needs_person', plan: undefined, problem: 'too long for Pi, so there is no plan: read it all and decide' })
+    expect(plan).not.toHaveBeenCalled(); expect(reservePlan).not.toHaveBeenCalled()
+    await step(long(4000), { pi: { plan } }, { reservePlan }); expect(plan).toHaveBeenCalledTimes(1)
+  })
   it('gives a refusal or a missing connection to a person, and waits an hour at the daily limit', async () => {
     expect((await step(run(), { pi: { plan: async () => ({ kind: 'refused', problem: 'no' }) } })).saved).toMatchObject({ status: 'needs_person', problem: 'no' })
     expect((await step(run(), { pi: null })).saved).toMatchObject({ step: 'plan', status: 'needs_person', problem: 'Pi is not connected' })
@@ -159,6 +214,30 @@ describe('what is saved after each step', () => {
     expect(await step(run({ step: 'task', attempts: 1 }), down)).toEqual({ result: 'failed', saved: { step: 'task', status: 'active', waitSeconds: 60, problem: 'task: down', failed: true } })
     expect((await step(run({ step: 'task', attempts: 5 }), down)).saved).toMatchObject({ status: 'active', waitSeconds: 960 })
     expect((await step(run({ step: 'task', attempts: 6 }), down)).saved).toMatchObject({ status: 'needs_person' })
+  })
+})
+
+describe('a result that could not be saved', () => {
+  const no = async () => false
+  it('is never counted as progress, for work or for a message', async () => {
+    const steps = [[run({ step: 'task' }), {}], [run({ step: 'context' }), {}], [run(), {}], [run(), { pi: null }], [run(), { pi: { plan: async () => ({ kind: 'ready', plan: PLAN }) } }], [run({ step: 'task' }), { task: async () => ({ problem: 'down' }) }]] as const
+    for (const [c, over] of steps) {
+      const saveRun = vi.fn(no)
+      expect(await runOnce({ store: { claimRun: async () => c, mayAct: yes, reservePlan: async () => 'ok', saveRun }, task: async () => 'done', synthex: { read: async () => ({ status: 'no_profile' }) }, pi: { plan: async () => ({ kind: 'working' }) }, ...over } as unknown as RouteDeps)).toBe('stopped')
+      expect(saveRun).toHaveBeenCalledTimes(1)
+    }
+    let work = 1; let news = 1
+    const store = { claimRun: async () => (work-- > 0 ? run({ step: 'context' }) : null), claimMessage: async () => (news-- > 0 ? { ...facts, id: 'm', attempts: 1 } : null), mayAct: yes, saveRun: no, saveMessage: no }
+    expect(await tick({ siteUrl: 'x', synthex: { read: async () => ({ status: 'no_profile' }) }, slack: { send: async () => ({ kind: 'sent', ts: '1' }) }, store } as unknown as RouteDeps)).toEqual({ steps: 0, stopped: 2, sent: 0, notSent: 0, unsure: 0, elsewhere: 0, failed: 0 })
+  })
+  it('is written to the database exactly as it is known', async () => {
+    const rpc = vi.fn(async (_fn: string, _args: Record<string, unknown>) => ({ data: true, error: null })); const store = routeStore({ rpc }); const c = { id: 'm', lease: 'l' } as never
+    await store.saveMessage(c, { status: 'unsure', problem: 'x', waitSeconds: 60, went: 'unsure', untried: true })
+    expect(rpc).toHaveBeenLastCalledWith('client_route_save_message', { p_id: 'm', p_lease: 'l', p_status: 'unsure', p_ts: null, p_wait_seconds: 60, p_problem: 'x', p_went: 'unsure', p_untried: true })
+    await store.saveMessage(c, { status: 'needs_person', went: 'elsewhere' }); expect(rpc.mock.lastCall![1]).toMatchObject({ p_went: 'elsewhere', p_untried: false })
+    await store.saveMessage(c, { status: 'sent', ts: '1.1' }); expect(rpc.mock.lastCall![1]).toMatchObject({ p_status: 'sent', p_ts: '1.1', p_went: 'no' })
+    await store.saveRun(c, { step: 'plan', status: 'active', problem: 'x', failed: true, waitSeconds: 5 })
+    expect(rpc).toHaveBeenLastCalledWith('client_route_save_run', { p_id: 'm', p_lease: 'l', p_step: 'plan', p_status: 'active', p_wait_seconds: 5, p_context: null, p_plan: null, p_problem: 'x', p_failed: true })
   })
 })
 
@@ -197,8 +276,8 @@ describe('the last stop check belongs to the message being posted', () => {
   it('is asked with that message, after the channel check, and is the answer that counts', async () => {
     const seen: unknown[] = []; const s = fakeSlack(); const saved = vi.fn(async (..._a: unknown[]) => true)
     const c = { ...facts, id: 'm7', lease: 'l7', attempts: 1, teamId: 'T1', channelId: 'C1', checkFirst: false, since: '', old: false, moved: false }
-    const result = await messageOnce({ store: { claimMessage: async () => c, saveMessage: saved, mayAct: async (what: string, x: { id: string; lease: string }) => { seen.push([what, x.id, x.lease, s.methods()]); return false } }, slack: s.port, siteUrl: 'https://x.test' } as unknown as RouteDeps)
-    expect(seen).toEqual([['message', 'm7', 'l7', ['auth.test', 'conversations.info']]])
+    const result = await messageOnce({ store: { claimMessage: async () => c, saveMessage: saved, mayAct: async (what: string, x: { id: string; lease: string }) => { seen.push([what, x.id, x.lease, s.methods()]); return seen.length < 3 } }, slack: s.port, siteUrl: 'https://x.test' } as unknown as RouteDeps)
+    expect(seen).toEqual([['message', 'm7', 'l7', []], ['message', 'm7', 'l7', ['auth.test']], ['message', 'm7', 'l7', ['auth.test', 'conversations.info']]])
     expect(s.methods()).not.toContain('chat.postMessage'); expect(result).toBe('not_sent'); expect(saved.mock.calls[0]![1]).toMatchObject({ status: 'pending', untried: true })
   })
 })
@@ -221,26 +300,29 @@ describe('the words a client sees', () => {
 describe('sharing the time', () => {
   const quietly = () => vi.spyOn(console, 'error').mockImplementation(() => {})
   const pass = async (o: { slackMs?: number; stepMs?: number; messageFault?: boolean }) => {
-    let clock = 0; const did: string[] = []; const { claimRun, ...rest } = { claimRun: async () => { did.push('step'); clock += o.stepMs ?? 0; return run({ step: 'context' }) }, mayAct: yes, saveRun: yes, saveMessage: yes }
+    let clock = 0; const did: string[] = []; let made = 0; const receipts: unknown[] = []
+    const send = vi.fn(async (_to: unknown, id: string) => ({ kind: 'sent', ts: `ts-${id}` })); const { claimRun, ...rest } = { claimRun: async () => { did.push('step'); clock += o.stepMs ?? 0; return run({ step: 'context' }) }, mayAct: yes, saveRun: yes, saveMessage: async (c: { id: string }, o: { status: string; ts?: string }) => { receipts.push([c.id, o.status, o.ts]); return true } }
     const result = await tick({
-      now: () => clock, siteUrl: 'x', synthex: { read: async () => ({ status: 'no_profile' }) }, pi: null, slack: { send: async () => ({ kind: 'sent', ts: '1' }) },
-      store: { ...rest, claimRun, claimMessage: async () => { did.push('message'); clock += o.slackMs ?? 0; if (o.messageFault) throw new Error('down'); return { ...facts, id: 'm', attempts: 1 } } },
+      now: () => clock, siteUrl: 'x', synthex: { read: async () => ({ status: 'no_profile' }) }, pi: null, slack: { send },
+      store: { ...rest, claimRun, claimMessage: async () => { did.push('message'); clock += o.slackMs ?? 0; if (o.messageFault) throw new Error('down'); return { ...facts, id: `m${++made}`, attempts: 1 } } },
     } as unknown as RouteDeps, 40_000)
-    return { clock, result, messages: did.filter((d) => d === 'message').length, steps: did.filter((d) => d === 'step').length }
+    // What was really handed to Slack and really saved, not what was picked up.
+    expect(send.mock.calls.map((c) => c[1])).toEqual(receipts.map((r) => (r as string[])[0])); expect(receipts).toEqual(receipts.map((_, n) => [`m${n + 1}`, 'sent', `ts-m${n + 1}`])); expect(result.sent).toBe(receipts.length)
+    return { clock, result, posted: receipts.length, messages: did.filter((d) => d === 'message').length, steps: did.filter((d) => d === 'step').length }
   }
   it('gives the work its turn after one very slow Slack look-up, and Slack its turn before slow work', async () => {
-    const slow = await pass({ slackMs: 60_000, stepMs: 5_000 }); expect(slow.messages).toBe(1); expect(slow.steps).toBe(4)
-    const both = await pass({ slackMs: 5_000, stepMs: 60_000 }); expect(both.messages).toBe(4); expect(both.steps).toBe(1)
+    const slow = await pass({ slackMs: 60_000, stepMs: 5_000 }); expect([slow.messages, slow.posted]).toEqual([1, 1]); expect(slow.steps).toBe(4)
+    const both = await pass({ slackMs: 5_000, stepMs: 60_000 }); expect([both.messages, both.posted]).toEqual([4, 4]); expect(both.steps).toBe(1)
   })
   it('counts every message as exactly what is known about it, first to last', async () => {
     const answers = [{ kind: 'sent', ts: '1' }, { kind: 'refused', problem: 'x' }, { kind: 'unsure', problem: 'x' }, { kind: 'elsewhere', problem: 'x' }, { kind: 'unsure', problem: 'x' }, { kind: 'stopped' }, { kind: 'retry', problem: 'x', waitSeconds: 1 }, { kind: 'refused', problem: 'x' }]
     let n = 0
     const result = await tick({ siteUrl: 'x', slack: { send: async () => answers[n++] }, store: { claimRun: async () => null, claimMessage: async () => (n < answers.length ? { ...facts, id: `m${n}`, attempts: 1 } : null), mayAct: yes, saveMessage: yes } } as unknown as RouteDeps)
-    expect(result).toEqual({ steps: 0, sent: 1, notSent: 4, unsure: 2, elsewhere: 1, failed: 0 })
+    expect(result).toEqual({ steps: 0, stopped: 0, sent: 1, notSent: 4, unsure: 2, elsewhere: 1, failed: 0 })
   })
   it('does the work even when messages fail, and reports the fault', async () => {
     const log = quietly(); const r = await pass({ messageFault: true, stepMs: 10_000 }); log.mockRestore()
-    expect(r.steps).toBe(2); expect(r.result).toEqual({ steps: 2, sent: 0, notSent: 0, unsure: 0, elsewhere: 0, failed: 1 })
+    expect(r.steps).toBe(2); expect(r.result).toEqual({ steps: 2, stopped: 0, sent: 0, notSent: 0, unsure: 0, elsewhere: 0, failed: 1 })
   })
 })
 
@@ -265,6 +347,13 @@ describe('telling a person', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     expect(await tellSomeone(db(), send(async () => { throw new Error('down') }) as never)).toBe('failed'); log.mockRestore()
     expect(order).toEqual(['client_route_claim_alerts', 'email'])
+  })
+  it('tries again to mark what was sent, without sending it again, and says when it may be a repeat', async () => {
+    let faults = 2; const s = send(); const d = db([{ ...alerts[0], again: true }]); const real = d.rpc.getMockImplementation()!
+    d.rpc.mockImplementation(async (fn, args) => { const r = await real(fn, args); return fn === 'client_route_alerts_sent' && faults-- > 0 ? { data: null, error: { message: 'lost' } } as never : r })
+    expect(await tellSomeone(d, s as never)).toBe(1); expect(s).toHaveBeenCalledTimes(1); expect(s.mock.calls[0]![0].html).toContain('We may have told you this already')
+    const first = send(); await tellSomeone(db(), first as never); expect(first.mock.calls[0]![0].html).not.toContain('already')
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {}); faults = 99; const once = send(); expect(await tellSomeone(d, once as never)).toBe('failed'); expect(once).toHaveBeenCalledTimes(1); log.mockRestore()
   })
   it('sends nothing when there is nothing to say, and takes nothing without an email key', async () => {
     expect(await tellSomeone(db([]), send() as never)).toBe(0); expect(order).toEqual(['client_route_claim_alerts']); order.length = 0

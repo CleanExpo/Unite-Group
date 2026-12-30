@@ -16,6 +16,7 @@
 -- * One Slack channel belongs to one client, enforced by a unique key. The channel comes from the client's row only.
 -- * Every time the client is asked for something, a question or a check of finished work, that ask gets its own number and
 --   its own row, and both the question and the answer are kept. A reply to an older ask is refused, never moved to the new one.
+-- * Whoever plans or decides is given each answer together with the question it answers (client_route_exchange).
 -- * The switch is read when work is picked up, again immediately before anything leaves this system, and again before a
 --   result is saved. The two things a person does here, asking and agreeing, read it too. A call already handed to another system cannot be called back.
 -- * Nothing here can agree, release, spend, or change a website. A plan from Pi goes to a person. Only words a person has
@@ -43,6 +44,9 @@ create table if not exists public.client_route_control (
   test_tenant text references public.client_route_clients(tenant_slug) on delete restrict,
   max_messages_per_day integer not null default 6 check (max_messages_per_day between 0 and 50),
   max_plans_per_day integer not null default 5 check (max_plans_per_day between 0 and 50),
+  -- Emails to OUR team about work that has stopped, for the one named client only. Its own switch, off until a person
+  -- turns it on, so the team can still be told of a fault after the route itself is switched off.
+  staff_alerts boolean not null default false,
   updated_at timestamptz not null default now(),
   constraint client_route_test_names_one_client check (mode = 'off' or test_tenant is not null)
 );
@@ -61,7 +65,9 @@ create table if not exists public.client_route_runs (
   lease_until timestamptz,
   context jsonb,
   plan jsonb,
+  -- When Pi was first asked for this plan, and the last time it was about to be asked.
   plan_requested_at timestamptz,
+  plan_asked_at timestamptz,
   last_problem text check (last_problem is null or char_length(last_problem) <= 300),
   alert_until timestamptz,
   alerted_at timestamptz,
@@ -70,7 +76,7 @@ create table if not exists public.client_route_runs (
   unique (item_id, round)
 );
 create index if not exists client_route_runs_due on public.client_route_runs (next_attempt_at) where status = 'active';
-create index if not exists client_route_runs_tenant on public.client_route_runs (tenant_slug, plan_requested_at desc);
+create index if not exists client_route_runs_tenant on public.client_route_runs (tenant_slug, plan_asked_at desc);
 
 create table if not exists public.client_route_messages (
   id uuid primary key default gen_random_uuid(),
@@ -86,6 +92,8 @@ create table if not exists public.client_route_messages (
   next_attempt_at timestamptz not null default now(),
   lease uuid,
   lease_until timestamptz,
+  -- The workspace and channel of the first try, kept together, so a lost post is looked for where it was sent.
+  sent_team_id text,
   sent_channel_id text,
   slack_ts text,
   -- What we know when it is not 'sent': it did not go out, we cannot tell, or Slack put it in another channel. A person is
@@ -114,11 +122,14 @@ end $$;
 -- ===== what the client is being asked =====
 create table if not exists public.portal_project_item_asks (
   id uuid primary key default gen_random_uuid(),
-  item_id uuid not null references public.portal_project_items(id) on delete restrict,
+  -- Checked at the end, because an item that is added already asking something is numbered before it is saved.
+  item_id uuid not null references public.portal_project_items(id) on delete restrict deferrable initially deferred,
   tenant_slug text not null,
   number integer not null check (number >= 1),
   kind text not null check (kind in ('question', 'review')),
   question text,
+  -- The words about the work that were on their screen with it.
+  shown text,
   verdict text check (verdict is null or verdict in ('accept', 'request_changes', 'answer')),
   answer text,
   asked_at timestamptz not null default now(),
@@ -148,21 +159,34 @@ create or replace function public.portal_project_item_number_ask()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare v_kind text := public.portal_project_item_asking(new);
 begin
-  new.ask_id := old.ask_id;
-  if v_kind is not distinct from public.portal_project_item_asking(old)
-     and (v_kind is distinct from 'question' or new.decision_needed = old.decision_needed) then return new; end if;
-  update public.portal_project_item_asks set closed_at = now() where id = old.ask_id and closed_at is null;
+  if tg_op = 'UPDATE' then
+    new.ask_id := old.ask_id;
+    -- The same ask, while what they are asked, and for a check also what they are shown, stays the same.
+    if v_kind is not distinct from public.portal_project_item_asking(old) and (v_kind is null
+       or (v_kind = 'question' and new.decision_needed = old.decision_needed)
+       or (v_kind = 'review' and (new.title, new.plain_summary) is not distinct from (old.title, old.plain_summary))) then return new; end if;
+    update public.portal_project_item_asks set closed_at = now() where id = old.ask_id and closed_at is null;
+  end if;
   new.ask_id := null;
   if v_kind is not null then
-    insert into public.portal_project_item_asks (item_id, tenant_slug, number, kind, question)
-      select new.id, new.tenant_slug, coalesce(max(a.number), 0) + 1, v_kind, case when v_kind = 'question' then new.decision_needed end
+    insert into public.portal_project_item_asks (item_id, tenant_slug, number, kind, question, shown)
+      select new.id, new.tenant_slug, coalesce(max(a.number), 0) + 1, v_kind, case when v_kind = 'question' then new.decision_needed end,
+        coalesce(new.plain_summary, new.client_text, new.title)
         from public.portal_project_item_asks a where a.item_id = new.id
       returning id into new.ask_id;
   end if;
   return new;
 end $$;
+-- Anything already being asked when this is installed gets its number now, so that question is kept with its answer too.
+with asked as (
+  insert into public.portal_project_item_asks (item_id, tenant_slug, number, kind, question, shown, asked_at)
+    select i.id, i.tenant_slug, 1, public.portal_project_item_asking(i), case when public.portal_project_item_asking(i) = 'question' then i.decision_needed end,
+        coalesce(i.plain_summary, i.client_text, i.title), i.updated_at
+      from public.portal_project_items i where public.portal_project_item_asking(i) is not null and i.ask_id is null
+    returning id, item_id)
+update public.portal_project_items i set ask_id = asked.id from asked where i.id = asked.item_id;
 drop trigger if exists portal_project_item_number_ask on public.portal_project_items;
-create trigger portal_project_item_number_ask before update on public.portal_project_items
+create trigger portal_project_item_number_ask before insert or update on public.portal_project_items
   for each row execute function public.portal_project_item_number_ask();
 
 -- The client's own reply, as in 20261119090000, with the number of the ask the client was looking at. A page that is out of
@@ -192,7 +216,8 @@ begin
   end;
   if v_to is null then raise exception 'portal_wrong_status'; end if;
   if v.ask_id is distinct from p_ask_id then raise exception 'portal_out_of_date'; end if;
-  update public.portal_project_item_asks set verdict = p_verdict, answer = v_note, closed_at = now() where id = v.ask_id;
+  update public.portal_project_item_asks set verdict = p_verdict, answer = v_note, closed_at = now() where id = v.ask_id and closed_at is null;
+  if not found then raise exception 'portal_out_of_date'; end if; -- no number, or already closed
   update public.portal_project_items as i set state = v_to, waiting_on = 'unite', client_note = v_note, updated_at = now() where i.id = p_item_id;
   insert into public.portal_project_item_events (item_id, tenant_slug, action, from_state, to_state, actor_kind, actor_id, actor_aal, note)
     values (p_item_id, v_tenant, p_verdict, v.state, v_to, 'owner', v_uid, 'aal2', v_note);
@@ -294,14 +319,28 @@ create trigger client_route_on_item_event after insert on public.portal_project_
   for each row execute function public.client_route_on_item_event();
 
 -- ===== what a person does =====
+-- Two questions are the same when only their spaces and capitals differ.
+create or replace function public.client_route_same_words(a text, b text)
+returns boolean language sql immutable set search_path = '' as $$
+  select lower(regexp_replace(btrim(a), '\s+', ' ', 'g')) = lower(regexp_replace(btrim(b), '\s+', ' ', 'g'));
+$$;
+
 -- Ask the client a question. The words are written for the client and shown in their portal, then Slack points to them.
--- Only the named client can be asked, and only while the route is on.
+-- Only the named client can be asked, and only while the route is on. Asking again what is already being asked changes
+-- nothing, so the client is not told twice. Asking what they have already answered is refused, until they next check work.
 create or replace function public.client_route_ask(p_item_id uuid, p_question text)
 returns void language plpgsql security definer set search_path = '' as $$
+declare v_ask uuid;
 begin
   if nullif(btrim(p_question), '') is null or char_length(p_question) > 1000 then raise exception 'client_route_bad_input'; end if;
   perform 1 from public.portal_project_items i where i.id = p_item_id for update;
   perform public.client_route_need_live((select i.tenant_slug from public.portal_project_items i where i.id = p_item_id));
+  select i.ask_id into v_ask from public.portal_project_items i where i.id = p_item_id;
+  if exists (select 1 from public.portal_project_item_asks a where a.id = v_ask and public.client_route_same_words(a.question, p_question)) then return; end if;
+  if exists (select 1 from public.portal_project_item_asks a where a.item_id = p_item_id and a.verdict = 'answer' and public.client_route_same_words(a.question, p_question)
+      and not exists (select 1 from public.portal_project_item_asks l where l.item_id = p_item_id and l.kind = 'review' and l.number > a.number)) then
+    raise exception 'client_route_already_answered';
+  end if;
   -- After "please change this" the request is already in this state, so it steps back first and the question is a new one.
   if exists (select 1 from public.portal_project_items i where i.id = p_item_id and i.state = 'clarification_required') then
     perform public.portal_team_advance_project_item(p_item_id, 'proposed');
@@ -329,6 +368,27 @@ begin
 end $$;
 
 -- ===== work =====
+-- Everything the client has said since the request was made, oldest first, each beside what they were asked. A reply from
+-- before questions were kept is in the event log alone. It is included as kind 'earlier', which says its question is not known.
+create or replace function public.client_route_exchange(p_item_id uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('kind', s.kind, 'question', s.question, 'verdict', s.verdict, 'answer', s.answer) order by s.at, s.number), '[]'::jsonb)
+    from (select a.kind, a.question, a.verdict, a.answer, a.closed_at as at, a.number from public.portal_project_item_asks a where a.item_id = p_item_id and a.answer is not null
+      union all
+      -- A kept reply and its event are saved together, so they carry the same moment.
+      select 'earlier', null, e.action, e.note, e.created_at, 0 from public.portal_project_item_events e
+        where e.item_id = p_item_id and e.actor_kind = 'owner' and e.action in ('accept', 'request_changes', 'answer') and nullif(btrim(e.note), '') is not null
+          and not exists (select 1 from public.portal_project_item_asks a where a.item_id = e.item_id and a.verdict = e.action and a.closed_at = e.created_at)) s;
+$$;
+
+-- What a person reads before client_route_agree: the request, everything said since, and the plan.
+create or replace function public.client_route_brief(p_run_id uuid)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('runId', r.id, 'step', r.step, 'status', r.status, 'problem', r.last_problem, 'title', i.title,
+      'request', i.client_text, 'exchange', public.client_route_exchange(i.id), 'plan', r.plan)
+    from public.client_route_runs r join public.portal_project_items i on i.id = r.item_id where r.id = p_run_id;
+$$;
+
 create or replace function public.client_route_claim_run(p_lease_seconds integer default 120)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v public.client_route_runs; v_lease uuid := gen_random_uuid();
@@ -341,7 +401,8 @@ begin
   update public.client_route_runs set lease = v_lease, attempts = attempts + 1, updated_at = now(),
     lease_until = now() + make_interval(secs => greatest(30, least(p_lease_seconds, 600))) where id = v.id;
   return (select jsonb_build_object('id', v.id, 'lease', v_lease, 'step', v.step, 'attempts', v.attempts + 1,
-      'tenantSlug', v.tenant_slug, 'context', v.context, 'planRequestedAt', v.plan_requested_at,
+      'tenantSlug', v.tenant_slug, 'context', v.context, 'planRequestedAt', case when v.plan_asked_at > now() - interval '1 day' then v.plan_requested_at end,
+      'exchange', public.client_route_exchange(v.item_id),
       'item', to_jsonb(i) - 'evidence', 'businessName', c.business_name)
     from public.portal_project_items i, public.client_route_clients c where i.id = v.item_id and c.tenant_slug = v.tenant_slug);
 end $$;
@@ -377,21 +438,27 @@ begin
   return true;
 end $$;
 
--- Reserve one plan from the daily allowance BEFORE Pi is asked. Repeating it for the same run costs nothing.
+-- Reserve one plan from the daily allowance immediately BEFORE Pi is asked. Repeating it for the same run costs nothing
+-- while its last turn is less than a day old. After that it needs room again, so an old reservation never slips past the limit.
+-- The locks come first and the questions last, so an answer from before a wait is never used.
 -- 'ok', 'limit', or 'stopped' when the route was switched off, the work was taken over, or the request has been decided:
 -- then Pi must not be asked.
 create or replace function public.client_route_reserve_plan(p_id uuid, p_lease uuid)
 returns text language plpgsql security definer set search_path = '' as $$
-declare v public.client_route_runs;
+declare v public.client_route_runs; v_tenant text;
 begin
+  select r.tenant_slug into v_tenant from public.client_route_runs r where r.id = p_id;
+  perform pg_advisory_xact_lock(hashtext('client_route_plan:' || v_tenant));
   select r.* into v from public.client_route_runs r where r.id = p_id for update;
-  if not found or p_lease is null or v.lease is distinct from p_lease or v.lease_until < now() or v.status <> 'active' or not public.client_route_is_live(v.tenant_slug)
+  if not found or p_lease is null or v.lease is distinct from p_lease or v.lease_until < clock_timestamp() or v.status <> 'active' or not public.client_route_is_live(v.tenant_slug)
     or not public.client_route_undecided(v.item_id) then return 'stopped'; end if;
-  if v.plan_requested_at is not null then return 'ok'; end if;
-  perform pg_advisory_xact_lock(hashtext('client_route_plan:' || v.tenant_slug));
-  if (select count(*) from public.client_route_runs r where r.tenant_slug = v.tenant_slug and r.plan_requested_at > now() - interval '1 day')
+  if v.plan_asked_at > now() - interval '1 day' then
+    update public.client_route_runs set plan_asked_at = now() where id = p_id;
+    return 'ok';
+  end if;
+  if (select count(*) from public.client_route_runs r where r.tenant_slug = v.tenant_slug and r.plan_asked_at > now() - interval '1 day')
      >= (select k.max_plans_per_day from public.client_route_control k) then return 'limit'; end if;
-  update public.client_route_runs set plan_requested_at = now() where id = p_id;
+  update public.client_route_runs set plan_requested_at = now(), plan_asked_at = now() where id = p_id;
   return 'ok';
 end $$;
 
@@ -439,11 +506,11 @@ begin
       continue;
     end if;
     update public.client_route_messages set status = 'sending', lease = v_lease, attempts = attempts + 1,
-      sent_channel_id = coalesce(sent_channel_id, c.slack_channel_id),
+      sent_team_id = coalesce(sent_team_id, c.slack_team_id), sent_channel_id = coalesce(sent_channel_id, c.slack_channel_id),
       lease_until = now() + make_interval(secs => greatest(30, least(p_lease_seconds, 600))) where id = v.id;
     return (select jsonb_build_object('id', v.id, 'lease', v_lease, 'kind', v.kind, 'attempts', v.attempts + 1,
-        'teamId', c.slack_team_id, 'channelId', coalesce(v.sent_channel_id, c.slack_channel_id), 'checkFirst', v.status <> 'pending',
-        'since', v.created_at, 'old', not v_true, 'moved', c.slack_channel_id is distinct from coalesce(v.sent_channel_id, c.slack_channel_id),
+        'teamId', coalesce(v.sent_team_id, c.slack_team_id), 'channelId', coalesce(v.sent_channel_id, c.slack_channel_id), 'checkFirst', v.status <> 'pending',
+        'since', v.created_at, 'old', not v_true, 'moved', (c.slack_team_id, c.slack_channel_id) is distinct from (coalesce(v.sent_team_id, c.slack_team_id), coalesce(v.sent_channel_id, c.slack_channel_id)),
         'projectSlug', p.slug, 'addedAt', i.created_at,
         -- Only the client's own portal request may be called "the request you sent", with its date.
         'sentByClient', i.source = 'portal' and i.author_kind = 'client_human')
@@ -460,7 +527,8 @@ begin
   if p_status not in ('sent', 'pending', 'unsure', 'needs_person', 'cancelled') then raise exception 'client_route_bad_input'; end if;
   update public.client_route_messages set status = p_status, slack_ts = p_ts, lease = null, lease_until = null, alerted_at = null, alert_until = null,
     went = p_went, attempts = case when p_untried then greatest(0, attempts - 1) else attempts end,
-    -- Not posted for certain: forget the channel, so a corrected channel is used next time.
+    -- Not posted for certain: forget where, so a corrected workspace or channel is used next time.
+    sent_team_id = case when p_status in ('pending', 'cancelled') then null else sent_team_id end,
     sent_channel_id = case when p_status in ('pending', 'cancelled') then null else sent_channel_id end,
     sent_at = case when p_status = 'sent' then now() end,
     next_attempt_at = now() + make_interval(secs => greatest(0, p_wait_seconds)), last_problem = left(p_problem, 300)
@@ -483,28 +551,33 @@ begin
   elsif p_what = 'message' then
     return exists (select 1 from public.client_route_messages m join public.client_route_clients c on c.tenant_slug = m.tenant_slug
       where m.id = p_id and m.lease = p_lease and m.lease_until > now() and m.status = 'sending' and public.client_route_is_live(m.tenant_slug)
-        and not c.slack_paused and c.slack_channel_id = m.sent_channel_id and public.client_route_still_true(m) and public.client_route_has_room(m));
+        and not c.slack_paused and c.slack_channel_id = m.sent_channel_id and c.slack_team_id = m.sent_team_id and public.client_route_still_true(m) and public.client_route_has_room(m));
   end if;
   raise exception 'client_route_bad_input';
 end $$;
 
 -- ===== telling a person =====
 -- Take what has stopped, needs a person, and has not been told yet. Taken for ten minutes, so two jobs never both send
--- it, and it comes back if the email fails. Names and reasons only, no client words.
+-- it, and it comes back if the email fails. 'again': it was taken before and never marked, so that email may have arrived,
+-- and this one says so. Names and reasons only, no client words.
+create or replace function public.client_route_tells_staff(p_tenant text)
+returns boolean language sql stable set search_path = '' as $$
+  select exists (select 1 from public.client_route_control k where k.staff_alerts and k.test_tenant = p_tenant);
+$$;
 create or replace function public.client_route_claim_alerts()
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare v_until timestamptz := clock_timestamp() + interval '10 minutes'; v_runs jsonb; v_messages jsonb;
 begin
-  with due as (select r.id from public.client_route_runs r where r.status = 'needs_person' and r.alerted_at is null
-      and (r.alert_until is null or r.alert_until < now()) order by r.created_at limit 25 for update skip locked),
-    taken as (update public.client_route_runs r set alert_until = v_until from due where r.id = due.id returning r.*)
-  select jsonb_agg(jsonb_build_object('source', 'run', 'id', t.id, 'until', t.alert_until, 'who', c.business_name,
+  with due as (select r.id, r.alert_until is not null as again from public.client_route_runs r where r.status = 'needs_person' and r.alerted_at is null
+      and (r.alert_until is null or r.alert_until < now()) and public.client_route_tells_staff(r.tenant_slug) order by r.created_at limit 25 for update skip locked),
+    taken as (update public.client_route_runs r set alert_until = v_until from due where r.id = due.id returning r.*, due.again)
+  select jsonb_agg(jsonb_build_object('source', 'run', 'id', t.id, 'until', t.alert_until, 'again', t.again, 'who', c.business_name,
       'why', 'A request needs you: ' || coalesce(t.last_problem, 'unknown')) order by t.created_at)
     into v_runs from taken t join public.client_route_clients c on c.tenant_slug = t.tenant_slug;
-  with due as (select m.id from public.client_route_messages m where m.status = 'needs_person' and m.alerted_at is null
-      and (m.alert_until is null or m.alert_until < now()) order by m.created_at limit 25 for update skip locked),
-    taken as (update public.client_route_messages m set alert_until = v_until from due where m.id = due.id returning m.*)
-  select jsonb_agg(jsonb_build_object('source', 'message', 'id', t.id, 'until', t.alert_until, 'who', c.business_name,
+  with due as (select m.id, m.alert_until is not null as again from public.client_route_messages m where m.status = 'needs_person' and m.alerted_at is null
+      and (m.alert_until is null or m.alert_until < now()) and public.client_route_tells_staff(m.tenant_slug) order by m.created_at limit 25 for update skip locked),
+    taken as (update public.client_route_messages m set alert_until = v_until from due where m.id = due.id returning m.*, due.again)
+  select jsonb_agg(jsonb_build_object('source', 'message', 'id', t.id, 'until', t.alert_until, 'again', t.again, 'who', c.business_name,
       'why', case t.went when 'unsure' then 'A Slack message may or may not have gone out. Please look in their channel: '
         when 'elsewhere' then 'A Slack message was posted in the WRONG channel. Please find it and delete it: ' else 'A Slack message did not go out: ' end
         || coalesce(t.last_problem, 'unknown')) order by t.created_at)
@@ -512,14 +585,17 @@ begin
   return coalesce(v_runs, '[]'::jsonb) || coalesce(v_messages, '[]'::jsonb);
 end $$;
 -- Marks exactly what that email said. Each row is matched on the moment it was taken, in the update itself, so anything
--- that changed while the email was being sent is told again.
+-- that changed while the email was being sent is told again. It never waits for a row someone else is changing, so it can
+-- never hold up a client's reply: a row it has to leave is told again, and that email says it may be a repeat.
 create or replace function public.client_route_alerts_sent(p_told jsonb)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
-  update public.client_route_runs r set alerted_at = now() from jsonb_to_recordset(p_told) as t(source text, id uuid, until timestamptz)
-    where t.source = 'run' and r.id = t.id and r.alert_until = t.until;
-  update public.client_route_messages m set alerted_at = now() from jsonb_to_recordset(p_told) as t(source text, id uuid, until timestamptz)
-    where t.source = 'message' and m.id = t.id and m.alert_until = t.until;
+  with told as (select r.id from public.client_route_runs r join jsonb_to_recordset(p_told) as t(source text, id uuid, until timestamptz)
+      on t.source = 'run' and r.id = t.id and r.alert_until = t.until for update of r skip locked)
+    update public.client_route_runs r set alerted_at = now() from told where r.id = told.id;
+  with told as (select m.id from public.client_route_messages m join jsonb_to_recordset(p_told) as t(source text, id uuid, until timestamptz)
+      on t.source = 'message' and m.id = t.id and m.alert_until = t.until for update of m skip locked)
+    update public.client_route_messages m set alerted_at = now() from told where m.id = told.id;
 end $$;
 
 -- Every function here is for the server only.

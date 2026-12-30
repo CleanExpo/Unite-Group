@@ -15,11 +15,14 @@ export type SendResult =
   /** The route was switched off, or this is no longer true. Nothing was posted. */
   | { kind: 'stopped' }
 export type FindResult = { kind: 'found'; ts: string } | { kind: 'absent' } | { kind: 'unknown'; problem: string }
+  /** The route was switched off before the whole channel was read. */
+  | { kind: 'stopped' }
 
 export interface SlackPort {
-  /** mayPost is asked at the last moment, after the workspace and channel checks and immediately before the post. */
+  /** mayPost is asked before every call to Slack, and last of all immediately before the post. */
   send(to: { teamId: string; channelId: string }, id: string, message: ClientMessage, mayPost: () => Promise<boolean>): Promise<SendResult>
-  find(to: { teamId: string; channelId: string }, id: string, since: string): Promise<FindResult>
+  /** mayLook is asked before every call to Slack. */
+  find(to: { teamId: string; channelId: string }, id: string, since: string, mayLook: () => Promise<boolean>): Promise<FindResult>
 }
 
 export const EVENT_TYPE = 'client_route_message'
@@ -48,10 +51,13 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
   }
 
   // The key must belong to the workspace the client agreed to. A key for another workspace is refused before any post.
+  /** Our own number as a poster in Slack, from the workspace check. */
+  let ourBot: unknown
   const teamMatches = async (teamId: string): Promise<true | string> => {
     try {
       const { json } = await call('auth.test', {})
       if (json?.ok !== true) return `workspace check failed: ${String(json?.error ?? 'no answer')}`
+      ourBot = json.bot_id
       return json.team_id === teamId ? true : 'wrong_workspace'
     } catch { return 'workspace check failed: no answer' }
   }
@@ -67,16 +73,18 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
       }
       const c = (json.channel ?? {}) as Json
       const ok = c.id === channelId && c.is_private === true && c.is_member === true && c.is_archived === false
-        && c.is_im !== true && c.is_mpim !== true && c.is_shared !== true && c.is_ext_shared !== true && c.is_pending_ext_shared !== true
+        && c.is_im !== true && c.is_mpim !== true && c.is_shared === false && c.is_ext_shared === false && c.is_pending_ext_shared === false
       return ok ? true : { refuse: true, problem: 'the channel is not a private channel of ours' }
     } catch { return { refuse: false, problem: 'channel check failed: no answer' } }
   }
 
   return {
     async send(to, id, message, mayPost) {
+      if (!(await mayPost())) return { kind: 'stopped' }
       const team = await teamMatches(to.teamId)
       if (team === 'wrong_workspace') return { kind: 'refused', problem: team }
       if (team !== true) return { kind: 'retry', problem: team, waitSeconds: 120 }
+      if (!(await mayPost())) return { kind: 'stopped' }
       const channel = await channelIsPrivate(to.channelId)
       if (channel !== true) return channel.refuse ? { kind: 'refused', problem: channel.problem } : { kind: 'retry', problem: channel.problem, waitSeconds: 120 }
       if (!(await mayPost())) return { kind: 'stopped' }
@@ -107,15 +115,19 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
       return { kind: 'refused', problem: error }
     },
 
-    async find(to, id, since) {
+    async find(to, id, since, mayLook) {
       const end = now() + LOOK_MS
+      if (!(await mayLook())) return { kind: 'stopped' }
       const team = await teamMatches(to.teamId)
       if (team !== true) return { kind: 'unknown', problem: team }
       const oldest = String(Math.floor(Date.parse(since) / 1000) - 60)
       let cursor: string | undefined
+      /** One of our own messages came back without its number: it could be this one. */
+      let unnamed = false
       for (let page = 0; page < MAX_PAGES; page++) {
         const left = end - now()
         if (left <= 0) return { kind: 'unknown', problem: 'Slack was too slow to check' }
+        if (!(await mayLook())) return { kind: 'stopped' }
         try {
           const { json } = await call('conversations.history', {
             channel: to.channelId, oldest, limit: 200, include_all_metadata: true, ...(cursor ? { cursor } : {}),
@@ -123,9 +135,16 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
           if (json?.ok !== true || !Array.isArray(json.messages)) return { kind: 'unknown', problem: String(json?.error ?? 'no answer') }
           for (const m of json.messages as Json[]) {
             const meta = m.metadata as { event_type?: unknown; event_payload?: { id?: unknown } } | undefined
-            if (meta?.event_type === EVENT_TYPE && meta.event_payload?.id === id && typeof m.ts === 'string') return { kind: 'found', ts: m.ts }
+            if (meta?.event_type !== EVENT_TYPE) {
+              if (!meta && typeof ourBot === 'string' && m.bot_id === ourBot) unnamed = true
+              continue
+            }
+            const named = meta.event_payload?.id
+            if (named === id && typeof m.ts === 'string') return { kind: 'found', ts: m.ts }
+            if (named === id || typeof named !== 'string' || named === '') unnamed = true
           }
           cursor = (json.response_metadata as { next_cursor?: string } | undefined)?.next_cursor || undefined
+          if (!cursor && unnamed) return { kind: 'unknown', problem: 'Slack did not say which of our messages is which' }
           if (!cursor) return json.has_more === true ? { kind: 'unknown', problem: 'history was cut short' } : { kind: 'absent' }
         } catch { return { kind: 'unknown', problem: 'no answer from Slack' } }
       }
