@@ -15,12 +15,13 @@ export async function GET(request: NextRequest) {
   if (!stripe) return NextResponse.json({ error: 'Online checkout is not enabled' }, { status: 404 })
   const pkg = growPackage(request.nextUrl.searchParams.get('package'))
   if (!pkg) return NextResponse.json({ error: 'Unknown package' }, { status: 400 })
+  const ref = referralCode(request.nextUrl.searchParams.get('ref'))
   try {
-    const session = await stripe.checkout.sessions.create(growCheckoutParams(pkg, referralCode(request.nextUrl.searchParams.get('ref'))))
+    const session = await stripe.checkout.sessions.create(growCheckoutParams(pkg, ref))
     if (session.url?.startsWith('https://checkout.stripe.com/')) return NextResponse.redirect(session.url, 303)
     console.error('[grow/checkout] session has no Stripe checkout address')
   } catch (err) {
     console.error('[grow/checkout] session create failed:', err instanceof Error ? err.message : err)
   }
-  return NextResponse.redirect(`${SITE_URL}/grow?checkout=unavailable#audit`, 303)
+  return NextResponse.redirect(`${SITE_URL}/grow?checkout=unavailable${ref ? `&ref=${ref}` : ''}#audit`, 303)
 }

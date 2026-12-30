@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { ProjectItem, ProjectView } from '@/lib/portal/projects/service'
 import { ITEM_STATES } from '@/lib/portal/projects/state'
 
+import { PortalWelcome } from '../portal-welcome'
 import { PortalNow, stageOf } from '../portal-now'
 
 const item = (id: string, state: string, group: string) => ({ id, title: `Request ${id}`, state, group, updatedAt: '2026-12-29T02:00:00Z', blockerReason: 'Waiting on your domain provider.' }) as unknown as ProjectItem
@@ -21,6 +22,11 @@ describe('PortalNow', () => {
     expect(screen.getByText('Nothing needs you right now.')).toBeTruthy(); unmount()
     render(<PortalNow now="unavailable" />)
     expect(screen.getByRole('status').textContent).toMatch(/could not load/)
+  })
+  it('keeps the setup, proposal and change pages within reach once there is a project', () => {
+    render(<PortalWelcome email={null} plan="paid" now={view([])} />)
+    for (const href of ['/portal/setup', '/portal/proposal', '/portal/changes']) expect(document.querySelector(`a[href="${href}"]`), href).toBeTruthy()
+    expect(screen.queryByText('Your checklist')).toBeNull()
   })
   it('says why a request is blocked instead of showing a stage', () => {
     render(<PortalNow now={view([item('c', 'blocked', 'with_us')])} />)

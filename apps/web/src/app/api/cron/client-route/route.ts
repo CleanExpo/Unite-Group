@@ -21,7 +21,7 @@ import { SITE_URL } from '@/lib/public-site'
 import { createServiceClient } from '@/lib/supabase/service'
 
 export const dynamic = 'force-dynamic'
-export const maxDuration = 60
+export const maxDuration = 300 // one slow Slack check can take over a minute, and its result must still be saved
 
 const setting = (name: string) => process.env[name]?.trim() || null
 

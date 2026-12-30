@@ -56,6 +56,15 @@ describe('Slack posts', () => {
   })
 })
 
+describe('keys and client words', () => {
+  it('never go to an address that is not https', async () => {
+    const fetcher = vi.fn()
+    await expect(synthexPort('http://synthex.test', { a: 'k' }, fetcher as never).read('a')).rejects.toThrow('not https')
+    await expect(piPort('http://pi.test', 'k', fetcher as never).plan({ trackingId: 't', context: { status: 'not_connected' } } as never)).rejects.toThrow('not https')
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+})
+
 describe('the stop switch, read again immediately before anything leaves', () => {
   it('posts nothing to Slack when it is switched off during the workspace check', async () => {
     let on = true; const post = vi.fn(() => json({ ok: true, channel: 'C1', ts: '1' }))

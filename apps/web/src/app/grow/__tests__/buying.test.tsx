@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const create = vi.fn(async (_params: { metadata: Record<string, string> }) => ({ url: 'https://checkout.stripe.com/c/1' as string | null }))
+const create = vi.fn(async (_params: { metadata: Record<string, string>; cancel_url: string }) => ({ url: 'https://checkout.stripe.com/c/1' as string | null }))
 vi.mock('@/lib/integrations/stripe/client', () => ({ getCardStripe: () => ({ checkout: { sessions: { create } } }) }))
 
 import { GET } from '@/app/api/grow/checkout/route'
@@ -27,7 +27,12 @@ describe('the checkout door', () => {
   it('sends the buyer to Stripe, with a referral code only when it is well formed', async () => {
     expect((await ask(`${good}&ref=abcdef1234`)).headers.get('location')).toBe('https://checkout.stripe.com/c/1')
     expect(create.mock.calls[0]![0].metadata.grow_ref).toBe('abcdef1234')
+    expect(create.mock.calls[0]![0].cancel_url).toContain('/grow?ref=abcdef1234#packages')
     await ask(`${good}&ref=%3Cscript%3E`); expect(create.mock.calls[1]![0].metadata.grow_ref).toBeUndefined()
+  })
+  it('keeps the referral when Stripe cannot take the payment', async () => {
+    create.mockRejectedValueOnce(new Error('down'))
+    expect((await ask(`${good}&ref=abcdef1234`)).headers.get('location')).toMatch(/checkout=unavailable&ref=abcdef1234#audit$/)
   })
   it('never sends a buyer anywhere but Stripe', async () => {
     for (const url of ['https://evil.test/', null]) { create.mockResolvedValueOnce({ url }); expect((await ask(good)).headers.get('location')).toMatch(/\/grow\?checkout=unavailable/) }

@@ -32,7 +32,7 @@ export function growCheckoutParams(pkg: GrowPackage, ref: string | null): Stripe
     custom_fields: [{ key: 'business', label: { type: 'custom', custom: 'Your business name' }, type: 'text', text: { maximum_length: 100 } }],
     custom_text: { submit: { message: `${PAYMENT_ENTITY_LINE} Today you pay the setup and your first month. After that, ${pkg.monthlyAud} Australian dollars each month until you cancel. To cancel, reply to your welcome email.` } },
     success_url: `${SITE_URL}/grow/thanks`,
-    cancel_url: `${SITE_URL}/grow#packages`,
+    cancel_url: `${SITE_URL}/grow${ref ? `?ref=${ref}` : ''}#packages`,
     metadata,
     subscription_data: { metadata },
   }

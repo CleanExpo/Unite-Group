@@ -39,6 +39,13 @@ export function readPlan(v: unknown): Plan | null {
   return { summary: p.summary.trim(), steps: p.steps, questions: p.questions, included: p.included, risk: p.risk }
 }
 
+/** A key and a client's words never travel unencrypted. Plain http is for this machine only. */
+export function secureUrl(path: string, baseUrl: string): URL {
+  const url = new URL(path, baseUrl)
+  if (url.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error('the address is not https')
+  return url
+}
+
 export function piPort(baseUrl: string, key: string, fetcher: typeof fetch = fetch, now: () => number = Date.now): PiPort {
   return {
     async plan(request) {
@@ -48,7 +55,7 @@ export function piPort(baseUrl: string, key: string, fetcher: typeof fetch = fet
         context: request.context.status === 'ok' ? request.context.profile : null,
       })
       const ts = String(Math.floor(now() / 1000))
-      const res = await fetcher(new URL('/api/client-plan', baseUrl), {
+      const res = await fetcher(secureUrl('/api/client-plan', baseUrl), {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'x-route-timestamp': ts, 'x-route-signature': sign(key, ts, request.trackingId, body) },
         body,

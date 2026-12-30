@@ -71,7 +71,17 @@ export function PortalWelcome({
         </div>
       </section>
 
-      {live ? null : <section className={s.section} aria-labelledby="portal-steps">
+      {/* The checklist is for getting started. Its pages are still needed after that. */}
+      {live ? (
+        <section className={s.section} aria-labelledby="portal-pages">
+          <div className={s.wrap}>
+            <div className={s.panel}>
+              <p className={s.eyebrow} id="portal-pages">Also in your portal</p>
+              {PORTAL_STEPS.map((step) => (step.href ? <p key={step.id}><a href={step.href} className={s.stepLink}>{step.linkText}<ArrowRight size={16} aria-hidden="true" /></a></p> : null))}
+            </div>
+          </div>
+        </section>
+      ) : <section className={s.section} aria-labelledby="portal-steps">
         <div className={s.wrap}>
           <header className={s.sectionHead}>
             <p className={s.eyebrow}>Getting started</p>

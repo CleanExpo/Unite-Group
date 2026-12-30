@@ -2,6 +2,8 @@
 // own MCP door. A Synthex key opens exactly one business, so each client has their own key: SYNTHEX_CLIENT_KEYS is a JSON
 // object of tenant slug to key. No key for a client means "not connected", never another client's key.
 
+import { secureUrl } from './pi'
+
 export type SynthexContext =
   | { status: 'not_connected' }
   | { status: 'no_profile' }
@@ -35,7 +37,7 @@ export function synthexPort(baseUrl: string, keys: Record<string, string>, fetch
     async read(tenantSlug) {
       const key = Object.hasOwn(keys, tenantSlug) ? keys[tenantSlug] : undefined
       if (!key) return { status: 'not_connected' }
-      const res = await fetcher(new URL('/api/mcp/mcp', baseUrl), {
+      const res = await fetcher(secureUrl('/api/mcp/mcp', baseUrl), {
         method: 'POST',
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', accept: 'application/json, text/event-stream' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'context_get_client_profile', arguments: {} } }),
