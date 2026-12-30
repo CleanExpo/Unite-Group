@@ -91,7 +91,7 @@ function ProjectPage({ view }: { view: ProjectView }) {
 
       {view.truncated && (
         <p className={s.hold} role="note">
-          This project has more than {ROW_CAP} items. Only the {ROW_CAP} most recently updated are shown below; older items are not shown.
+          This project has more than {ROW_CAP} items. The {ROW_CAP} most recently updated are shown below, with anything older that is waiting on you. Other older items are not shown.
         </p>
       )}
 

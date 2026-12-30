@@ -5,7 +5,7 @@
 import { NextResponse } from 'next/server'
 
 import { getFounderUserId } from '@/lib/auth/founder-user-id'
-import { readPayments, tellSomeone } from '@/lib/client-route/watch'
+import { checkSubscriptions, recordPayments, tellSomeone } from '@/lib/client-route/watch'
 import { piPort } from '@/lib/client-route/pi'
 import { slackPort } from '@/lib/client-route/slack'
 import { routeStore, type RpcClient } from '@/lib/client-route/store'
@@ -39,9 +39,12 @@ export async function GET(request: Request) {
     // Someone who has paid is always recorded, even while the route or the buy button is off, so no payment is missed.
     // A Stripe fault is reported and never stops the rest of the pass.
     const stripe = getCardStripe()
-    let purchases: number | 'not_connected' | 'failed' = 'not_connected'
+    type Outcome = number | 'not_connected' | 'failed'
+    let newPurchases: Outcome = 'not_connected'; let subscriptions: 'ok' | 'not_connected' | 'failed' = 'not_connected'
     if (stripe) {
-      try { purchases = await readPayments(stripe, db) } catch (e) { purchases = 'failed'; console.error('[client-route] Stripe:', sanitiseError(e, 'could not read payments')) }
+      // Monthly payments first, with their own time, so a busy day of sales never hides a cancellation.
+      try { subscriptions = (await checkSubscriptions(stripe, db)) === 0 ? 'ok' : 'failed' } catch (e) { subscriptions = 'failed'; console.error('[client-route] subscriptions:', sanitiseError(e, 'could not check')) }
+      try { const r = await recordPayments(stripe, db); newPurchases = r.failed ? 'failed' : r.added } catch (e) { newPurchases = 'failed'; console.error('[client-route] payments:', sanitiseError(e, 'could not read')) }
     }
 
     // Before the work, so a slow outside system can never stop a person being told.
@@ -62,12 +65,12 @@ export async function GET(request: Request) {
       synthex: synthexPort(synthexUrl, keys),
       pi: piUrl && piKey ? piPort(piUrl, piKey) : null,
       slack: slackToken ? slackPort(slackToken) : null,
-      welcome: (c) => sendWelcome(service, founderId, c),
+      welcome: (c, mayAct) => sendWelcome(service, founderId, c, mayAct),
       siteUrl: SITE_URL,
       reviewUrl: setting('CLIENT_REVIEW_URL'),
     }, 25_000)
     return NextResponse.json({
-      mode: (control as { mode: string }).mode, purchases, alerts, ...done,
+      mode: (control as { mode: string }).mode, newPurchases, subscriptions, alerts, ...done,
       connected: { stripe: Boolean(stripe), synthexClients: Object.keys(keys).length, pi: Boolean(piUrl && piKey), slack: Boolean(slackToken) },
     })
   } catch (error) {

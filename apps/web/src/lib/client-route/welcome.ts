@@ -19,10 +19,16 @@ export function welcomeEmail(businessName: string, code: string): { subject: str
   return { subject: 'Your Unite-Group portal is ready', text: paragraphs.join('\n\n'), html: paragraphs.map((p) => `<p>${escape(p)}</p>`).join('') }
 }
 
-export async function sendWelcome(db: ReturnType<typeof createServiceClient>, founderId: string, c: WelcomeClaim): Promise<void> {
+/** 'stopped' when the route was switched off first: nothing was sent. mayAct is asked immediately before the email goes. */
+export async function sendWelcome(
+  db: ReturnType<typeof createServiceClient>, founderId: string, c: WelcomeClaim, mayAct: () => Promise<boolean>,
+): Promise<'sent' | 'stopped'> {
+  if (!process.env.MAILTRAP_API_KEY?.trim()) throw new Error('email is not connected')
   const invite = await createInvite(db, { tenantSlug: c.tenantSlug, boundEmail: c.email, expiryDays: 14 }, founderId)
   if (!invite.ok) throw new Error('could not make the invite')
   const mail = welcomeEmail(c.businessName, invite.code)
-  const id = await sendEmail({ to: { email: c.email }, from: { email: mailtrapFromEmail(), name: 'Unite-Group' }, ...mail, categories: ['client-welcome'] })
-  if (id === null) throw new Error('email is not connected')
+  if (!(await mayAct())) return 'stopped'
+  // An error is thrown when the email was not taken. No receipt number is not an error: it was taken.
+  await sendEmail({ to: { email: c.email }, from: { email: mailtrapFromEmail(), name: 'Unite-Group' }, ...mail, categories: ['client-welcome'] })
+  return 'sent'
 }

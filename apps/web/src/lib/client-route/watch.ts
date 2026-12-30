@@ -12,27 +12,46 @@ async function must<T>(db: RpcClient, fn: string, args: Record<string, unknown> 
   return data as T
 }
 
-/** Records new paid packages, then checks that each client's monthly payment is still going through. */
-export async function readPayments(stripe: Stripe, db: RpcClient): Promise<number> {
-  const end = Date.now() + 12_000
-  const paid = await findPaidPackages(stripe)
+const said = (what: string, e: unknown) => console.error(`[client-route] ${what}:`, e instanceof Error ? e.message : e)
+
+/** Checks that each client's monthly payment is still going through, for up to `budgetMs`. One that fails does not stop
+ *  the others: it goes to the back of the line. Returns how many could not be checked. */
+export async function checkSubscriptions(stripe: Stripe, db: RpcClient, budgetMs = 5_000): Promise<number> {
+  const end = Date.now() + budgetMs
+  let failed = 0
+  while (Date.now() < end) {
+    const s = await must<{ id: string; subscription_id: string } | null>(db, 'client_route_next_subscription')
+    if (!s) break
+    try {
+      let status: string
+      try { status = (await stripe.subscriptions.retrieve(s.subscription_id, {}, STRIPE_CALL)).status } catch (e) {
+        if ((e as { code?: string }).code !== 'resource_missing') throw e
+        status = 'not found in Stripe' // recorded as such, which tells a person
+      }
+      await must(db, 'client_route_save_subscription', { p_id: s.id, p_status: status })
+    } catch (e) { failed += 1; said('subscription check', e) }
+  }
+  return failed
+}
+
+/** Records paid packages we have not recorded before, and returns how many were new. The period counts as read only when
+ *  all of it was read and every payment in it was saved, so a job that was down for a month still finds them all. */
+export async function recordPayments(stripe: Stripe, db: RpcClient, budgetMs = 7_000): Promise<{ added: number; failed: number }> {
+  const start = Date.now()
+  const { paid, complete } = await findPaidPackages(stripe, await must<number>(db, 'client_route_payments_from'), start + budgetMs)
+  const unseen = new Set(paid.length ? await must<string[]>(db, 'client_route_new_sessions', { p_sessions: paid.map((p) => p.session) }) : [])
+  let added = 0; let failed = 0
   for (const p of paid) {
-    await must(db, 'client_route_record_purchase', {
-      p_session: p.session, p_package: p.pkg.id, p_package_name: p.pkg.name, p_email: p.email, p_business: p.business,
-      p_amount: p.amount, p_livemode: p.livemode, p_ref: p.ref, p_subscription: p.subscription, p_problem: p.problem,
-    })
+    if (!unseen.has(p.session)) continue
+    try {
+      if (await must<boolean>(db, 'client_route_record_purchase', {
+        p_session: p.session, p_package: p.pkg.id, p_package_name: p.pkg.name, p_email: p.email, p_business: p.business,
+        p_amount: p.amount, p_livemode: p.livemode, p_ref: p.ref, p_subscription: p.subscription, p_problem: p.problem,
+      })) added += 1
+    } catch (e) { failed += 1; said('payment', e) }
   }
-  for (const s of await must<{ id: string; subscription_id: string }[]>(db, 'client_route_due_subscriptions')) {
-    if (Date.now() > end) break // the rest are first in line next time
-    // One that Stripe cannot find is recorded as such, which tells a person, and never hides the ones after it.
-    let status: string
-    try { status = (await stripe.subscriptions.retrieve(s.subscription_id, {}, STRIPE_CALL)).status } catch (e) {
-      if ((e as { code?: string }).code !== 'resource_missing') throw e
-      status = 'not found in Stripe'
-    }
-    await must(db, 'client_route_save_subscription', { p_id: s.id, p_status: status })
-  }
-  return paid.length
+  if (complete && failed === 0) await must(db, 'client_route_payments_read', { p_to: Math.floor(start / 1000) })
+  return { added, failed }
 }
 
 interface Alert { source: string; id: string; who: string; why: string }
@@ -52,7 +71,7 @@ export async function tellSomeone(db: RpcClient, to = leadAlertEmailTo(), send: 
       text: `${lines.join('\n')}\n\n${SITE_URL}/founder`, html: `<ul>${lines.map((l) => `<li>${escape(l)}</li>`).join('')}</ul>`,
     })
     if (id === null) return 'not_connected'
-    await must(db, 'client_route_alerts_sent', { p_ids: alerts.map((a) => a.id) })
+    await must(db, 'client_route_alerts_sent', { p_told: alerts.map(({ source, id, why }) => ({ source, id, why })) })
     return alerts.length
   } catch (e) {
     console.error('[client-route] alert:', e instanceof Error ? e.message : e)

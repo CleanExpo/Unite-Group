@@ -23,6 +23,7 @@ export interface PortalProjectsDb {
         order(column: 'created_at' | 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> }
         eq(column: 'project_id', value: string): {
           order(column: 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> }
+          eq(column: 'waiting_on', value: 'client'): { order(column: 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> } }
         }
       }
     }
@@ -53,7 +54,7 @@ export interface ProjectView {
   blockers: ProjectItem[]
   changedThisWeek: ProjectItem[]
   nextForecast: ProjectItem | null
-  /** True when the project has more than ROW_CAP items: only the newest ROW_CAP are shown, and the page says so. */
+  /** True when the project has more than ROW_CAP items: only the newest ROW_CAP and everything waiting on the client are shown, and the page says so. */
   truncated: boolean
 }
 
@@ -135,7 +136,17 @@ export async function loadProjectView(
     .order('updated_at', { ascending: false }).limit(ROW_CAP + 1)
   if (i.error || !Array.isArray(i.data)) return failed
   const truncated = i.data.length > ROW_CAP
-  const items = (i.data as ItemRow[]).slice(0, ROW_CAP)
+  // A cut list could leave out something that needs the client, and "nothing needs you" must be true. So when it is cut,
+  // everything that can need them is read on its own as well, and put first.
+  let rows = (i.data as ItemRow[]).slice(0, ROW_CAP)
+  if (truncated) {
+    const w = await db.from('portal_project_items').select(ITEM_COLUMNS).eq('tenant_slug', tenant).eq('project_id', row.id)
+      .eq('waiting_on', 'client').order('updated_at', { ascending: false }).limit(ROW_CAP)
+    if (w.error || !Array.isArray(w.data)) return failed
+    const shown = new Set(rows.map((r) => r.id))
+    rows = [...(w.data as ItemRow[]).filter((r) => !shown.has(r.id)), ...rows]
+  }
+  const items = rows
     .filter((r) => r.tenant_slug === tenant && r.project_id === row.id)
     .map((r) => toItem(r, now))
     .filter((x): x is ProjectItem => x !== null)

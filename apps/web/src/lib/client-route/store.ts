@@ -17,15 +17,17 @@ export function routeStore(db: RpcClient): RouteStore {
       p_context: to.context ?? null, p_plan: to.plan ?? null, p_problem: to.problem ?? null,
       p_failed: to.failed ?? false, p_show_plan: to.showPlan ?? false,
     }),
-    reservePlan: (c) => call<boolean>('client_route_reserve_plan', { p_id: c.id, p_lease: c.lease }),
+    reservePlan: (c) => call<'ok' | 'limit' | 'stopped'>('client_route_reserve_plan', { p_id: c.id, p_lease: c.lease }),
     autoScope: (c) => call<boolean>('client_route_auto_scope', { p_id: c.id, p_lease: c.lease }),
     claimMessage: () => call<MessageClaim | null>('client_route_claim_message'),
     saveMessage: (c, to) => call<boolean>('client_route_save_message', {
       p_id: c.id, p_lease: c.lease, p_status: to.status, p_ts: to.ts ?? null, p_wait_seconds: to.waitSeconds ?? 0, p_problem: to.problem ?? null,
+      p_maybe_sent: to.maybeSent ?? false, p_untried: to.untried ?? false,
     }),
     claimWelcome: () => call<WelcomeClaim | null>('client_route_claim_welcome'),
     saveWelcome: (c, to) => call<boolean>('client_route_save_welcome', {
-      p_id: c.id, p_lease: c.lease, p_status: to.status, p_wait_seconds: to.waitSeconds ?? 0, p_problem: to.problem ?? null,
+      p_id: c.id, p_lease: c.lease, p_status: to.status, p_wait_seconds: to.waitSeconds ?? 0, p_problem: to.problem ?? null, p_untried: to.untried ?? false,
     }),
+    mayAct: async (what, c) => (await call<boolean>('client_route_may_act', { p_what: what, p_id: c.id, p_lease: c.lease })) === true,
   }
 }

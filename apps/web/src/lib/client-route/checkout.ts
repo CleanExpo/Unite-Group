@@ -50,19 +50,21 @@ export function readPaidPackage(s: Stripe.Checkout.Session): PaidPackage | null 
   const email = s.customer_details?.email?.trim()
   const problem = !email ? 'no email address' : s.currency?.toLowerCase() !== 'aud' || String(s.amount_total) !== s.metadata?.grow_cents ? 'the amount paid is not the package price' : null
   const typed = s.custom_fields?.find((f) => f.key === 'business')?.text?.value?.replace(/\s+/g, ' ').trim()
-  return { session: s.id, pkg, email: email ?? '', business: typed || s.customer_details?.name?.trim() || 'Your business', amount: s.amount_total || 1, livemode: s.livemode, ref: referralCode(s.metadata?.grow_ref),
+  return { session: s.id, pkg, email: email ?? '', business: typed || s.customer_details?.name?.trim() || 'Your business', amount: s.amount_total ?? 0, livemode: s.livemode, ref: referralCode(s.metadata?.grow_ref),
     subscription: typeof s.subscription === 'string' ? s.subscription : s.subscription?.id ?? null, problem }
 }
 
 /** Stripe's own defaults wait 80 seconds and try three times, longer than one pass may run. */
 export const STRIPE_CALL = { timeout: 5_000, maxNetworkRetries: 0 } as const
-const LOOK_BACK_S = 7 * 24 * 60 * 60
 
-export async function findPaidPackages(stripe: Stripe, now = Date.now()): Promise<PaidPackage[]> {
+/** Every completed checkout since `from` (seconds). `complete` is false when time ran out first, so the caller does not
+ *  mark that period as read. */
+export async function findPaidPackages(stripe: Stripe, from: number, endAt = Infinity): Promise<{ paid: PaidPackage[]; complete: boolean }> {
   const paid: PaidPackage[] = []
-  for await (const s of stripe.checkout.sessions.list({ limit: 100, status: 'complete', created: { gte: Math.floor(now / 1000) - LOOK_BACK_S } }, STRIPE_CALL)) {
+  for await (const s of stripe.checkout.sessions.list({ limit: 100, status: 'complete', created: { gte: from } }, STRIPE_CALL)) {
     const r = readPaidPackage(s)
     if (r) paid.push(r)
+    if (Date.now() > endAt) return { paid, complete: false }
   }
-  return paid
+  return { paid, complete: true }
 }

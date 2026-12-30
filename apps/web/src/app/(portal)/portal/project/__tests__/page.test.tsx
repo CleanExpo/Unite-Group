@@ -29,7 +29,7 @@ function db(projects: unknown[] | null, items: unknown[] | null): PortalProjects
               const data = table === 'portal_projects' ? projects : items
               return data ? { data: data.slice(0, n), error: null } : { data: null, error: { message: 'boom' } }
             } })
-            return { order, eq: () => ({ order }) }
+            return { order, eq: () => ({ order, eq: () => ({ order }) }) }
           },
         }),
       }

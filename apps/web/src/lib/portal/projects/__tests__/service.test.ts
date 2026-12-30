@@ -31,18 +31,19 @@ function fakeDb(tables: { projects?: unknown; items?: unknown; error?: 'projects
           return {
             eq(_c, v) {
               eqs.push(`${table}:${v}`)
-              const order = () => ({ limit: async (n: number) => {
+              const order = (waitingOn?: string) => ({ limit: async (n: number) => {
                 limits.push(n)
                 const isP = table === 'portal_projects'
                 if (tables.error === (isP ? 'projects' : 'items')) return { data: null, error: { message: 'boom' } }
-                const data = ((isP ? tables.projects : tables.items) ?? []) as unknown[]
+                const all = ((isP ? tables.projects : tables.items) ?? []) as { waiting_on?: string }[]
+                const data = waitingOn ? all.filter((x) => x.waiting_on === waitingOn) : all
                 return { data: data.slice(0, n), error: null }
               } })
               return {
-                order,
+                order: () => order(),
                 eq(_c2: string, v2: string) {
                   eqs.push(`${table}:${v2}`)
-                  return { order }
+                  return { order: () => order(), eq: (_c3: string, v3: string) => ({ order: () => order(v3) }) }
                 },
               }
             },
@@ -60,10 +61,16 @@ describe('honest lists', () => {
     const { db, limits } = fakeDb({ projects: [project()], items: many })
     const r = await loadProjectView(OWNER, db, undefined, NOW)
     if (!r.ok || !r.view) throw new Error('expected a view')
-    expect(limits).toEqual([ROW_CAP, ROW_CAP + 1])
+    expect(limits).toEqual([ROW_CAP, ROW_CAP + 1, ROW_CAP])
     expect(r.view.truncated).toBe(true)
     expect(r.view.items).toHaveLength(ROW_CAP)
     expect(r.view.items[0].id).toBe('i0')
+  })
+
+  it('never says nothing needs the client because the list was cut', async () => {
+    const many = [...Array.from({ length: ROW_CAP + 5 }, (_, n) => item({ id: `i${n}`, state: 'in_development', waiting_on: 'unite' })), item({ id: 'old', state: 'awaiting_client_review', waiting_on: 'client' })]
+    const r = await loadProjectView(OWNER, fakeDb({ projects: [project()], items: many }).db, undefined, NOW)
+    expect(r.ok && r.view?.waitingOnYou.map((i) => i.id)).toEqual(['old'])
   })
 
   it('does not flag a list of exactly the cap as cut', async () => {

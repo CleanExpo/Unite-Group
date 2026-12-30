@@ -8,12 +8,15 @@ export type SendResult =
   | { kind: 'retry'; problem: string; waitSeconds: number }
   /** Slack may or may not have posted it. */
   | { kind: 'unsure'; problem: string }
-  | { kind: 'refused'; problem: string }
+  /** Not posted. posted: Slack did post it, but not where we asked. */
+  | { kind: 'refused'; problem: string; posted?: true }
+  /** The route was switched off, or this is no longer true. Nothing was posted. */
+  | { kind: 'stopped' }
 export type FindResult = { kind: 'found'; ts: string } | { kind: 'absent' } | { kind: 'unknown'; problem: string }
 
 export interface SlackPort {
-  /** The workspace the key belongs to, or null when Slack could not say. */
-  send(to: { teamId: string; channelId: string }, id: string, message: ClientMessage): Promise<SendResult>
+  /** mayPost is asked at the last moment, after the workspace check and immediately before the post. */
+  send(to: { teamId: string; channelId: string }, id: string, message: ClientMessage, mayPost: () => Promise<boolean>): Promise<SendResult>
   find(to: { teamId: string; channelId: string }, id: string, since: string): Promise<FindResult>
 }
 
@@ -49,10 +52,11 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch): SlackPo
   }
 
   return {
-    async send(to, id, message) {
+    async send(to, id, message, mayPost) {
       const team = await teamMatches(to.teamId)
       if (team === 'wrong_workspace') return { kind: 'refused', problem: team }
       if (team !== true) return { kind: 'retry', problem: team, waitSeconds: 120 }
+      if (!(await mayPost())) return { kind: 'stopped' }
       let answer
       try {
         answer = await call('chat.postMessage', {
@@ -71,7 +75,7 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch): SlackPo
       }
       const { status, retryAfter, json } = answer
       if (json?.ok === true && typeof json.ts === 'string') {
-        return json.channel === to.channelId ? { kind: 'sent', ts: json.ts } : { kind: 'refused', problem: 'posted_to_other_channel' }
+        return json.channel === to.channelId ? { kind: 'sent', ts: json.ts } : { kind: 'refused', problem: 'posted_to_other_channel', posted: true }
       }
       const error = typeof json?.error === 'string' ? json.error : `http_${status}`
       if (status === 429 || error === 'ratelimited' || error === 'rate_limited') return { kind: 'retry', problem: 'Slack is busy', waitSeconds: retryAfter }
