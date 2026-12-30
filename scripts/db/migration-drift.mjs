@@ -39,15 +39,17 @@ export function parseLedger(text) {
     let parsed;
     try {
       parsed = JSON.parse(raw);
-    } catch (e) {
-      throw new DriftInputError(`ledger JSON does not parse: ${e.message}`);
+    } catch {
+      throw new DriftInputError('ledger JSON does not parse');
     }
     for (const item of parsed) {
       if (typeof item === 'string') entries.push(splitVersionName(item));
       else if (item && typeof item === 'object') {
         const version = item.version ?? item.remote ?? null;
         if (!version) throw new DriftInputError(`ledger row has no version: ${JSON.stringify(item).slice(0, 200)}`);
-        entries.push({ version: String(version).trim(), name: item.name ?? null });
+        // A number has already lost its leading zeros, and a list is not a version, so neither is turned into text here.
+        if (typeof version !== 'string') throw new DriftInputError(`ledger row has a version that is not text: ${JSON.stringify(item).slice(0, 200)}`);
+        entries.push({ version: version.trim(), name: item.name ?? null });
       } else throw new DriftInputError(`ledger row is not readable: ${JSON.stringify(item)}`);
     }
   } else if (raw.includes('|')) {
@@ -57,6 +59,7 @@ export function parseLedger(text) {
     // assumed: the Local column lists files on disk, and reading it would compare the files to themselves.
     const cells = (line) => line.split('|').map((c) => c.trim().replace(/^`+|`+$/g, '').trim());
     let remote = -1;
+    let columns = 0;
     for (const line of raw.split('\n')) {
       if (/^[\s|+\-─│┼]*$/.test(line)) continue;
       // Inside the table every other line is a row. One without a column mark is a row that was cut off, whatever its length.
@@ -65,12 +68,16 @@ export function parseLedger(text) {
         continue;
       }
       if (remote === -1) {
-        if (/\blocal\b.*\bremote\b/i.test(line)) remote = cells(line).findIndex((c) => /^remote$/i.test(c));
+        if (/\blocal\b.*\bremote\b/i.test(line)) {
+          remote = cells(line).findIndex((c) => /^remote$/i.test(c));
+          columns = cells(line).length;
+        }
         if (remote === -1) throw new DriftInputError('ledger table has no Local | Remote header before its rows: refusing to guess which column is the database');
         continue;
       }
+      // A row with fewer columns than the header was cut off, and what is left of its version may be only the start of one.
       const version = cells(line)[remote];
-      if (version === undefined) throw new DriftInputError(`ledger table row is broken: ${line.trim().slice(0, 200)}`);
+      if (cells(line).length !== columns) throw new DriftInputError(`ledger table row is broken: ${line.trim().slice(0, 200)}`);
       if (version) entries.push({ version, name: null });
     }
   } else {
@@ -105,6 +112,8 @@ function readJson(path, what) {
   }
 }
 
+const unique = (list) => new Set(list).size === list.length;
+
 export function loadMap(path) {
   const map = readJson(path, 'the ledger map');
   if (!map || typeof map !== 'object') throw new DriftInputError('the ledger map is not an object');
@@ -115,9 +124,9 @@ export function loadMap(path) {
   const shapes = {
     prodProjectRef: text(map.prodProjectRef),
     migrationsDir: text(map.migrationsDir),
-    identitySentinels: Array.isArray(map.identitySentinels) && map.identitySentinels.length > 0 && map.identitySentinels.every(text),
-    mapped: Array.isArray(map.mapped) && map.mapped.every((m) => text(m?.file) && text(m?.ledgerVersion)),
-    held: Array.isArray(map.held) && map.held.every((h) => text(h?.file) && text(h?.kind) && text(h?.reason)),
+    identitySentinels: Array.isArray(map.identitySentinels) && map.identitySentinels.length > 0 && map.identitySentinels.every((v) => text(v) && VERSION_RE.test(v)) && unique(map.identitySentinels),
+    mapped: Array.isArray(map.mapped) && map.mapped.every((m) => text(m?.file) && text(m?.ledgerVersion) && VERSION_RE.test(m.ledgerVersion)) && unique(map.mapped.map((m) => m.file)),
+    held: Array.isArray(map.held) && map.held.every((h) => text(h?.file) && text(h?.kind) && text(h?.reason)) && unique(map.held.map((h) => h.file)),
   };
   for (const [key, ok] of Object.entries(shapes)) if (!ok) throw new DriftInputError(`ledger map has a "${key}" that cannot be read`);
   return map;
@@ -128,7 +137,14 @@ export function listMigrationFiles(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.endsWith('.sql')) continue;
     const m = FILE_RE.exec(entry.name);
-    const sql = readFileSync(join(dir, entry.name), 'utf8');
+    let sql;
+    try {
+      sql = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(join(dir, entry.name)));
+    } catch (e) {
+      // Reading it anyway would swap the bad bytes, so what is approved and released would not be what is in the file.
+      if (e instanceof TypeError) throw new DriftInputError(`migration file is not valid UTF-8 text: ${entry.name}`);
+      throw e;
+    }
     files.push(m ? { file: entry.name.slice(0, -4), version: m[1], name: m[2], valid: true, sql } : { file: entry.name.slice(0, -4), valid: false, sql });
   }
   return files.sort((a, b) => a.file.localeCompare(b.file));
@@ -400,7 +416,7 @@ export function parseApprovals(armed) {
     if (keys !== 'check,file,sha256') refuse('must hold exactly "file", "sha256" and "check"');
     if (typeof entry.file !== 'string' || !FILE_RE.test(`${entry.file}.sql`)) refuse('needs a "file" that is a migration name without .sql');
     if (typeof entry.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(entry.sha256)) refuse('needs a "sha256" that is the fingerprint --approval prints');
-    if (typeof entry.check !== 'string' || !/^\S[^\p{Cc}]{8,298}\S$/u.test(entry.check)) refuse('needs a "check" of one line, 10 to 300 characters, saying how to see that the file did its work');
+    if (typeof entry.check !== 'string' || !/^(?=\S)[^\p{Cc}\p{Zl}\p{Zp}]{10,300}(?<=\S)$/u.test(entry.check)) refuse('needs a "check" of one line, 10 to 300 characters, saying how to see that the file did its work');
     if (seen.has(entry.file)) throw new DriftInputError(`approvedFiles lists ${entry.file} more than once: the whole list is refused`);
     seen.add(entry.file);
     return { file: entry.file, sha256: entry.sha256, check: entry.check };
@@ -422,7 +438,8 @@ const placeholder = (version) => ({
  *    between the read and the push, `db push` would run the file standing for it, so that file must be one that stops;
  *  - the approved files. The only SQL in the folder that can change anything is SQL somebody approved.
  * Every approved file must be waiting to be applied. One that is already recorded, under its own version or another,
- * is refused and not skipped: "nothing to do" would read as "released".
+ * is refused and not skipped: "nothing to do" would read as "released". A file the map says was applied under another
+ * version is refused even when the history no longer holds that version: a lost row does not undo what the file did.
  */
 export function releasePlan({ files, ledger, map, approved }) {
   const drift = computeDrift({ files, ledger, map });
@@ -434,6 +451,7 @@ export function releasePlan({ files, ledger, map, approved }) {
     if (!known.has(file)) why.push(`approved file does not exist: ${file}`);
     else if (drift.applied.includes(file)) why.push(`approved file is already in the production history, take it off approvedFiles: ${file}`);
     else if (drift.mappedApplied.includes(file)) why.push(`approved file is already in the production history as ${recordedAs.get(file)}, take it off approvedFiles: ${file}`);
+    else if (recordedAs.has(file)) why.push(`approved file was applied as ${recordedAs.get(file)}, and that version is now missing from the production history, find out why before releasing anything: ${file}`);
     else if (held.has(file)) why.push(`approved file is still held in migration-ledger-map.json: ${file}`);
     else if (fingerprint(known.get(file).sql) !== sha256) why.push(`approved file has changed since it was approved: ${file}`);
   }
@@ -452,8 +470,24 @@ export const wouldPush = (text) => [...String(text).replace(ANSI_RE, '').matchAl
 export const didPush = (text) => [...String(text).replace(ANSI_RE, '').matchAll(/^\s*Applying migration (\S+)\.sql\.\.\.\s*$/gm)].map((m) => m[1]);
 
 const repeats = (list) => [...new Set(list.filter((f, i) => list.indexOf(f) !== i))];
-/** One whole line of the output, word for word. "not up to date" is not "up to date". */
-const saysLine = (text, words) => String(text).replace(ANSI_RE, '').split(/\r?\n/).some((l) => l.trim() === words);
+/** Where one whole line of the output is, word for word. "not up to date" is not "up to date". */
+const linesSaying = (text, words) => String(text).replace(ANSI_RE, '').split(/\r?\n/).flatMap((l, i) => (l.trim() === words ? [i] : []));
+const saysLine = (text, words) => linesSaying(text, words).length > 0;
+const UP_TO_DATE = 'Remote database is up to date.';
+const FINISHED = 'Finished supabase db push.';
+
+/** Why the output of a push that ended well does not read as one complete push. Null when it does. */
+function incoherent(output, expecting) {
+  const done = linesSaying(output, FINISHED);
+  const upToDate = saysLine(output, UP_TO_DATE);
+  if (!expecting) return upToDate ? null : 'there was nothing to apply, but the push output does not say that the database is up to date: it cannot be read';
+  if (upToDate && !done.length && !didPush(output).length) return 'the push found nothing to apply, although files were approved';
+  if (!done.length) return 'the push output does not say that it finished: it cannot be read';
+  const lines = String(output).replace(ANSI_RE, '').split(/\r?\n/);
+  const started = lines.flatMap((l, i) => (didPush(l).length ? [i] : []));
+  if (upToDate || done.length > 1 || started.some((i) => i > done[0])) return 'the push output contradicts itself about whether it finished: it cannot be read';
+  return null;
+}
 
 /** Before the push: the Supabase CLI's own list must be the plan, file for file. */
 export function dryRunVerdict({ plan, output }) {
@@ -464,7 +498,7 @@ export function dryRunVerdict({ plan, output }) {
     ...listed.filter((f) => !plan.apply.includes(f)).map((f) => `the dry run would apply a file nobody approved: ${f}`),
     ...repeats(listed).map((f) => `the dry run names a file more than once: ${f}`),
   ];
-  const nothing = saysLine(output, 'Remote database is up to date.');
+  const nothing = saysLine(output, UP_TO_DATE);
   if (!listed.length && !nothing) why.push('the dry run output names no file and does not say the database is up to date: it cannot be read');
   if (listed.length && nothing) why.push('the dry run output names files and also says the database is up to date: it cannot be read');
   return why;
@@ -489,18 +523,25 @@ export function releaseVerdict({ files, before, after, map, approved, output, re
   const was = new Set(before.map((e) => e.version));
   const is = new Set(after.map((e) => e.version));
   const pushed = didPush(output);
+  const stopFiles = new Set(before.map((e) => placeholder(e.version).name.slice(0, -4)));
   const recorded = plan.apply.filter((f) => is.has(f.slice(0, 14)) && pushed.includes(f));
   const ended = [];
   if (result !== 'success') {
     ended.push(`the push did not succeed (${result}): nothing is confirmed as released`);
     for (const f of recorded) ended.push(`in the history after a push that did not succeed, look at the database before relying on it: ${f}`);
-  } else if (plan.apply.length && !saysLine(output, 'Finished supabase db push.')) ended.push('the push output does not say that it finished: it cannot be read');
+  } else {
+    const unread = incoherent(output, plan.apply.length > 0);
+    if (unread) ended.push(unread);
+  }
   return [
     ...plan.why,
     ...ended,
-    ...plan.apply.filter((f) => !is.has(f.slice(0, 14))).map((f) => `approved and not recorded in the history${result === 'success' ? '' : ' (it may have run in part, look at the database)'}: ${f}`),
+    ...plan.apply.filter((f) => !is.has(f.slice(0, 14))).map((f) => `approved and not recorded in the history${result === 'success' ? '' : ' (it may have run in part or still be running, look at the database)'}: ${f}`),
     ...plan.apply.filter((f) => is.has(f.slice(0, 14)) && !pushed.includes(f)).map((f) => `in the history, but the push output does not show who put it there, look at the database: ${f}`),
-    ...pushed.filter((f) => !plan.apply.includes(f)).map((f) => `the push ran a file nobody approved: ${f}`),
+    // A line in the output says that a file was started. It does not say that any of it ran.
+    ...pushed.filter((f) => !plan.apply.includes(f)).map((f) => (stopFiles.has(f)
+      ? `the push started a stop file, which changes nothing, so the history had lost a version by then: ${f}`
+      : `the push started a file nobody approved: ${f}`)),
     ...repeats(pushed).map((f) => `the push names a file more than once: ${f}`),
     ...[...was].filter((v) => !is.has(v)).map((v) => `history version lost: ${v}`),
     ...[...is].filter((v) => !was.has(v) && !expected.has(v)).map((v) => `history version nobody approved: ${v}`),
@@ -605,13 +646,16 @@ export function compareDbLint(found, baseline) {
 
 function parseArgs(argv) {
   const args = { mode: 'report', json: false };
+  const given = new Set();
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
+    if (given.has(a)) throw new DriftInputError(`${a} is given twice`);
+    given.add(a);
     const next = () => {
       if (i + 1 >= argv.length) throw new DriftInputError(`${a} needs a value`);
       i += 1;
-      // An empty value, such as an unset variable, must not read as "option not given".
-      if (!argv[i].trim()) throw new DriftInputError(`${a} needs a value`);
+      // An empty value, such as an unset variable, must not read as "option not given". Nor may the next option be taken as one.
+      if (!argv[i].trim() || argv[i].startsWith('--')) throw new DriftInputError(`${a} needs a value`);
       return argv[i];
     };
     if (a === '--ledger') args.ledger = next();
@@ -638,6 +682,8 @@ function parseArgs(argv) {
   const jobs = { '--db-lint': args.dbLint, '--lint': args.lint, '--approval': args.approval, '--require-armed': args.requireArmed, '--identity': args.identity, '--stage': args.stage, '--dry-run': args.dryRun, '--since': args.since };
   const asked = Object.keys(jobs).filter((k) => jobs[k]);
   if (asked.length > 1) throw new DriftInputError(`${asked.join(' and ')} cannot be used together`);
+  const alone = ['--db-lint', '--lint', '--approval', '--require-armed'].find((k) => jobs[k]);
+  if (alone && args.ledger) throw new DriftInputError(`${alone} does not read a --ledger`);
   if (new Set([args.since, args.pushed, args.pushResult].map(Boolean)).size > 1) throw new DriftInputError('--since, --pushed and --push-result are needed together');
   for (const k of ['stage', 'dryRun']) if (args[k] && args.mode !== 'pre-push') throw new DriftInputError(`${k === 'stage' ? '--stage' : '--dry-run'} needs --mode pre-push`);
   if (args.since && args.mode !== 'report') throw new DriftInputError('--since needs --mode report');

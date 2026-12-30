@@ -59,7 +59,12 @@ If the push fails, the job fails, and nothing in it confirms a release. The last
 which approved versions are in the history and which are not. Not in the history does not mean that nothing ran. A cancelled run, or one that hits its time limit, may stop
 before it. In every such case read the history and look at the objects in the database before deciding what is left.
 The job log shows only the file names and the error code, because the log can be public and a database message can quote
-a row. The full message is in the Supabase dashboard, under Logs, Postgres.
+a row. When there is an error code, the database gave it, and its full message should be in the Supabase dashboard, under
+Logs, Postgres. When there is none and a file had started, the connection was lost while it ran: the database may have
+finished that file by itself, or may still be running it. Wait until `pg_stat_activity` shows no such session, then read the
+history again before deciding anything. When there is none and no file had started, the push may never have reached the
+database, so those logs may have nothing about it: check the two secrets and the Supabase status page. If neither explains it, run the same push with `--dry-run` from
+a private machine, where its full output can be read safely.
 
 ## Old history rows and held files
 
@@ -71,7 +76,7 @@ A held file has one path to production: a reviewed change that removes its entry
 `scripts/db/migration-ledger-map.json`, made after somebody has checked, read-only, what it would do to the database as
 it is today, and then the same approval as any other file, with its own result check. Recording it as applied without
 running it is not a path. `20260908020000_coaching_seed_klim_spiroski` writes a named client's data and needs its own
-yes or no before it is applied.
+yes or no before it is applied. The tests pin today's list of held files, so the same change updates those tests.
 
 ## What it refuses to do
 
@@ -130,7 +135,8 @@ The project rule is "Never modify applied migrations, always create a new migrat
   `20261024185219` (the entry in `scripts/db/migration-ledger-map.json`; the row is in
   `scripts/db/__fixtures__/prod-ledger-2026-11-23.txt`). The ledger tracks versions, not file contents, and
   `supabase db push` skips a version it has already recorded. The seed is
-  mapped to that version, so the release refuses to approve it and never puts it in the release folder. The
+  mapped to that version, so the release refuses to approve it and never puts it in the release folder, even if that history
+  row were lost. The
   old and new file differ only where no founder exists at all.
 - **The other seed.** `20260908020000_coaching_seed_klim_spiroski` got the same skip. It is not in the production
   ledger snapshot and it is held. Whether its SQL was ever run by hand is **not verified**: a manual run leaves no history

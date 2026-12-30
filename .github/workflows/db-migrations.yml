@@ -192,8 +192,16 @@ jobs:
           status=0
           supabase db push --linked --include-all --skip-vault --workdir db-release > push.txt 2>&1 || status=$?
           # This log can be public and a database message can quote a row, so only these exact words are shown.
-          grep -oE '^Applying migration [0-9]+_[a-z0-9_]+\.sql|^Finished supabase db push|SQLSTATE [0-9A-Z]{5}' push.txt || true
-          [ "$status" -eq 0 ] || echo "::error::The push did not succeed. The full message is in the Supabase dashboard: Logs, Postgres."
+          # After "At statement:" the tool repeats our own SQL, which can hold words that look like an error code.
+          sed '/^At statement:/,$d' push.txt > push-said.txt
+          grep -oE '^Applying migration [0-9]+_[a-z0-9_]+\.sql|^Finished supabase db push|\(SQLSTATE [0-9A-Z]{5}\)' push-said.txt || true
+          if [ "$status" -ne 0 ] && grep -qE '\(SQLSTATE [0-9A-Z]{5}\)' push-said.txt; then
+            echo "::error::The push did not succeed. The database gave the error code above. Its full message should be in the Supabase dashboard: Logs, Postgres."
+          elif [ "$status" -ne 0 ] && grep -q '^Applying migration ' push-said.txt; then
+            echo "::error::The push did not succeed. It lost the database after the last file above had started. That file may have run, in part or in full, and may still be running. Look at the database before trying again."
+          elif [ "$status" -ne 0 ]; then
+            echo "::error::The push did not succeed, and no error code came back from the database, so the database logs may have nothing about it. It may never have connected. Check the two secrets and the Supabase status page, and look at the history before trying again."
+          fi
           exit "$status"
 
       # Runs after a failed push too: a push can fail with some files already applied, and that is when somebody
