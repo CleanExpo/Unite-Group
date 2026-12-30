@@ -9,6 +9,10 @@ import { COMPANY_NAME, companyAbnLabel } from '@/lib/legal/company'
 import { publicPageMetadata } from '@/lib/page-metadata'
 
 import g from './grow-page.module.css'
+import { growCheckoutArmed } from '@/lib/client-route/checkout'
+
+import { BuyLink } from './buy-link'
+import { CheckoutNotice } from './checkout-notice'
 import { LeadForm } from './lead-form'
 import { LivingCardSection } from './living-card-section'
 import { liveCardOffers } from './living-card'
@@ -82,7 +86,7 @@ export default function GrowPage() {
             <SectionIntro title="Packages" lead="Prices in AUD, GST included." />
             <div className={m.packageGrid}>
               {GROW_PACKAGES.map((pkg, index) => {
-                const payLink = paymentLinkFor(pkg)
+                const payLink = growCheckoutArmed() ? `/api/grow/checkout?package=${pkg.id}` : paymentLinkFor(pkg)
                 return (
                   <article key={pkg.id} data-package={pkg.id} className={`${g.card} ${index === 1 ? g.cardFeatured : ''}`}>
                     <h3 className={g.cardTitle}>{pkg.name}</h3>
@@ -102,7 +106,7 @@ export default function GrowPage() {
                     </ul>
                     <div className={g.cardActions}>
                       {payLink ? (
-                        <a href={payLink} className={m.btnPrimary}>Start {pkg.name}</a>
+                        <BuyLink href={payLink} className={m.btnPrimary}>Start {pkg.name}</BuyLink>
                       ) : null}
                       <a href="#audit" className={m.btnSecondary}>Free audit first</a>
                     </div>
@@ -137,7 +141,8 @@ export default function GrowPage() {
               lead="We check your site speed, your Google Business Profile, and whether ChatGPT, Perplexity and Google mention your business."
             />
             <div className={g.formWrap}>
-              <LeadForm />
+              <CheckoutNotice />
+            <LeadForm />
             </div>
             <p className={g.auditLead} style={{ marginTop: '1.5rem' }}>
               {COMPANY_NAME} · {companyAbnLabel()}

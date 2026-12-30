@@ -14,7 +14,7 @@ export function isRedeemOutcome(value: unknown): value is RedeemOutcome {
 }
 
 export const REDEEM_COPY: Record<RedeemOutcome | RedeemAppOutcome, { title: string; body: string }> = {
-  redeemed: { title: "You're in", body: 'Your business portal is ready. Your plan is free, and nothing is charged.' },
+  redeemed: { title: "You're in", body: 'Your business portal is ready. Opening it cost you nothing.' },
   not_found: { title: "That code didn't work", body: 'Check it matches the code we sent you, letter for letter. Dashes and spaces do not matter.' },
   expired: { title: 'This code has expired', body: 'Codes last 14 days. Reply to the person who sent it and they will send you a new one.' },
   revoked: { title: 'This code was cancelled', body: 'It can no longer be used. Ask the person who sent it for a new one.' },

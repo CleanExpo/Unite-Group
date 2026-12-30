@@ -6,6 +6,8 @@ import { PortalWelcome } from '@/components/portal/portal-welcome'
 import { BOARD_PATH, boardDocumentFor } from '@/lib/portal/board/documents'
 import { decidePortalAccess } from '@/lib/portal/changes/access'
 import { getPortalOwner } from '@/lib/portal/owner'
+import { portalProjectsContext } from '@/lib/portal/projects/server'
+import { loadProjectView } from '@/lib/portal/projects/service'
 import { PORTAL_LOGIN_URL } from '@/lib/portal/paths'
 import { getUser } from '@/lib/supabase/server'
 import { noIndexPageMetadata } from '@/lib/page-metadata'
@@ -34,5 +36,8 @@ export default async function PortalPage() {
   if (access.kind === 'sign_in') return <NoPortalYet email={email} />
   if (access.kind === 'verify_second_factor') return <ConfirmItIsYou email={email} />
   const board = boardDocumentFor(access.owner.tenantSlug)
-  return <PortalWelcome email={email} plan={access.owner.plan} board={board ? { title: board.title, href: BOARD_PATH } : null} />
+  const { access: projectAccess, db } = await portalProjectsContext()
+  const project = await loadProjectView(projectAccess, db)
+  const now = project.ok ? project.view : 'unavailable'
+  return <PortalWelcome email={email} now={now} plan={access.owner.plan} board={board ? { title: board.title, href: BOARD_PATH } : null} />
 }

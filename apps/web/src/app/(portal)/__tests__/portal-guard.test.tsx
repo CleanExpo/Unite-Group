@@ -12,6 +12,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }))
 vi.mock('@/lib/error-reporting', () => ({ captureClientError: vi.fn() }))
 vi.mock('@/lib/supabase/server', () => ({ getUser: vi.fn(), createClient: vi.fn() }))
+vi.mock('@/lib/portal/projects/server', () => ({ portalProjectsContext: vi.fn(async () => ({ access: { kind: 'sign_in' }, db: {} })) }))
 vi.mock('@/lib/portal/owner', () => ({ getPortalOwner: vi.fn() }))
 
 import { redirect } from 'next/navigation'

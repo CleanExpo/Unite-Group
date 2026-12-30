@@ -123,6 +123,8 @@ export async function loadProjectView(
   const failed: ActionFailed = { ok: false, code: 'failed', message: 'We could not load your project. Please refresh.' }
   const p = await db.from('portal_projects').select(PROJECT_COLUMNS).eq('tenant_slug', tenant)
     .order('created_at', { ascending: true }).limit(ROW_CAP)
+  // The project tables are not in this database yet: there is no project to show, and refreshing will not help.
+  if (p.error?.code === '42P01' || p.error?.code === 'PGRST205') return { ok: true, view: null }
   if (p.error || !Array.isArray(p.data)) return failed
   const projects = (p.data as ProjectRow[]).filter((r) => r.tenant_slug === tenant)
   const row = projectSlug ? projects.find((r) => r.slug === projectSlug) : projects[0]

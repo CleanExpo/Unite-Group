@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('next/navigation', () => ({ redirect: vi.fn((url: string) => { throw new Error(`REDIRECT:${url}`) }) }))
 vi.mock('@/lib/supabase/server', () => ({ getUser: vi.fn(), createClient: vi.fn() }))
+vi.mock('@/lib/portal/projects/server', () => ({ portalProjectsContext: vi.fn(async () => ({ access: { kind: 'sign_in' }, db: {} })) }))
 vi.mock('@/lib/portal/owner', () => ({ getPortalOwner: vi.fn() }))
 
 import { getUser } from '@/lib/supabase/server'

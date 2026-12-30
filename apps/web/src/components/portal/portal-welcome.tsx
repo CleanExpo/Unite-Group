@@ -1,6 +1,9 @@
 import { ArrowRight, ClipboardList, FileSignature, LayoutTemplate, Link2, PenLine, Rocket, ShieldCheck, UserCheck, type LucideIcon } from 'lucide-react'
 
 import { NO_PASSWORD_LINE, PLAN_LABEL, PORTAL_STEPS, STATUS_LABEL, STATUS_NOTE, type PortalStep } from './portal-copy'
+import type { ProjectView } from '@/lib/portal/projects/service'
+
+import { PortalNow } from './portal-now'
 import { PortalShell } from './portal-shell'
 import s from './portal.module.css'
 
@@ -19,19 +22,26 @@ export function PortalWelcome({
   email,
   plan,
   board = null,
+  now = null,
 }: {
   email: string | null
   plan: keyof typeof PLAN_LABEL
   /** A private board page for this tenant (IAQ Magazine), shown first when there is one. */
   board?: { title: string; href: string } | null
+  /** Their live project. null: not set up yet. 'unavailable': we could not read it, and the page says so. */
+  now?: ProjectView | 'unavailable' | null
 }) {
+  const live = now !== null && now !== 'unavailable'
   return (
     <PortalShell
       kicker="Your portal"
-      title="Welcome to your portal."
-      lead="Seven steps from first hello to your new website going live. We do the heavy lifting and show you where things are up to."
+      title={live ? 'Here is where things are up to.' : 'Welcome to your portal.'}
+      lead={live ? 'What needs you is first. Everything else is with our team.' : 'Seven steps from first hello to your new website going live. We do the heavy lifting and show you where things are up to.'}
       signedInAs={email}
+      compact={live}
     >
+      {now ? <PortalNow now={now} /> : null}
+
       {board ? (
         <section className={s.section} aria-labelledby="portal-board">
           <div className={s.wrap}>
@@ -61,7 +71,7 @@ export function PortalWelcome({
         </div>
       </section>
 
-      <section className={s.section} aria-labelledby="portal-steps">
+      {live ? null : <section className={s.section} aria-labelledby="portal-steps">
         <div className={s.wrap}>
           <header className={s.sectionHead}>
             <p className={s.eyebrow}>Getting started</p>
@@ -92,7 +102,7 @@ export function PortalWelcome({
             })}
           </ol>
         </div>
-      </section>
+      </section>}
     </PortalShell>
   )
 }

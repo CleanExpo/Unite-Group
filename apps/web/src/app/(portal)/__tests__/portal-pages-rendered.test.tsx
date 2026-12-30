@@ -20,6 +20,7 @@ vi.mock('@/lib/supabase/server', () => ({
   createClient: vi.fn(async () => ({ auth: { mfa: { getAuthenticatorAssuranceLevel: aal } } })),
 }))
 vi.mock('@/lib/portal/changes/server', () => ({ portalContext: vi.fn() }))
+vi.mock('@/lib/portal/projects/server', () => ({ portalProjectsContext: vi.fn(async () => ({ access: { kind: 'sign_in' }, db: {} })) }))
 vi.mock('@/lib/portal/owner', () => ({ getPortalOwner: vi.fn() }))
 vi.mock('@/lib/portal/setup/service', () => ({ listConnections: vi.fn() }))
 vi.mock('@/lib/portal/changes/service', () => ({ listChangeRequests: vi.fn() }))
