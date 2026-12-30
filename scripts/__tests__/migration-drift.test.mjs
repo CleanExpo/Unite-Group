@@ -15,7 +15,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test, { after } from 'node:test';
@@ -34,6 +34,8 @@ import {
   listMigrationFiles,
   loadMap,
   main as cliMain,
+  releasePlan,
+  releaseVerdict,
   checkArmed,
   parseLedger,
   repairPlan,
@@ -708,6 +710,66 @@ test('a held file verified missing in production has a documented, working path 
   assert.match(plan, /remove its entry from "held" in scripts\/db\/migration-ledger-map\.json/);
 });
 
+// ── The release folder ──────────────────────────────────────────────────────
+
+test('the release folder holds the whole history and the approved files, and no held or unapproved file', () => {
+  const plan = releasePlan({ files: snapshot, ledger: todayLedger, map, approved: [MISSING[1]] });
+  assert.deepEqual(plan.why, []);
+  assert.deepEqual(plan.apply, [MISSING[1]]);
+  const names = plan.staged.map((f) => f.name);
+  assert.equal(new Set(names).size, names.length);
+  const versions = names.map((n) => n.split('_')[0]);
+  assert.deepEqual([...versions].sort(), [...todayLedger.map((e) => e.version), MISSING[1].slice(0, 14)].sort(), 'every recorded version once, plus the approved file');
+  for (const f of [MISSING[0], ...map.held.map((h) => h.file)]) {
+    assert.ok(!names.includes(`${f}.sql`), `${f} must not be in the folder`);
+    assert.ok(plan.leftOut.includes(f), `${f} must be named as left out`);
+  }
+  // a file applied under another version is in the history already, so its own file must not be offered again
+  for (const m of map.mapped) assert.ok(!names.includes(`${m.file}.sql`), m.file);
+  // a placeholder that somehow runs changes nothing and stops the push
+  const placeholder = plan.staged.find((f) => f.name === '001_already_recorded.sql');
+  assert.match(placeholder.sql, /raise exception/);
+});
+
+test('approving nothing applies nothing, and a held or missing file cannot be approved', () => {
+  assert.deepEqual(releasePlan({ files: snapshot, ledger: todayLedger, map, approved: [] }).apply, []);
+  const why = releasePlan({ files: snapshot, ledger: todayLedger, map, approved: [map.held[0].file, '20990101000000_nothing'] }).why;
+  assert.deepEqual(why, [`approved file is still held in migration-ledger-map.json: ${map.held[0].file}`, 'approved file does not exist: 20990101000000_nothing']);
+});
+
+test('after the push: the approved file was added, nothing was lost and nothing else appeared', () => {
+  const check = (after, approved = [MISSING[1]]) => releaseVerdict({ files: snapshot, before: todayLedger, after, map, approved });
+  const added = { version: MISSING[1].slice(0, 14), name: null };
+  assert.deepEqual(check([...todayLedger, added]), []);
+  assert.deepEqual(check(todayLedger), [`approved and not applied: ${MISSING[1]}`]);
+  assert.deepEqual(check([...todayLedger.slice(1), added]), [`history row lost: ${todayLedger[0].version}`]);
+  assert.deepEqual(check([...todayLedger, added, { version: '20261105040000', name: null }]), ['history row nobody approved: 20261105040000']);
+});
+
+test('the command line fills an empty release folder once, and refuses a used one', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-'));
+  try {
+    const armed = join(dir, 'armed.json');
+    const list = (approvedFiles) => writeFileSync(armed, JSON.stringify({ armed: true, projectRef: map.prodProjectRef, approvedFiles }));
+    const run = (stage, extra = []) => main(['--ledger', FIXTURE, '--mode', 'pre-push', '--armed-file', armed, '--stage', stage, ...extra], capture());
+    list([map.held[0].file]);
+    assert.equal(run(join(dir, 'a')), 1);
+    assert.throws(() => readdirSync(join(dir, 'a')), 'a refused plan writes nothing');
+    list([MISSING[1]]);
+    assert.equal(run(join(dir, 'b')), 0);
+    assert.equal(readdirSync(join(dir, 'b')).length, todayLedger.length + 1);
+    assert.throws(() => run(join(dir, 'b')), DriftInputError);
+    assert.throws(() => main(['--ledger', FIXTURE, '--stage', join(dir, 'c')], capture()), DriftInputError);
+    const after = join(dir, 'after.txt');
+    writeFileSync(after, toText([...todayLedger, { version: MISSING[1].slice(0, 14), name: null }]));
+    const report = (file) => main(['--ledger', file, '--mode', 'report', '--since', FIXTURE, '--armed-file', armed], capture());
+    assert.equal(report(after), 0);
+    assert.equal(report(FIXTURE), 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // ── The workflow ────────────────────────────────────────────────────────────
 //
 // Allow-lists, not deny-lists: the contract names the exact expressions and commands that are approved,
@@ -837,6 +899,10 @@ export function workflowProblems(source) {
     const names = Object.keys(raw.env ?? {});
     for (const n of SECRET_NAMES) if (!names.includes(n)) problems.push(`step "${raw.name}" is missing ${n}`);
   }
+  // db push applies whatever its folder holds, so it may only ever be given the filled release folder.
+  for (const i of [found.dry, found.apply]) if (i !== -1 && !/ --workdir db-release$/m.test(steps[i].run)) problems.push('db push must read the release folder, never the migrations folder');
+  if (found.plan !== -1 && !/ --stage db-release\/supabase\/migrations /.test(steps[found.plan].run)) problems.push('the plan step must fill the release folder');
+  if (found.after !== -1 && !/ --since prod-ledger\.txt$/m.test(steps[found.after].run)) problems.push('the last check must compare with the history read before the push');
   if (steps.some((st) => st.run && /--no-verify|--yes\b|--force\b/.test(st.run))) problems.push('no confirmation bypass flags');
   return problems;
 }
@@ -860,11 +926,14 @@ test('the workflow contract FAILS on planted defects (negative controls)', () =>
     'a remote push on the PR job': (t) => t.replace('supabase start --workdir apps/web', 'supabase db push --linked'),
     'a curl write on the PR job': (t) => t.replace('supabase start --workdir apps/web', 'curl -sSf https://example.invalid/write -d @apps/web/supabase/migrations/20261105040000_gates_schema.sql'),
     'an extra secret': (t) => t.replace('${{ secrets.SUPABASE_DB_PASSWORD }}', '${{ secrets.OTHER_TOKEN }}'),
-    'apply before the identity proof': (t) => t.replace('Prove this is the production database', 'Apply early').replace('node scripts/db/migration-drift.mjs --ledger prod-ledger.txt --identity apps/web/supabase/.temp/project-ref', 'supabase db push --linked --include-all'),
+    'apply before the identity proof': (t) => t.replace('Prove this is the production database', 'Apply early').replace('node scripts/db/migration-drift.mjs --ledger prod-ledger.txt --identity db-release/supabase/.temp/project-ref', 'supabase db push --linked --include-all'),
     'no arming step': (t) => t.replace('node scripts/db/migration-drift.mjs --require-armed', 'echo skipped'),
     'production on any ref': (t) => t.replace(PROD_IF, "github.event_name != 'pull_request'"),
     'production condition OR-ed with pull_request': (t) => t.replace(PROD_IF, `github.event_name == 'pull_request' || github.ref == 'refs/heads/main'`),
     'production condition inverted': (t) => t.replace("github.ref == 'refs/heads/main'", "github.ref != 'refs/heads/main'"),
+    'a push from the migrations folder': (t) => t.replace('supabase db push --linked --include-all --skip-vault --workdir db-release', 'supabase db push --linked --include-all --skip-vault --workdir apps/web'),
+    'a release folder that is not filled by the plan': (t) => t.replace(' --stage db-release/supabase/migrations', ''),
+    'a last check with nothing to compare': (t) => t.replace(' --since prod-ledger.txt', ''),
     'a force flag': (t) => t.replace('--include-all --skip-vault --workdir', '--include-all --force --skip-vault --workdir'),
   };
   for (const [label, mutate] of Object.entries(mutations)) {
@@ -911,7 +980,7 @@ test('the pull-request job must keep its lint and its empty-database replay (neg
 // name the rest: an input to an action, a value in `env`, a reordered step. So no change to the workflow
 // file passes on its own. An intended change updates this digest in the same reviewed change, next to the
 // contract it has to satisfy.
-const WORKFLOW_SHA256 = '0496b34161879a06ebf3d55944592c79f2b5e6f3fb0548cdc24142b93211b3aa';
+const WORKFLOW_SHA256 = '6835d5e289fb5a82c0c5c5a653415846ebff299b5acdb0a9cf5431fcc906edab';
 const workflowDigest = (source) => createHash('sha256').update(source).digest('hex');
 
 test('the workflow file is pinned byte for byte: no change to it passes without a reviewed change here', () => {

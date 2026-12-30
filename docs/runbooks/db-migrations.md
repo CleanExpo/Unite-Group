@@ -9,13 +9,19 @@ production drifted from `main` and nothing noticed.
 | When | What runs | Touches production? |
 | -- | -- | -- |
 | Pull request that changes `apps/web/supabase/migrations/**` | Lints file names, replays every migration on a throwaway local Supabase stack, runs the drift check on that stack | No |
-| Push to `main` that changes migrations | One job in the `production-db` environment: checks secrets, links, proves identity, shows the plan, dry run, `supabase db push --include-all`, checks drift again | Yes, after a reviewer approves |
+| Push to `main` that changes migrations | One job in the `production-db` environment: checks secrets, links, proves identity, shows the plan, fills a release folder with approved files only, dry run, `supabase db push --include-all` from that folder, then checks that only those files were added | Yes, after a reviewer approves |
 
 All comparison logic is in `scripts/db/migration-drift.mjs`. The file-to-ledger reconciliation lives in
 `scripts/db/migration-ledger-map.json`, the single owner of that fact. Tests: `scripts/__tests__/migration-drift.test.mjs`.
 
 Why a map is needed: production recorded some hand-applied migrations under different versions than their
 file names, and `supabase db push` refuses to run while the ledger holds versions that have no file.
+
+**The release folder.** `supabase db push` is never pointed at the migrations folder. The job makes a folder that
+holds one file for every version already in the production history, plus the approved files. Where a recorded version
+has no file here, a placeholder stands in. It never runs, because that version is already recorded, and it aborts if
+it ever does. So an apply needs no history row changed or removed, and a held or unapproved file cannot be applied: it
+is not in the folder. The plan names every file that was left out.
 
 ## Founder steps (once, in this order)
 
@@ -26,44 +32,47 @@ file names, and `supabase db push` refuses to run while the ledger holds version
 2. **Add the two secrets to that environment** (Environment secrets, not repository secrets):
    `SUPABASE_ACCESS_TOKEN` (Supabase dashboard, Account, Access Tokens) and `SUPABASE_DB_PASSWORD`
    (production database password). The job fails closed with a clear message if either is missing.
-3. **Run the repair plan once.** From a checkout of `main`, with the Supabase CLI logged in:
-
-   ```bash
-   supabase link --project-ref lksfwktwtmyznckodsau --workdir apps/web
-   supabase migration list --linked --workdir apps/web > prod-ledger.txt
-   scripts/db/repair-plan.sh prod-ledger.txt
-   ```
-
-   The script only prints. Review the output. All of it changes the migration history table only, never the schema.
-   - Plan step 1 records the hand-applied files under their own file versions, and plan step 2 removes the old rows they
-     replace. Each has a known replacement. Run both.
-   - Plan step 3 is a separate decision: older history rows (early numbered migrations, repair replays, backups) that
-     have no file here. `supabase db push` refuses to run while they exist and cannot skip them. Save them first
-     with the SQL shown, then run the command.
-   - Plan step 4 lists held files. For each one, check read-only whether its objects already exist in production. If
-     they do, record it as applied. If not, remove its entry from `held` in
-     `scripts/db/migration-ledger-map.json` in a reviewed change (you can do this in the same change as step 4), and the
-     workflow will then apply it. While a file is held the job refuses to run.
-     `20260908020000_coaching_seed_klim_spiroski` writes a named client's data and needs its own yes or no before
-     it is applied.
-4. **Arm the workflow.** Change `"armed"` to `true` in `scripts/db/production-apply.json`, list every file the
-   apply may run in `"approvedFiles"` (file names without `.sql`), and merge that change. The plan step refuses any
-   pending file that is not listed, so arming once never approves a migration merged later: each later migration
+3. **Arm the workflow.** Change `"armed"` to `true` in `scripts/db/production-apply.json`, list every file the
+   apply may run in `"approvedFiles"` (file names without `.sql`), and merge that change. A pending
+   file that is not listed is left out and named in the plan, so arming once never approves a migration merged later: each later migration
    needs its own reviewed change to `approvedFiles`.
    Until then the production job stops at its first check, whatever the environment settings are, because GitHub
    creates a missing environment with no reviewers and a repository-level secret of the same name would satisfy
    the secrets check. The committed switch is the human gate that does not depend on those settings.
 
-After step 4, re-run the workflow from the Actions tab (Database migrations, Run workflow, branch `main`) and
-approve the `production-db` deployment. The two files not yet in production
-(`20261105040000_gates_schema`, `20261119090000_portal_projects`) are applied then.
+After step 3, re-run the workflow from the Actions tab (Database migrations, Run workflow, branch `main`) and
+approve the `production-db` deployment. The files listed
+in `approvedFiles` are applied then, and nothing else.
+
+## Tidying the history (optional, and separate)
+
+No release waits for this. Production still records some files under other versions, 118 rows have no file here, and
+11 files are held. To make the history match the files, from a checkout of `main` with the Supabase CLI logged in:
+
+```bash
+supabase link --project-ref lksfwktwtmyznckodsau --workdir apps/web
+supabase migration list --linked --workdir apps/web > prod-ledger.txt
+scripts/db/repair-plan.sh prod-ledger.txt
+```
+
+The script only prints. Review the output. All of it changes the migration history table only, never the schema.
+- Plan step 1 records the hand-applied files under their own file versions, and plan step 2 removes the old rows they
+  replace. Each has a known replacement. Run both.
+- Plan step 3 is a separate decision: older history rows (early numbered migrations, repair replays, backups) that
+  have no file here. Save them first
+  with the SQL shown, then run the command.
+- Plan step 4 lists held files. For each one, check read-only whether its objects already exist in production. If
+  they do, record it as applied. If not, remove its entry from `held` in
+  `scripts/db/migration-ledger-map.json` in a reviewed change and list it in `approvedFiles`.
+  `20260908020000_coaching_seed_klim_spiroski` writes a named client's data and needs its own yes or no before
+  it is applied.
 
 ## What it refuses to do
 
 - Run from any ref but `main`, or while `armed` is false, or without both secrets, or against a project that is not
   `lksfwktwtmyznckodsau` with the expected migration history.
-- Run while a held file or an unrepaired ledger row would make `db push` apply or refuse something unreviewed.
-- Apply a pending file that `approvedFiles` in `scripts/db/production-apply.json` does not name.
+- Approve a held file, or a file that does not exist.
+- Apply a held file, or a pending file that `approvedFiles` in `scripts/db/production-apply.json` does not name.
 - Apply anything on a pull request.
 
 ## Known limits
@@ -88,8 +97,8 @@ approve the `production-db` deployment. The two files not yet in production
   migrations folder. The workflow file is also pinned byte for byte in that test, so any change to it fails
   until the pinned digest is updated in the same reviewed change. The same test runs in the general CI job
   (`npm run verify:readiness`), so it does not depend on the workflow it checks.
-- `supabase db push` has no per-file exclude. A file that must not be applied has to be recorded as applied
-  (repair) or fixed first.
+- `supabase db push` has no per-file exclude, which is why it is given the release folder and not the migrations folder.
+- An approved file that needs an earlier, unapproved one fails when it runs, and that file changes nothing. Approve both.
 - Project rule: validate each migration on a Supabase database branch before production. This workflow replays
   every migration on a local stack in pull requests, which is not the same thing. Branch validation stays a
   founder-gated step until the owner decides whether the local replay satisfies the rule.

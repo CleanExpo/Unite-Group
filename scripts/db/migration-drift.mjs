@@ -16,7 +16,7 @@
  *
  * Exit codes: 0 clean, 1 drift or a blocker found, 2 unreadable input or bad usage.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -400,6 +400,49 @@ export function repairPlan(drift, map, files, ledger = []) {
   return lines.join('\n');
 }
 
+/**
+ * The release folder: exactly what `supabase db push` may see for this apply.
+ *
+ * `db push` refuses to run while the database history holds a version with no file, and it would apply every file the
+ * history does not hold. So it is never pointed at the migrations folder. It gets a folder of its own, holding:
+ *  - one file for every version already in the history: the real file when there is one, else a placeholder. Neither
+ *    runs, because the history already holds that version. A placeholder aborts if it is ever run;
+ *  - the approved files that are not in the database yet. Nothing else can be applied.
+ * Held and unapproved files are left out and named, so no history row has to be changed or removed for a release.
+ */
+export function releasePlan({ files, ledger, map, approved }) {
+  const drift = computeDrift({ files, ledger, map });
+  const why = [];
+  const known = new Set(files.filter((f) => f.valid).map((f) => f.file));
+  const held = new Set(map.held.map((h) => h.file));
+  for (const f of approved) {
+    if (!known.has(f)) why.push(`approved file does not exist: ${f}`);
+    else if (held.has(f)) why.push(`approved file is still held in migration-ledger-map.json: ${f}`);
+  }
+  const ok = new Set(approved);
+  const apply = drift.unapplied.filter((f) => ok.has(f));
+  const byVersion = new Map(files.filter((f) => f.valid).map((f) => [f.version, f]));
+  const versions = [...new Set(ledger.map((e) => e.version))];
+  const staged = versions.map((v) => (byVersion.has(v)
+    ? { name: `${byVersion.get(v).file}.sql`, sql: byVersion.get(v).sql }
+    : { name: `${v}_already_recorded.sql`, sql: `-- Version ${v} is already in the production history. This placeholder must never run.\ndo $$ begin raise exception 'placeholder for ${v} must never run'; end $$;\n` }));
+  for (const f of files) if (apply.includes(f.file)) staged.push({ name: `${f.file}.sql`, sql: f.sql });
+  return { why, apply, leftOut: [...drift.unapplied.filter((f) => !ok.has(f)), ...drift.held], staged };
+}
+
+/** After an apply: the history gained the approved files and nothing else, and lost nothing. */
+export function releaseVerdict({ files, before, after, map, approved }) {
+  const { apply } = releasePlan({ files, ledger: before, map, approved });
+  const expected = new Set(apply.map((f) => f.slice(0, 14)));
+  const was = new Set(before.map((e) => e.version));
+  const is = new Set(after.map((e) => e.version));
+  return [
+    ...apply.filter((f) => !is.has(f.slice(0, 14))).map((f) => `approved and not applied: ${f}`),
+    ...[...was].filter((v) => !is.has(v)).map((v) => `history row lost: ${v}`),
+    ...[...is].filter((v) => !was.has(v) && !expected.has(v)).map((v) => `history row nobody approved: ${v}`),
+  ];
+}
+
 /** The repository arming switch: a committed file only a reviewed, human-merged change can flip. */
 export function checkArmed({ armed, map }) {
   const why = [];
@@ -512,6 +555,8 @@ function parseArgs(argv) {
     else if (a === '--dir') args.dir = next();
     else if (a === '--armed-file') args.armedFile = next();
     else if (a === '--mode') args.mode = next();
+    else if (a === '--stage') args.stage = next();
+    else if (a === '--since') args.since = next();
     else if (a === '--identity') args.identity = next();
     else if (a === '--json') args.json = true;
     else if (a === '--lint') args.lint = true;
@@ -520,6 +565,8 @@ function parseArgs(argv) {
     else throw new DriftInputError(`unknown argument ${a}`);
   }
   if (!['report', 'pre-push'].includes(args.mode)) throw new DriftInputError(`unknown mode ${args.mode}`);
+  if (args.stage && args.mode !== 'pre-push') throw new DriftInputError('--stage needs --mode pre-push');
+  if (args.since && args.mode !== 'report') throw new DriftInputError('--since needs --mode report');
   return args;
 }
 
@@ -568,10 +615,29 @@ export function main(argv, out = console) {
     return 0;
   }
   let approved = null;
-  if (args.mode === 'pre-push') {
+  if (args.mode === 'pre-push' || args.since) {
     // Fail closed: an unreadable file throws; a missing or malformed list approves nothing.
     const armed = JSON.parse(readFileSync(args.armedFile ?? join(HERE, 'production-apply.json'), 'utf8'));
     approved = Array.isArray(armed?.approvedFiles) ? armed.approvedFiles.filter((f) => typeof f === 'string') : [];
+  }
+  if (args.stage) {
+    const plan = releasePlan({ files, ledger, map, approved });
+    out.log(`history ${ledger.length} versions; ${plan.apply.length} file(s) to apply`);
+    for (const f of plan.apply) out.log(`will apply: ${f}`);
+    for (const f of plan.leftOut) out.log(`left out, not approved: ${f}`);
+    for (const w of plan.why) out.error(`RELEASE: ${w}`);
+    if (plan.why.length) return 1;
+    mkdirSync(args.stage, { recursive: true });
+    if (readdirSync(args.stage).length) throw new DriftInputError(`the release folder is not empty: ${args.stage}`);
+    for (const f of plan.staged) writeFileSync(join(args.stage, f.name), f.sql);
+    out.log('pre-push: OK');
+    return 0;
+  }
+  if (args.since) {
+    const lost = releaseVerdict({ files, before: parseLedger(readFileSync(args.since, 'utf8')), after: ledger, map, approved });
+    for (const w of lost) out.error(`RELEASE: ${w}`);
+    out.log(lost.length ? 'report: FAILED' : 'report: OK (the approved files were added, and nothing else changed)');
+    return lost.length ? 1 : 0;
   }
   const why = verdict(drift, args.mode, approved);
   if (args.json) out.log(JSON.stringify({ mode: args.mode, ok: why.length === 0, why, ...drift }, null, 2));

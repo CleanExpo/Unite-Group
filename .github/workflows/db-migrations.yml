@@ -133,33 +133,34 @@ jobs:
         with:
           version: ${{ env.SUPABASE_CLI_VERSION }}
 
-      - name: Create a Supabase config
+      # A folder of its own, never apps/web: db push applies whatever its folder holds, so it is given only the
+      # recorded history and the approved files (scripts/db/migration-drift.mjs, releasePlan).
+      - name: Create the release folder
         run: |
-          if [ ! -f apps/web/supabase/config.toml ]; then
-            supabase init --workdir apps/web
-          fi
+          mkdir -p db-release
+          supabase init --workdir db-release
 
       - name: Link to the production project
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase link --project-ref "$PROD_PROJECT_REF" --workdir apps/web
+        run: supabase link --project-ref "$PROD_PROJECT_REF" --workdir db-release
 
       - name: Read the production ledger
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase migration list --linked --workdir apps/web > prod-ledger.txt
+        run: supabase migration list --linked --workdir db-release > prod-ledger.txt
 
       # Identity before any write. No endpoint exposes the database fingerprint, so this checks the
       # linked project ref against the repo's pinned ref and the history against known sentinels.
       - name: Prove this is the production database
-        run: node scripts/db/migration-drift.mjs --ledger prod-ledger.txt --identity apps/web/supabase/.temp/project-ref
+        run: node scripts/db/migration-drift.mjs --ledger prod-ledger.txt --identity db-release/supabase/.temp/project-ref
 
-      - name: Show the plan and stop on anything unreviewed
+      - name: Show the plan and fill the release folder with approved files only
         run: |
           status=0
-          node scripts/db/migration-drift.mjs --ledger prod-ledger.txt --mode pre-push > plan.txt 2>&1 || status=$?
+          node scripts/db/migration-drift.mjs --ledger prod-ledger.txt --mode pre-push --stage db-release/supabase/migrations > plan.txt 2>&1 || status=$?
           cat plan.txt
           {
             echo "### Production migration plan"
@@ -173,18 +174,18 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked --include-all --skip-vault --dry-run --workdir apps/web
+        run: supabase db push --linked --include-all --skip-vault --dry-run --workdir db-release
 
       - name: Apply
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-        run: supabase db push --linked --include-all --skip-vault --workdir apps/web
+        run: supabase db push --linked --include-all --skip-vault --workdir db-release
 
-      - name: Drift check after the push
+      - name: Check that only the approved files were added
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
         run: |
-          supabase migration list --linked --workdir apps/web > prod-ledger-after.txt
-          node scripts/db/migration-drift.mjs --ledger prod-ledger-after.txt --mode report
+          supabase migration list --linked --workdir db-release > prod-ledger-after.txt
+          node scripts/db/migration-drift.mjs --ledger prod-ledger-after.txt --mode report --since prod-ledger.txt
