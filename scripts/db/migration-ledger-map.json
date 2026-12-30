@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_about": "Single owner of the file-to-ledger reconciliation (UNI-2757). Prod ledger versions differ from file versions because migrations were once applied by hand. Read by migration-drift.mjs and repair-plan.sh. Never edited by CI.",
+  "_about": "Single owner of the file-to-ledger reconciliation (UNI-2757). Prod ledger versions differ from file versions because migrations were once applied by hand. Read by migration-drift.mjs. Never edited by CI.",
   "prodProjectRef": "lksfwktwtmyznckodsau",
   "migrationsDir": "apps/web/supabase/migrations",
   "identitySentinels": [
@@ -151,7 +151,7 @@
     {
       "file": "20260908020000_coaching_seed_klim_spiroski",
       "kind": "data-seed",
-      "reason": "Writes a named client row. Needs its own founder yes/no. Check read-only whether the row exists in prod before choosing repair or apply."
+      "reason": "Writes a named client row. Needs its own founder yes/no. Check read-only whether the row exists in prod before deciding."
     },
     {
       "file": "20261006000000_public_agent_quota",

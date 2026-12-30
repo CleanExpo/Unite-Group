@@ -9,7 +9,7 @@ production drifted from `main` and nothing noticed.
 | When | What runs | Touches production? |
 | -- | -- | -- |
 | Pull request that changes `apps/web/supabase/migrations/**` | Lints file names, replays every migration on a throwaway local Supabase stack, runs the drift check on that stack | No |
-| Push to `main` that changes migrations | One job in the `production-db` environment: checks secrets, links, proves identity, shows the plan, fills a release folder with approved files only, dry run, checks that the dry run is the plan, `supabase db push --include-all` from that folder, then a last check: it passes only if the push succeeded and the history gained those files and nothing else | Yes, after a reviewer approves |
+| Push to `main` that changes migrations | One job in the `production-db` environment: checks secrets, links, proves identity, shows the plan, fills a release folder with approved files only, dry run, checks that the dry run is the plan, `supabase db push --include-all` from that folder, then a last check: it passes only if the push succeeded and the only new versions in the history are those files | Yes, after a reviewer approves |
 
 All comparison logic is in `scripts/db/migration-drift.mjs`. The file-to-ledger reconciliation lives in
 `scripts/db/migration-ledger-map.json`, the single owner of that fact. Tests: `scripts/__tests__/migration-drift.test.mjs`.
@@ -56,35 +56,22 @@ When the apply has finished, empty `approvedFiles` in a reviewed change. A file 
 not skipped, so a list left full stops the next run with a message naming the file.
 
 If the push fails, the job fails, and nothing in it confirms a release. The last check normally still runs and lists
-which approved versions are in the history and which are not. A cancelled run, or one that hits its time limit, may stop
+which approved versions are in the history and which are not. Not in the history does not mean that nothing ran. A cancelled run, or one that hits its time limit, may stop
 before it. In every such case read the history and look at the objects in the database before deciding what is left.
 The job log shows only the file names and the error code, because the log can be public and a database message can quote
 a row. The full message is in the Supabase dashboard, under Logs, Postgres.
 
-## Tidying the history (optional, and separate)
+## Old history rows and held files
 
-No release waits for this. As read on 30/12/2026, 118 history rows had no file here and no known
-replacement, another 27 were hand-applied files recorded under a different version, and 11 files were held (count them
-again with the commands below before relying on this). To make the history match the files, from a checkout of `main` with the Supabase CLI logged in:
+No tool here changes the production migration history, and no release needs it changed. As read on 30/12/2026, 118
+history rows had no file here and no known replacement, another 27 were hand-applied files recorded under a different
+version, and 11 files were held. The release folder is built to work with the history as it is.
 
-```bash
-supabase link --project-ref lksfwktwtmyznckodsau --workdir apps/web
-supabase migration list --linked --workdir apps/web > prod-ledger.txt
-scripts/db/repair-plan.sh prod-ledger.txt
-```
-
-The script only prints. Review the output. All of it changes the migration history table only, never the schema.
-- Plan step 1 copies the whole table and checks the copy. Do it before any other step, whichever steps you run: a
-  removed row takes the SQL it ran with it.
-- Plan step 2 records the hand-applied files under their own file versions, and plan step 3 removes the old rows they
-  replace. Run both.
-- Plan step 4 is a separate decision: older history rows (early numbered migrations, repair replays, backups) that
-  have no file here. After it, the SQL they ran exists only in the copy.
-- Plan step 5 lists held files. For each one, check read-only whether its objects already exist in production. If
-  they do, record it as applied. If not, remove its entry from `held` in
-  `scripts/db/migration-ledger-map.json` in a reviewed change and list it in `approvedFiles`.
-  `20260908020000_coaching_seed_klim_spiroski` writes a named client's data and needs its own yes or no before
-  it is applied.
+A held file has one path to production: a reviewed change that removes its entry from `held` in
+`scripts/db/migration-ledger-map.json`, made after somebody has checked, read-only, what it would do to the database as
+it is today, and then the same approval as any other file, with its own result check. Recording it as applied without
+running it is not a path. `20260908020000_coaching_seed_klim_spiroski` writes a named client's data and needs its own
+yes or no before it is applied.
 
 ## What it refuses to do
 
@@ -122,7 +109,7 @@ The script only prints. Review the output. All of it changes the migration histo
   for what it needs, approve that too, and do its result check. Do not count on a failed file having changed nothing:
   most are undone, but a file that commits part way, or uses a command that cannot be undone, such as `create index concurrently`, can leave part of its work behind. Check the database before a retry.
 - The check after a push compares how the push ended, what it said it did, and the versions in the history. It does not
-  read back the objects, and it prints each result check without running it.
+  read back the objects, it would not see a changed name or statement inside an older history row, and it prints each result check without running it.
 - Project rule: validate each migration on a Supabase database branch before production. This workflow replays
   every migration on a local stack in pull requests, which is not the same thing. Branch validation stays a
   founder-gated step until the owner decides whether the local replay satisfies the rule.
@@ -146,6 +133,6 @@ The project rule is "Never modify applied migrations, always create a new migrat
   mapped to that version, so the release refuses to approve it and never puts it in the release folder. The
   old and new file differ only where no founder exists at all.
 - **The other seed.** `20260908020000_coaching_seed_klim_spiroski` got the same skip. It is not in the production
-  ledger snapshot and it is held, so it is not an applied migration; plan step 4 above decides what happens to it.
+  ledger snapshot and it is held, so it is not an applied migration. "Old history rows and held files" above says what has to happen before it can be.
 - **The rule stands for everything else.** A later migration that needs the same treatment needs its own entry
   here, naming the file, its ledger version and why a new migration could not do the job.
