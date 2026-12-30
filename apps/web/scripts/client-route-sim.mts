@@ -49,6 +49,22 @@ const asClient = async (i: number, sql: string, args: unknown[]) => {
   } catch (e) { await c.query('rollback'); throw e } finally { c.release() }
 }
 
+/** What the client's page showed them, sent back with their reply. */
+const asking = async (id: string) => (await q('select ask_id from portal_project_items where id = $1', [id]))[0].ask_id as string | null
+const respond = (i: number, id: string, verdict: string, note: string | null, ask: string | null) => asClient(i, 'select portal_respond_to_project_item($1, $2, $3, $4)', [id, verdict, note, ask])
+/** The team asks: through the route for the named client, and from outside it for anyone else. The route must refuse anyone else. */
+const questions = new Map<string, string[]>()
+const teamAsks = async (id: string, slug: string, words: string) => {
+  const r = await rpc.rpc('client_route_ask', { p_item_id: id, p_question: words })
+  must((r.error === null) === (slug === named), `the route asked ${slug} a question while ${named} was the named client: ${r.error?.message}`)
+  if (r.error) {
+    if ((await q('select state from portal_project_items where id = $1', [id]))[0].state === 'clarification_required') await q(`select portal_team_advance_project_item($1, 'proposed')`, [id])
+    await q('update portal_project_items set decision_needed = $2 where id = $1', [id, words])
+    await q(`select portal_team_advance_project_item($1, 'clarification_required')`, [id])
+  }
+  questions.set(id, [...(questions.get(id) ?? []), words])
+}
+
 // ---- the outside world ----
 type Post = { ts: string; id: string; at: number }
 const channels = new Map<string, Post[]>()
@@ -118,6 +134,8 @@ const world = (async (input: string | URL | Request, init?: RequestInit) => {
   const j = JSON.parse(body) as { tracking_id: string; business_name: string }
   if (!askedAt.has(j.tracking_id)) askedAt.set(j.tracking_id, { who: j.business_name, at: sim })
   must([...askedAt.values()].filter((p) => p.at > sim - DAY && p.who === j.business_name).length <= 5, 'more than five plans in a day')
+  const state = (await q('select i.state, i.waiting_on from client_route_runs r join portal_project_items i on i.id = r.item_id where r.id = $1', [j.tracking_id]))[0]
+  must(state.state === 'proposed' || (state.state === 'clarification_required' && state.waiting_on === 'unite'), `Pi was asked to plan work already decided: ${state.state}`)
   if (bad(0.08)) { count.piDown!++; throw new Error('down') }
   must(h.get('x-route-signature') === sign(PI_KEY, h.get('x-route-timestamp')!, j.tracking_id, body), 'Pi got an unsigned request')
   const seen = planned.get(j.tracking_id)
@@ -197,13 +215,16 @@ const submit = async () => {
 const isOf = (ch: string) => slugs[Number(ch.slice(1))]
 /** Items the pretend team agreed, and the words they approved. Nothing else may ever be agreed. */
 const agreed = new Map<string, string | null>()
-const approve = async (id: string) => {
+const approve = async (id: string, slug: string) => {
   const run = (await q(`select id, step, status from client_route_runs where item_id = $1 order by round desc limit 1`, [id]))[0]
   if (run?.status === 'needs_person' && run.step === 'decide' && chance(0.7)) {
     const old = (await q(`select id from client_route_runs where item_id = $1 and status = 'replaced' and plan is not null limit 1`, [id]))[0]
     if (old) must((await rpc.rpc('client_route_agree', { p_run_id: old.id, p_words: 'old', p_approved_by: 'Owner' })).error !== null, 'an old plan was agreed after the client wrote again')
     const text = `We will do ${id.slice(0, 8)}.`
-    const r = await rpc.rpc('client_route_agree', { p_run_id: run.id, p_words: text, p_approved_by: 'Owner' }); must(r.error === null, `a good plan could not be agreed: ${r.error?.message}`); agreed.set(id, text)
+    const r = await rpc.rpc('client_route_agree', { p_run_id: run.id, p_words: text, p_approved_by: 'Owner' })
+    if (slug === named) must(r.error === null, `a good plan could not be agreed: ${r.error?.message}`)
+    else { must(r.error?.message === 'client_route_off', 'a plan was agreed for someone who is not the named client'); await q(`select portal_team_advance_project_item($1, 'approved_scope', 'person decided')`, [id]) }
+    agreed.set(id, slug === named ? text : null)
   } else { await q(`select portal_team_advance_project_item($1, 'approved_scope', 'person decided')`, [id]); agreed.set(id, null) }
 }
 
@@ -225,18 +246,26 @@ for (let r = 0; r < ROUNDS; r++) {
   for (const it of await q(`select id, state, tenant_slug from portal_project_items where state = 'awaiting_client_review' or state = any($1) order by random() limit ${some}`, [Object.keys(NEXT)])) {
     if (it.state === 'awaiting_client_review') {
       const i = clientOf(it.tenant_slug); let refused = ''
-      try { await asClient((i + 1) % CLIENTS, `select portal_respond_to_project_item($1, 'accept', null)`, [it.id]) } catch (e) { refused = (e as Error).message }
+      try { await respond((i + 1) % CLIENTS, it.id, 'accept', null, await asking(it.id)) } catch (e) { refused = (e as Error).message }
       must(refused === 'portal_not_found', `one client could act on another client's work: ${refused}`)
-      if (chance(0.75)) await asClient(i, `select portal_respond_to_project_item($1, 'accept', null)`, [it.id])
-      else await asClient(i, `select portal_respond_to_project_item($1, 'request_changes', 'Not quite right yet')`, [it.id])
-    } else if (it.state === 'approved_scope' && chance(0.3)) { await q(`select client_route_ask($1, 'One more thing: which page?')`, [it.id]) }
+      if (chance(0.75)) await respond(i, it.id, 'accept', null, await asking(it.id))
+      else await respond(i, it.id, 'request_changes', 'Not quite right yet', await asking(it.id))
+    } else if (it.state === 'approved_scope' && chance(0.3)) await teamAsks(it.id, it.tenant_slug, 'One more thing: which page?')
     else await q(`select portal_team_advance_project_item($1,$2,'checked','[{"proof":"sim"}]'::jsonb)`, [it.id, NEXT[it.state]])
   }
-  for (const it of await q(`select id from portal_project_items where state = 'proposed' or (state = 'clarification_required' and waiting_on = 'unite') order by random() limit ${some}`))
-    if (chance(0.5)) await approve(it.id)
-    else if (chance(0.8)) await q(`select client_route_ask($1, 'Which page do you mean?')`, [it.id])
+  for (const it of await q(`select id, tenant_slug from portal_project_items where state = 'proposed' or (state = 'clarification_required' and waiting_on = 'unite') order by random() limit ${some}`))
+    if (chance(0.5)) await approve(it.id, it.tenant_slug)
+    else if (chance(0.8)) await teamAsks(it.id, it.tenant_slug, 'Which page do you mean?')
   for (const it of await q(`select id, tenant_slug from portal_project_items where state = 'clarification_required' and waiting_on = 'client' order by random() limit ${some}`))
-    await asClient(clientOf(it.tenant_slug), `select portal_respond_to_project_item($1, 'answer', 'The contact page')`, [it.id])
+  {
+    const i = clientOf(it.tenant_slug); let ask = await asking(it.id)
+    if (chance(0.3)) { // the question is replaced while the client is typing: the old page must be refused
+      await teamAsks(it.id, it.tenant_slug, 'Sorry, which photo?'); let refused = ''
+      try { await respond(i, it.id, 'answer', 'an answer to the first question', ask) } catch (e) { refused = (e as Error).message }
+      must(refused === 'portal_out_of_date', `an answer landed on another question: ${refused}`); ask = await asking(it.id)
+    }
+    await respond(i, it.id, 'answer', 'The contact page', ask)
+  }
   if (r % 3 === 1) { // the owner throws the stop switch while everything is moving
     const moving = passes(); await wait(30)
     await q(`update client_route_control set mode = 'off'`); await wait(100); quiet.on = true
@@ -258,20 +287,22 @@ for (const [i, slug] of slugs.entries()) {
 }
 
 // ---- what must be true ----
-const owner = new Map((await q('select id, tenant_slug, item_id, status, maybe_sent, kind from client_route_messages')).map((m) => [m.id as string, m]))
+const owner = new Map((await q('select id, tenant_slug, item_id, status, went, kind from client_route_messages')).map((m) => [m.id as string, m]))
 const seenIds = new Set<string>()
 for (const [ch, posts] of channels) for (const p of posts) {
   must(!seenIds.has(p.id), 'a client was told the same thing twice'); seenIds.add(p.id)
   must(owner.get(p.id)?.tenant_slug === isOf(ch), 'a message reached the wrong client')
 }
 must(!channels.has(channelOf(PAUSED)) && !channels.has(OPEN_CHANNEL), 'a paused client or an open channel was written to')
-for (const [id, m] of owner) must((m.status === 'sent') === seenIds.has(id) || (m.status === 'needs_person' && (m.maybe_sent || !seenIds.has(id))), `a message says ${m.status} but the channel disagrees`)
+for (const [id, m] of owner) must((m.status === 'sent') === seenIds.has(id) || (m.status === 'needs_person' && (m.went !== 'no' || !seenIds.has(id))), `a message says ${m.status} but the channel disagrees`)
 const one = async (label: string, sql: string) => must((await q(sql))[0].n === 0, label)
 await one('a decided request is still waiting for a person', `select count(*)::int n from client_route_runs r join portal_project_items i on i.id = r.item_id where r.status = 'needs_person' and r.step <> 'task' and not (i.state = 'proposed' or (i.state = 'clarification_required' and i.waiting_on = 'unite'))`)
 await one('a request has two tasks', `select count(*)::int n from (select external_ref from cc_tasks group by 1 having count(*) > 1) x`)
 await one('a planned request has no task', `select count(*)::int n from client_route_runs r join portal_project_items i on i.id = r.item_id where r.plan is not null and i.cc_task_id is null`)
 await one('news about one request went out in the wrong order', `select count(*)::int n from client_route_messages a join client_route_messages b on b.item_id = a.item_id and b.seq > a.seq where a.status = 'sent' and b.status = 'sent' and split_part(a.slack_ts, '.', 1)::bigint > split_part(b.slack_ts, '.', 1)::bigint`)
 await one('an answered question is still on show', `select count(*)::int n from portal_project_items where decision_needed is not null and state <> 'clarification_required'`)
+for (const [id, words] of questions) must(JSON.stringify((await q(`select question from portal_project_item_asks where item_id = $1 and kind = 'question' order by number`, [id])).map((x) => x.question)) === JSON.stringify(words), 'a question was lost')
+await one('an answer was lost or put with another question', `select count(*)::int n from portal_project_item_events e where e.action = 'answer' and not exists (select 1 from portal_project_item_asks a where a.item_id = e.item_id and a.kind = 'question' and a.answer = e.note and a.closed_at = e.created_at)`)
 for (const i of await q(`select id, state, plain_summary, summary_is_ai_proposal from portal_project_items`)) {
   must(agreed.has(i.id) || ['proposed', 'clarification_required'].includes(i.state), 'something was agreed without a person')
   must(!i.summary_is_ai_proposal && (i.plain_summary === null || i.plain_summary === `We will do ${i.id.slice(0, 8)}.`), 'the client was shown words nobody approved')

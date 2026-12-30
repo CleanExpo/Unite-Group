@@ -150,7 +150,7 @@ function Section({ title, empty, items, respond = false }: { title: string; empt
                 From: {authorLabel(item.authorKind)} – Updated {formatAuDate(item.updatedAt)} – Expected: <Forecast item={item} />
                 {item.evidenceCount > 0 && <> – {item.evidenceCount} evidence record{item.evidenceCount === 1 ? '' : 's'}</>}
               </p>
-              {respond && <RespondControl itemId={item.id} currentState={item.state} waitingOn={item.waitingOn} actions={item.actions} />}
+              {respond && <RespondControl key={item.askId ?? item.state} itemId={item.id} askId={item.askId} currentState={item.state} waitingOn={item.waitingOn} actions={item.actions} />}
             </li>
           ))}
         </ul>

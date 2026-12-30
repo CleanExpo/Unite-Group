@@ -27,7 +27,7 @@ describe('the client route job', () => {
     expect((await call()).status).toBe(503); expect(rpc).not.toHaveBeenCalled()
   })
   it('says what is not connected, and takes no message or alert it cannot send', async () => {
-    expect(await (await call()).json()).toEqual({ mode: 'off', alerts: 'not_connected', steps: 0, sent: 0, notSent: 0, failed: 0, connected: { pi: false, slack: false, synthexClients: 0 } })
+    expect(await (await call()).json()).toEqual({ mode: 'off', alerts: 'not_connected', steps: 0, sent: 0, notSent: 0, unsure: 0, elsewhere: 0, failed: 0, connected: { pi: false, slack: false, synthexClients: 0 } })
     expect(h.order).toEqual(['client_route_claim_run'])
   })
   it('tells a person by email first, then does the work', async () => {

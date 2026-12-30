@@ -22,7 +22,7 @@ export function routeStore(db: RpcClient): RouteStore {
     claimMessage: () => call<MessageClaim | null>(db, 'client_route_claim_message'),
     saveMessage: (c, to) => call<boolean>(db, 'client_route_save_message', {
       p_id: c.id, p_lease: c.lease, p_status: to.status, p_ts: to.ts ?? null, p_wait_seconds: to.waitSeconds ?? 0, p_problem: to.problem ?? null,
-      p_maybe_sent: to.maybeSent ?? false, p_untried: to.untried ?? false,
+      p_went: to.went ?? 'no', p_untried: to.untried ?? false,
     }),
     mayAct: async (what, c) => (await call<boolean>(db, 'client_route_may_act', { p_what: what, p_id: c.id, p_lease: c.lease })) === true,
   }

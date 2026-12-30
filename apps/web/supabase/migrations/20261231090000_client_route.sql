@@ -1,6 +1,7 @@
 -- Client route: one tracked path for a client request, from the portal to Synthex and Pi-Dev-Ops, back to the portal,
 -- and out to that client's own private Slack channel.
--- Needs 20261119090000_portal_projects.sql. Additive only.
+-- Needs 20261119090000_portal_projects.sql, and changes two things there: a request carries the number of what the client
+-- is being asked right now (ask_id), and the client's own reply names that number.
 -- FOUNDER-GATED: not applied by its PR. After it is applied everything stays OFF: client_route_control.mode is 'off'.
 --
 -- * It can reach ONE named client. client_route_control.test_tenant names them. There is no "on for everyone" setting
@@ -13,11 +14,14 @@
 -- * A message is true only while its request is in the states it speaks about. The moment a request leaves them, or
 --   something newer is said, the message is superseded for good, even if the request comes back later.
 -- * One Slack channel belongs to one client, enforced by a unique key. The channel comes from the client's row only.
+-- * Every time the client is asked for something, a question or a check of finished work, that ask gets its own number and
+--   its own row, and both the question and the answer are kept. A reply to an older ask is refused, never moved to the new one.
 -- * The switch is read when work is picked up, again immediately before anything leaves this system, and again before a
---   result is saved. A call already handed to another system cannot be called back.
+--   result is saved. The two things a person does here, asking and agreeing, read it too. A call already handed to another system cannot be called back.
 -- * Nothing here can agree, release, spend, or change a website. A plan from Pi goes to a person. Only words a person has
 --   approved (client_route_agree) are shown to the client.
--- Down (manual, reviewed forward migration only): drop the trigger, the functions and the four tables below.
+-- Down (manual, reviewed forward migration only): drop the triggers, the functions, ask_id and the five tables
+-- below, and put back portal_respond_to_project_item from 20261119090000.
 
 create table if not exists public.client_route_clients (
   tenant_slug text primary key check (tenant_slug ~ '^[a-z0-9-]{1,64}$'),
@@ -84,8 +88,9 @@ create table if not exists public.client_route_messages (
   lease_until timestamptz,
   sent_channel_id text,
   slack_ts text,
-  -- We could not tell whether Slack posted it. A person is told exactly that, never "it did not go out".
-  maybe_sent boolean not null default false,
+  -- What we know when it is not 'sent': it did not go out, we cannot tell, or Slack put it in another channel. A person is
+  -- told exactly that one.
+  went text not null default 'no' check (went in ('no', 'unsure', 'elsewhere')),
   last_problem text check (last_problem is null or char_length(last_problem) <= 300),
   alert_until timestamptz,
   alerted_at timestamptz,
@@ -106,23 +111,132 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
+-- ===== what the client is being asked =====
+create table if not exists public.portal_project_item_asks (
+  id uuid primary key default gen_random_uuid(),
+  item_id uuid not null references public.portal_project_items(id) on delete restrict,
+  tenant_slug text not null,
+  number integer not null check (number >= 1),
+  kind text not null check (kind in ('question', 'review')),
+  question text,
+  verdict text check (verdict is null or verdict in ('accept', 'request_changes', 'answer')),
+  answer text,
+  asked_at timestamptz not null default now(),
+  -- Set when the client replies, and also when the team withdraws or replaces it.
+  closed_at timestamptz,
+  unique (item_id, number),
+  constraint portal_project_item_asks_question_has_words check ((kind = 'question') = (question is not null))
+);
+alter table public.portal_project_item_asks enable row level security;
+alter table public.portal_project_item_asks force row level security;
+revoke all on table public.portal_project_item_asks from public, anon, authenticated, service_role;
+grant select on table public.portal_project_item_asks to service_role;
+alter table public.portal_project_items add column if not exists ask_id uuid references public.portal_project_item_asks(id) on delete restrict;
+grant select (ask_id) on table public.portal_project_items to authenticated;
+
+-- What an item is asking the client for right now, or nothing. A question counts only when its words are there to read.
+create or replace function public.portal_project_item_asking(i public.portal_project_items)
+returns text language sql immutable set search_path = '' as $$
+  select case
+    when i.state = 'awaiting_client_review' then 'review'
+    when i.state = 'clarification_required' and i.waiting_on = 'client' and nullif(btrim(i.decision_needed), '') is not null then 'question'
+  end;
+$$;
+
+-- Done on the item itself, so it holds however the item was changed.
+create or replace function public.portal_project_item_number_ask()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare v_kind text := public.portal_project_item_asking(new);
+begin
+  new.ask_id := old.ask_id;
+  if v_kind is not distinct from public.portal_project_item_asking(old)
+     and (v_kind is distinct from 'question' or new.decision_needed = old.decision_needed) then return new; end if;
+  update public.portal_project_item_asks set closed_at = now() where id = old.ask_id and closed_at is null;
+  new.ask_id := null;
+  if v_kind is not null then
+    insert into public.portal_project_item_asks (item_id, tenant_slug, number, kind, question)
+      select new.id, new.tenant_slug, coalesce(max(a.number), 0) + 1, v_kind, case when v_kind = 'question' then new.decision_needed end
+        from public.portal_project_item_asks a where a.item_id = new.id
+      returning id into new.ask_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists portal_project_item_number_ask on public.portal_project_items;
+create trigger portal_project_item_number_ask before update on public.portal_project_items
+  for each row execute function public.portal_project_item_number_ask();
+
+-- The client's own reply, as in 20261119090000, with the number of the ask the client was looking at. A page that is out of
+-- date is refused: an answer can never land on a question, or an "accept" on work, that the client has not seen.
+drop function if exists public.portal_respond_to_project_item(uuid, text, text);
+create or replace function public.portal_respond_to_project_item(p_item_id uuid, p_verdict text, p_note text default null, p_ask_id uuid default null)
+returns text language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_tenant text := public.portal_owner_tenant_slug();
+  v_uid uuid := auth.uid();
+  v public.portal_project_items;
+  v_to text;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if v_tenant is null or v_uid is null then raise exception 'portal_not_owner'; end if;
+  if p_verdict is null or p_verdict not in ('accept', 'request_changes', 'answer')
+     or (v_note is not null and char_length(v_note) > 1000)
+     or (p_verdict in ('request_changes', 'answer') and v_note is null)
+  then raise exception 'portal_bad_input'; end if;
+  select i.* into v from public.portal_project_items as i where i.id = p_item_id and i.tenant_slug = v_tenant for update;
+  if not found then raise exception 'portal_not_found'; end if;
+  -- THE table of client actions. lib/portal/projects/state.ts clientActions() mirrors it for display only.
+  v_to := case
+    when public.portal_project_item_asking(v) = 'review' and p_verdict = 'accept' then 'client_accepted'
+    when public.portal_project_item_asking(v) = 'review' and p_verdict = 'request_changes' then 'clarification_required'
+    when public.portal_project_item_asking(v) = 'question' and p_verdict = 'answer' then 'proposed'
+  end;
+  if v_to is null then raise exception 'portal_wrong_status'; end if;
+  if v.ask_id is distinct from p_ask_id then raise exception 'portal_out_of_date'; end if;
+  update public.portal_project_item_asks set verdict = p_verdict, answer = v_note, closed_at = now() where id = v.ask_id;
+  update public.portal_project_items as i set state = v_to, waiting_on = 'unite', client_note = v_note, updated_at = now() where i.id = p_item_id;
+  insert into public.portal_project_item_events (item_id, tenant_slug, action, from_state, to_state, actor_kind, actor_id, actor_aal, note)
+    values (p_item_id, v_tenant, p_verdict, v.state, v_to, 'owner', v_uid, 'aal2', v_note);
+  return v_to;
+end $$;
+revoke all on function public.portal_respond_to_project_item(uuid, text, text, uuid) from public, anon;
+grant execute on function public.portal_respond_to_project_item(uuid, text, text, uuid) to authenticated;
+revoke all on function public.portal_project_item_asking(public.portal_project_items) from public, anon, authenticated;
+revoke all on function public.portal_project_item_number_ask() from public, anon, authenticated;
+
 -- Is this client live right now? Only ever the one named client. Used by every claim, check and save.
 create or replace function public.client_route_is_live(p_tenant text)
 returns boolean language sql stable set search_path = '' as $$
   select exists (select 1 from public.client_route_control k where k.mode = 'test' and k.test_tenant = p_tenant);
 $$;
 
--- The states a request must be in for each message to be true. The one list, used when a request moves and when a
--- message is about to go.
-create or replace function public.client_route_true_in(p_kind text)
-returns text[] language sql immutable set search_path = '' as $$
-  select case p_kind
-    when 'received' then array['proposed', 'clarification_required']
-    when 'question' then array['clarification_required']
-    when 'agreed' then array['approved_scope', 'ready_for_development', 'in_development']
-    when 'review' then array['awaiting_client_review']
-    when 'live' then array['production_verified', 'done']
-  end;
+-- The same question, asked by something a person is doing right now. It holds the switch until that is finished, so the
+-- switch cannot be thrown half way through, and one already thrown is always seen.
+create or replace function public.client_route_need_live(p_tenant text)
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  perform 1 from public.client_route_control k where k.mode = 'test' and k.test_tenant = p_tenant for share;
+  if not found then raise exception 'client_route_off'; end if;
+end $$;
+
+-- Is this request still waiting for the team to decide? If not, there is nothing left to plan or agree.
+create or replace function public.client_route_undecided(p_item_id uuid)
+returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.portal_project_items i where i.id = p_item_id
+    and (i.state = 'proposed' or (i.state = 'clarification_required' and i.waiting_on = 'unite')));
+$$;
+
+-- What must be true of a request for each message to be true. The one rule, used when a request moves and when a message
+-- is about to go.
+create or replace function public.client_route_is_true(p_kind text, i public.portal_project_items)
+returns boolean language sql immutable set search_path = '' as $$
+  select coalesce(case p_kind
+    -- It says "you do not need to do anything yet".
+    when 'received' then i.state in ('proposed', 'clarification_required') and i.waiting_on <> 'client'
+    when 'question' then i.state = 'clarification_required' and i.waiting_on = 'client' and nullif(btrim(i.decision_needed), '') is not null
+    when 'agreed' then i.state in ('approved_scope', 'ready_for_development', 'in_development')
+    when 'review' then i.state = 'awaiting_client_review'
+    when 'live' then i.state in ('production_verified', 'done')
+  end, false);
 $$;
 
 -- Every movement of a request writes one row in portal_project_item_events. That row retires what is no longer true,
@@ -150,7 +264,7 @@ begin
   end;
   if new.action <> 'link_task' then
     update public.client_route_messages m set superseded = true where m.item_id = new.item_id and not m.superseded
-      and (v_kind is not null or new.to_state <> all (public.client_route_true_in(m.kind)));
+      and (v_kind is not null or not public.client_route_is_true(m.kind, v_item));
   end if;
   if v_new_work then
     update public.client_route_runs set status = 'replaced', lease = null, lease_until = null, updated_at = now()
@@ -181,10 +295,13 @@ create trigger client_route_on_item_event after insert on public.portal_project_
 
 -- ===== what a person does =====
 -- Ask the client a question. The words are written for the client and shown in their portal, then Slack points to them.
+-- Only the named client can be asked, and only while the route is on.
 create or replace function public.client_route_ask(p_item_id uuid, p_question text)
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   if nullif(btrim(p_question), '') is null or char_length(p_question) > 1000 then raise exception 'client_route_bad_input'; end if;
+  perform 1 from public.portal_project_items i where i.id = p_item_id for update;
+  perform public.client_route_need_live((select i.tenant_slug from public.portal_project_items i where i.id = p_item_id));
   -- After "please change this" the request is already in this state, so it steps back first and the question is a new one.
   if exists (select 1 from public.portal_project_items i where i.id = p_item_id and i.state = 'clarification_required') then
     perform public.portal_team_advance_project_item(p_item_id, 'proposed');
@@ -194,7 +311,7 @@ begin
 end $$;
 
 -- Agree to the work, in words a person has approved for the client. It names the exact plan that person read: if the
--- client has written since, or someone else has decided, it is refused, so nobody agrees to a plan they have not seen.
+-- client has written since, someone else has decided, or the route is no longer on for this client, it is refused.
 create or replace function public.client_route_agree(p_run_id uuid, p_words text, p_approved_by text)
 returns void language plpgsql security definer set search_path = '' as $$
 declare v_item uuid; v public.client_route_runs;
@@ -205,7 +322,8 @@ begin
   select r.item_id into v_item from public.client_route_runs r where r.id = p_run_id;
   perform 1 from public.portal_project_items i where i.id = v_item for update;
   select r.* into v from public.client_route_runs r where r.id = p_run_id for update;
-  if not found or v.status <> 'needs_person' or v.step <> 'decide' then raise exception 'client_route_out_of_date'; end if;
+  if not found or v.status <> 'needs_person' or v.step <> 'decide' or not public.client_route_undecided(v_item) then raise exception 'client_route_out_of_date'; end if;
+  perform public.client_route_need_live(v.tenant_slug);
   update public.portal_project_items set plain_summary = btrim(p_words), summary_is_ai_proposal = false where id = v_item;
   perform public.portal_team_advance_project_item(v_item, 'approved_scope', 'Agreed by ' || btrim(p_approved_by) || ', tracking ' || p_run_id::text);
 end $$;
@@ -243,11 +361,8 @@ begin
     update public.client_route_runs set lease = null, lease_until = null, attempts = greatest(0, attempts - 1), updated_at = now() where id = p_id;
     return false;
   end if;
-  -- If a person already decided this request while the plan was being written, nobody needs to look at it again.
-  if p_status = 'needs_person' and p_step <> 'task' and not exists (select 1 from public.portal_project_items i where i.id = v.item_id
-      and (i.state = 'proposed' or (i.state = 'clarification_required' and i.waiting_on = 'unite'))) then
-    p_status := 'done';
-  end if;
+  -- If a person has already decided this request, no plan is needed and nobody needs to look at it again. Its task is kept.
+  if p_step <> 'task' and not public.client_route_undecided(v.item_id) then p_status := 'done'; end if;
   -- Steps only move forward.
   if array_position(array['task','context','plan','await_plan','decide'], p_step)
      < array_position(array['task','context','plan','await_plan','decide'], v.step) then
@@ -263,13 +378,15 @@ begin
 end $$;
 
 -- Reserve one plan from the daily allowance BEFORE Pi is asked. Repeating it for the same run costs nothing.
--- 'ok', 'limit', or 'stopped' when the route was switched off or the work was taken over: then Pi must not be asked.
+-- 'ok', 'limit', or 'stopped' when the route was switched off, the work was taken over, or the request has been decided:
+-- then Pi must not be asked.
 create or replace function public.client_route_reserve_plan(p_id uuid, p_lease uuid)
 returns text language plpgsql security definer set search_path = '' as $$
 declare v public.client_route_runs;
 begin
   select r.* into v from public.client_route_runs r where r.id = p_id for update;
-  if not found or p_lease is null or v.lease is distinct from p_lease or v.lease_until < now() or v.status <> 'active' or not public.client_route_is_live(v.tenant_slug) then return 'stopped'; end if;
+  if not found or p_lease is null or v.lease is distinct from p_lease or v.lease_until < now() or v.status <> 'active' or not public.client_route_is_live(v.tenant_slug)
+    or not public.client_route_undecided(v.item_id) then return 'stopped'; end if;
   if v.plan_requested_at is not null then return 'ok'; end if;
   perform pg_advisory_xact_lock(hashtext('client_route_plan:' || v.tenant_slug));
   if (select count(*) from public.client_route_runs r where r.tenant_slug = v.tenant_slug and r.plan_requested_at > now() - interval '1 day')
@@ -283,10 +400,7 @@ end $$;
 create or replace function public.client_route_still_true(m public.client_route_messages)
 returns boolean language sql stable security definer set search_path = '' as $$
   select not m.superseded and m.created_at > now() - interval '3 days' and exists (
-    select 1 from public.portal_project_items i where i.id = m.item_id and i.state = any (public.client_route_true_in(m.kind))
-      and (m.kind <> 'question' or (i.waiting_on = 'client' and nullif(btrim(i.decision_needed), '') is not null))
-      -- "You do not need to do anything yet" must be true.
-      and (m.kind <> 'received' or i.waiting_on <> 'client'));
+    select 1 from public.portal_project_items i where i.id = m.item_id and public.client_route_is_true(m.kind, i));
 $$;
 
 -- Is there room in today's allowance for this message? One that may already be in the channel counts against the others.
@@ -294,7 +408,7 @@ create or replace function public.client_route_has_room(m public.client_route_me
 returns boolean language sql stable security definer set search_path = '' as $$
   select (select count(*) from public.client_route_messages o where o.tenant_slug = m.tenant_slug and o.id <> m.id
       and (o.status in ('sending', 'unsure') or (o.status = 'sent' and o.sent_at > now() - interval '1 day')
-        or (o.status = 'needs_person' and o.maybe_sent and o.next_attempt_at > now() - interval '1 day')))
+        or (o.status = 'needs_person' and o.went <> 'no' and o.next_attempt_at > now() - interval '1 day')))
     < (select k.max_messages_per_day from public.client_route_control k);
 $$;
 
@@ -340,12 +454,12 @@ end $$;
 
 -- A late result is still taken while nobody else has picked the message up: it is the truth about what Slack was given.
 create or replace function public.client_route_save_message(p_id uuid, p_lease uuid, p_status text, p_ts text, p_wait_seconds integer, p_problem text,
-  p_maybe_sent boolean default false, p_untried boolean default false)
+  p_went text default 'no', p_untried boolean default false)
 returns boolean language plpgsql security definer set search_path = '' as $$
 begin
   if p_status not in ('sent', 'pending', 'unsure', 'needs_person', 'cancelled') then raise exception 'client_route_bad_input'; end if;
   update public.client_route_messages set status = p_status, slack_ts = p_ts, lease = null, lease_until = null, alerted_at = null, alert_until = null,
-    maybe_sent = p_maybe_sent, attempts = case when p_untried then greatest(0, attempts - 1) else attempts end,
+    went = p_went, attempts = case when p_untried then greatest(0, attempts - 1) else attempts end,
     -- Not posted for certain: forget the channel, so a corrected channel is used next time.
     sent_channel_id = case when p_status in ('pending', 'cancelled') then null else sent_channel_id end,
     sent_at = case when p_status = 'sent' then now() end,
@@ -356,12 +470,16 @@ end $$;
 
 -- The last question before anything leaves this system: is this still ours to do, is the route still on for this client,
 -- is it still true, and is there still room? Asked immediately before every task, Synthex and Slack call. (Pi: reserve_plan.)
+-- 'look' is for reading the channel to see whether a lost post is there: that is right even when the words are no longer true.
 create or replace function public.client_route_may_act(p_what text, p_id uuid, p_lease uuid)
 returns boolean language plpgsql stable security definer set search_path = '' as $$
 begin
   if p_what = 'run' then
     return exists (select 1 from public.client_route_runs r where r.id = p_id and r.lease = p_lease and r.lease_until > now()
-      and r.status = 'active' and public.client_route_is_live(r.tenant_slug));
+      and r.status = 'active' and public.client_route_is_live(r.tenant_slug) and (r.step = 'task' or public.client_route_undecided(r.item_id)));
+  elsif p_what = 'look' then
+    return exists (select 1 from public.client_route_messages m join public.client_route_clients c on c.tenant_slug = m.tenant_slug
+      where m.id = p_id and m.lease = p_lease and m.lease_until > now() and m.status = 'sending' and public.client_route_is_live(m.tenant_slug) and not c.slack_paused);
   elsif p_what = 'message' then
     return exists (select 1 from public.client_route_messages m join public.client_route_clients c on c.tenant_slug = m.tenant_slug
       where m.id = p_id and m.lease = p_lease and m.lease_until > now() and m.status = 'sending' and public.client_route_is_live(m.tenant_slug)
@@ -387,7 +505,8 @@ begin
       and (m.alert_until is null or m.alert_until < now()) order by m.created_at limit 25 for update skip locked),
     taken as (update public.client_route_messages m set alert_until = v_until from due where m.id = due.id returning m.*)
   select jsonb_agg(jsonb_build_object('source', 'message', 'id', t.id, 'until', t.alert_until, 'who', c.business_name,
-      'why', case when t.maybe_sent then 'A Slack message may or may not have gone out. Please look in their channel: ' else 'A Slack message did not go out: ' end
+      'why', case t.went when 'unsure' then 'A Slack message may or may not have gone out. Please look in their channel: '
+        when 'elsewhere' then 'A Slack message was posted in the WRONG channel. Please find it and delete it: ' else 'A Slack message did not go out: ' end
         || coalesce(t.last_problem, 'unknown')) order by t.created_at)
     into v_messages from taken t join public.client_route_clients c on c.tenant_slug = t.tenant_slug;
   return coalesce(v_runs, '[]'::jsonb) || coalesce(v_messages, '[]'::jsonb);

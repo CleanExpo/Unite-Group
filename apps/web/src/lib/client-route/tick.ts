@@ -30,9 +30,9 @@ export interface RouteStore {
   reservePlan(c: RunClaim): Promise<'ok' | 'limit' | 'stopped'>
   claimMessage(): Promise<MessageClaim | null>
   saveMessage(c: MessageClaim, to: { status: 'sent' | 'pending' | 'unsure' | 'needs_person' | 'cancelled'; ts?: string; waitSeconds?: number; problem?: string
-    /** We cannot tell whether it was posted. */ maybeSent?: boolean; /** Stopped before trying, so it is not a used try. */ untried?: boolean }): Promise<boolean>
-  /** Asked immediately before every outside call: still ours, still switched on, still true, still room. */
-  mayAct(what: 'run' | 'message', c: { id: string; lease: string }): Promise<boolean>
+    /** When it is not 'sent': we cannot tell, or Slack put it in another channel. Left out: it did not go out. */ went?: 'unsure' | 'elsewhere'; /** Stopped before trying, so it is not a used try. */ untried?: boolean }): Promise<boolean>
+  /** Asked immediately before every outside call: still ours, still switched on, still true, still room. 'look': may the channel be read. */
+  mayAct(what: 'run' | 'message' | 'look', c: { id: string; lease: string }): Promise<boolean>
 }
 
 export interface RouteDeps {
@@ -103,35 +103,42 @@ export async function runOnce(d: RouteDeps): Promise<'moved' | 'waiting' | 'stop
   }
 }
 
+export type MessageResult = 'sent' | 'not_sent' | 'unsure' | 'elsewhere'
+
 /** One message. 'sent' only when Slack has confirmed it is in the client's channel. */
-export async function messageOnce(d: RouteDeps): Promise<'sent' | 'not_sent' | null> {
+export async function messageOnce(d: RouteDeps): Promise<MessageResult | null> {
   if (!d.slack) return null
   const c = await d.store.claimMessage()
   if (!c) return null
   const to = { teamId: c.teamId, channelId: c.channelId }
   const spent = c.attempts >= MAX_TRIES
-  const save = async (o: Parameters<RouteStore['saveMessage']>[1]) => { await d.store.saveMessage(c, o); return o.status === 'sent' ? 'sent' as const : 'not_sent' as const }
+  const save = async (o: Parameters<RouteStore['saveMessage']>[1]) => { await d.store.saveMessage(c, o); return o.status === 'sent' ? 'sent' as const : o.went ?? 'not_sent' as const }
   if (c.checkFirst) {
+    if (!(await d.store.mayAct('look', c))) return save({ status: 'unsure', waitSeconds: 60, problem: 'stopped before looking', went: 'unsure', untried: true })
     const seen = await d.slack.find(to, c.id, c.since)
     if (seen.kind === 'found') return save({ status: 'sent', ts: seen.ts })
     // Still not known: never guess by posting again.
-    if (seen.kind === 'unknown') return save({ status: spent ? 'needs_person' : 'unsure', waitSeconds: backoff(c.attempts), problem: seen.problem, maybeSent: true })
+    if (seen.kind === 'unknown') return save({ status: spent ? 'needs_person' : 'unsure', waitSeconds: backoff(c.attempts), problem: seen.problem, went: 'unsure' })
     if (c.old) return save({ status: 'cancelled', problem: 'checked: not posted, and no longer needed' })
     // Lost every time, and each time the channel was read to be sure: stop trying.
     if (c.attempts > MAX_TRIES) return save({ status: 'needs_person', problem: 'Slack never confirmed it, and it is not in the channel' })
-    if (c.moved) return save({ status: 'pending', problem: 'checked: not posted in the old channel' })
+    if (c.moved) return save({ status: spent ? 'needs_person' : 'pending', problem: 'checked: not posted in the old channel' })
   }
+  // However it got here, it is never tried more often than this.
+  if (c.attempts > MAX_TRIES) return save({ status: 'needs_person', problem: 'tried as often as allowed' })
   const sent = await d.slack.send(to, c.id, clientMessage({ ...c, siteUrl: d.siteUrl }), () => d.store.mayAct('message', c))
   switch (sent.kind) {
     case 'sent': return save({ status: 'sent', ts: sent.ts })
     case 'stopped': return save({ status: 'pending', waitSeconds: 60, problem: 'stopped before posting', untried: true })
-    case 'unsure': return save({ status: 'unsure', waitSeconds: 60, problem: sent.problem, maybeSent: true })
+    case 'unsure': return save({ status: 'unsure', waitSeconds: 60, problem: sent.problem, went: 'unsure' })
     case 'retry': return save({ status: spent ? 'needs_person' : 'pending', waitSeconds: Math.max(sent.waitSeconds, backoff(c.attempts)), problem: sent.problem })
-    case 'refused': return save({ status: 'needs_person', problem: sent.problem, maybeSent: sent.posted === true })
+    case 'refused': return save({ status: 'needs_person', problem: sent.problem })
+    case 'elsewhere': return save({ status: 'needs_person', problem: sent.problem, went: 'elsewhere' })
   }
 }
 
-export interface TickResult { steps: number; sent: number; notSent: number; failed: number }
+/** Each message is counted once, as exactly what is known about it. */
+export interface TickResult { steps: number; sent: number; notSent: number; unsure: number; elsewhere: number; failed: number }
 
 /**
  * Work until there is nothing due or the time is up. Requests and messages each get at least one turn in every pass, and
@@ -139,14 +146,14 @@ export interface TickResult { steps: number; sent: number; notSent: number; fail
  */
 export async function tick(d: RouteDeps, budgetMs = 40_000): Promise<TickResult> {
   const now = d.now ?? Date.now
-  const count: TickResult = { steps: 0, sent: 0, notSent: 0, failed: 0 }
+  const count: TickResult = { steps: 0, sent: 0, notSent: 0, unsure: 0, elsewhere: 0, failed: 0 }
   const drain = async <T extends string>(once: (d: RouteDeps) => Promise<T | null>, add: (r: T) => void) => {
     const start = now()
     try {
       do { const r = await once(d); if (r === null) return; add(r) } while (now() - start < budgetMs / 2)
     } catch (e) { count.failed += 1; console.error('[client-route] pass:', reason(e)) }
   }
-  await drain(messageOnce, (r) => { count[r === 'sent' ? 'sent' : 'notSent'] += 1 })
+  await drain(messageOnce, (r) => { count[r === 'not_sent' ? 'notSent' : r] += 1 })
   await drain(runOnce, (r) => { if (r === 'failed') count.failed += 1; else count.steps += 1 })
   return count
 }

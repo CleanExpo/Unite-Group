@@ -10,10 +10,10 @@ import s from './project.module.css'
 /**
  * The client's controls for one item. Which controls appear comes only from clientActions() (passed in as
  * `actions`), the same rule that puts the item under "Needs your decision". Accepting confirms the requirement
- * is met; it is not release approval. Answering replies to a question the team asked.
+ * is met; it is not release approval. askId is the number of the ask on this screen: a reply to an older one is refused. Answering replies to a question the team asked.
  */
-export function RespondControl({ itemId, currentState, waitingOn, actions }: {
-  itemId: string; currentState: string; waitingOn: string; actions: readonly ClientVerdict[]
+export function RespondControl({ itemId, currentState, waitingOn, askId, actions }: {
+  itemId: string; askId: string | null; currentState: string; waitingOn: string; actions: readonly ClientVerdict[]
 }) {
   const id = useId()
   const [writing, setWriting] = useState(false)
@@ -22,7 +22,7 @@ export function RespondControl({ itemId, currentState, waitingOn, actions }: {
   const [pending, start] = useTransition()
 
   const send = (verdict: ClientVerdict) =>
-    start(async () => setState(await respondToItemAction({ itemId, verdict, note, currentState, waitingOn })))
+    start(async () => setState(await respondToItemAction({ itemId, verdict, note, currentState, waitingOn, askId })))
 
   if (actions.length === 0) return null
   if (state?.ok) return <p role="status" className={s.ok}>{state.message}</p>

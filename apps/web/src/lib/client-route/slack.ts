@@ -8,8 +8,10 @@ export type SendResult =
   | { kind: 'retry'; problem: string; waitSeconds: number }
   /** Slack may or may not have posted it. */
   | { kind: 'unsure'; problem: string }
-  /** Not posted. posted: Slack did post it, but not where we asked. */
-  | { kind: 'refused'; problem: string; posted?: true }
+  /** Not posted. */
+  | { kind: 'refused'; problem: string }
+  /** Slack says it did post it, but not where we asked. */
+  | { kind: 'elsewhere'; problem: string }
   /** The route was switched off, or this is no longer true. Nothing was posted. */
   | { kind: 'stopped' }
 export type FindResult = { kind: 'found'; ts: string } | { kind: 'absent' } | { kind: 'unknown'; problem: string }
@@ -96,7 +98,7 @@ export function slackPort(token: string, fetcher: typeof fetch = fetch, now: () 
       }
       const { status, retryAfter, json } = answer
       if (json?.ok === true && typeof json.ts === 'string') {
-        return json.channel === to.channelId ? { kind: 'sent', ts: json.ts } : { kind: 'refused', problem: 'posted_to_other_channel', posted: true }
+        return json.channel === to.channelId ? { kind: 'sent', ts: json.ts } : { kind: 'elsewhere', problem: `Slack put it in ${typeof json.channel === 'string' && /^[A-Z0-9]{5,30}$/.test(json.channel) ? json.channel : 'a channel it did not name'}` }
       }
       const error = typeof json?.error === 'string' ? json.error : `http_${status}`
       if (status === 429 || error === 'ratelimited' || error === 'rate_limited') return { kind: 'retry', problem: 'Slack is busy', waitSeconds: retryAfter }

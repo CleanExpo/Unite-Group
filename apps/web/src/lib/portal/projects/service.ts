@@ -20,7 +20,7 @@ export interface PortalProjectsDb {
   from(table: 'portal_projects' | 'portal_project_items'): {
     select(columns: string): {
       eq(column: 'tenant_slug', value: string): {
-        order(column: 'created_at' | 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> }
+        gt(column: 'id', value: string): { order(column: 'id', options: { ascending: boolean }): { limit(n: number): Result<unknown> } }
         eq(column: 'project_id' | 'waiting_on', value: string): {
           order(column: 'updated_at', options: { ascending: boolean }): { limit(n: number): Result<unknown> }
           gt(column: 'id', value: string): { order(column: 'id', options: { ascending: boolean }): { limit(n: number): Result<unknown> } }
@@ -44,7 +44,9 @@ export interface ProjectItem {
   id: string; projectId: string; kind: ItemKind; title: string; clientText: string | null; plainSummary: string | null
   summaryIsAiProposal: boolean; state: ItemState; group: StateGroup; waitingOn: WaitingOn; actions: readonly ClientVerdict[]
   authorKind: AuthorKind; source: string; evidenceCount: number; blockerReason: string | null
-  decisionNeeded: string | null; clientNote: string | null; forecast: ForecastView; createdAt: string; updatedAt: string
+  decisionNeeded: string | null; clientNote: string | null; forecast: ForecastView;
+  /** The number of what the client is being asked right now. It goes back with the reply, so a reply never lands on a newer ask. */
+  askId: string | null; createdAt: string; updatedAt: string
 }
 
 export interface ProjectView {
@@ -60,10 +62,10 @@ export interface ProjectView {
   otherProjects: { slug: string; name: string; waiting: number }[]
 }
 
-const PROJECT_COLUMNS = 'id, tenant_slug, slug, name, objective, health, health_reason, production_hold, hold_reason, current_milestone, updated_at'
+const PROJECT_COLUMNS = 'id, tenant_slug, slug, name, objective, health, health_reason, production_hold, hold_reason, current_milestone, created_at, updated_at'
 const ITEM_COLUMNS = 'id, project_id, tenant_slug, kind, title, client_text, plain_summary, summary_is_ai_proposal, state, waiting_on, '
   + 'source, author_kind, evidence_count, blocker_reason, decision_needed, client_note, forecast_window, forecast_confidence, '
-  + 'forecast_basis, forecast_updated_at, created_at, updated_at'
+  + 'forecast_basis, forecast_updated_at, ask_id, created_at, updated_at'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const KEY_RE = /^[A-Za-z0-9_-]{8,64}$/
 const SLUG_RE = /^[a-z0-9-]{1,64}$/
@@ -72,21 +74,21 @@ const AUTHORS: readonly AuthorKind[] = ['client_human', 'client_bot', 'staff', '
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 /** Below PostgREST's default max-rows (1000), so our own cap, not the server's, decides when a list is incomplete. */
 export const ROW_CAP = 500
-/** Everything waiting on the client is read page by page to the end. This many pages (10,000 items) means something is
- *  wrong, and the page then says it could not load, never a smaller number. */
-const MAX_WAITING_PAGES = 20
+/** Projects, and everything waiting on the client, are read page by page to the end. This many pages (10,000 rows) means
+ *  something is wrong, and the page then says it could not load, never a smaller number. */
+const MAX_PAGES = 20
 const FIRST_ID = '00000000-0000-0000-0000-000000000000'
 
 type ProjectRow = {
   id: string; tenant_slug: string; slug: string; name: string; objective: string | null; health: string
-  health_reason: string | null; production_hold: boolean; hold_reason: string | null; current_milestone: string | null; updated_at: string
+  health_reason: string | null; production_hold: boolean; hold_reason: string | null; current_milestone: string | null; created_at: string; updated_at: string
 }
 type ItemRow = {
   id: string; project_id: string; tenant_slug: string; kind: string; title: string; client_text: string | null
   plain_summary: string | null; summary_is_ai_proposal: boolean; state: string; waiting_on: string; source: string
   author_kind: string; evidence_count: number | null; blocker_reason: string | null; decision_needed: string | null
   client_note: string | null; forecast_window: string | null; forecast_confidence: string | null; forecast_basis: string | null
-  forecast_updated_at: string | null; created_at: string; updated_at: string
+  forecast_updated_at: string | null; ask_id: string | null; created_at: string; updated_at: string
 }
 
 function toProject(row: ProjectRow): ProjectSummary {
@@ -102,36 +104,38 @@ function toProject(row: ProjectRow): ProjectSummary {
 function toItem(row: ItemRow, now: Date): ProjectItem | null {
   if (!isItemState(row.state) || !isItemKind(row.kind) || !AUTHORS.includes(row.author_kind as AuthorKind)) return null
   const waitingOn = (['client', 'unite', 'third_party', 'none'] as const).find((w) => w === row.waiting_on) ?? 'unite'
+  const hasQuestion = Boolean(row.decision_needed?.trim())
   const confidence = row.forecast_confidence === 'low' || row.forecast_confidence === 'medium' || row.forecast_confidence === 'high'
     ? row.forecast_confidence : null
   return {
     id: row.id, projectId: row.project_id, kind: row.kind, title: row.title, clientText: row.client_text,
     plainSummary: row.plain_summary, summaryIsAiProposal: row.summary_is_ai_proposal === true, state: row.state,
-    group: stateGroup(row.state, waitingOn),
+    group: stateGroup(row.state, waitingOn, hasQuestion),
     waitingOn,
-    actions: clientActions(row.state, waitingOn),
+    actions: clientActions(row.state, waitingOn, hasQuestion),
     authorKind: row.author_kind as AuthorKind, source: row.source,
     evidenceCount: typeof row.evidence_count === 'number' ? row.evidence_count : 0, blockerReason: row.blocker_reason,
-    decisionNeeded: row.decision_needed, clientNote: row.client_note,
+    decisionNeeded: row.decision_needed, clientNote: row.client_note, askId: row.ask_id ?? null,
     forecast: forecastView({ window: row.forecast_window, basis: row.forecast_basis, confidence, updatedAt: row.forecast_updated_at }, now),
     createdAt: row.created_at, updatedAt: row.updated_at,
   }
 }
 
-/** Everything this client has been asked for, in every project, or null when it could not all be read. */
-async function readWaiting(db: PortalProjectsDb, tenant: string): Promise<ItemRow[] | null> {
-  const all: ItemRow[] = []
+type Page = { gt(column: 'id', value: string): { order(column: 'id', options: { ascending: boolean }): { limit(n: number): Result<unknown> } } }
+
+/** Every row, page by page to the end, or the reason it could not all be read. Never a part of the list. */
+async function readAll<T extends { id: string; tenant_slug: string }>(query: () => Page, tenant: string): Promise<{ rows: T[] } | { rows: null; code?: string }> {
+  const all: T[] = []
   let after = FIRST_ID
-  for (let page = 0; page < MAX_WAITING_PAGES; page++) {
-    const r = await db.from('portal_project_items').select(ITEM_COLUMNS).eq('tenant_slug', tenant).eq('waiting_on', 'client')
-      .gt('id', after).order('id', { ascending: true }).limit(ROW_CAP)
-    if (r.error || !Array.isArray(r.data)) return null
-    const rows = r.data as ItemRow[]
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const r = await query().gt('id', after).order('id', { ascending: true }).limit(ROW_CAP)
+    if (r.error || !Array.isArray(r.data)) return { rows: null, code: r.error?.code }
+    const rows = r.data as T[]
     all.push(...rows)
-    if (rows.length < ROW_CAP) return all.filter((x) => x.tenant_slug === tenant)
+    if (rows.length < ROW_CAP) return { rows: all.filter((x) => x.tenant_slug === tenant) }
     after = rows[rows.length - 1]!.id
   }
-  return null
+  return { rows: null }
 }
 
 /** One row per item, the newest version of each. The later read wins a tie. */
@@ -154,25 +158,26 @@ export async function loadProjectView(
   if (access.kind !== 'ok') return deniedResult(access)
   const tenant = access.owner.tenantSlug
   const failed: ActionFailed = { ok: false, code: 'failed', message: 'We could not load your project. Please refresh.' }
-  const p = await db.from('portal_projects').select(PROJECT_COLUMNS).eq('tenant_slug', tenant)
-    .order('created_at', { ascending: true }).limit(ROW_CAP)
+  const p = await readAll<ProjectRow>(() => db.from('portal_projects').select(PROJECT_COLUMNS).eq('tenant_slug', tenant), tenant)
   // The project tables are not in this database yet: there is no project to show, and refreshing will not help.
-  if (p.error?.code === '42P01' || p.error?.code === 'PGRST205') return { ok: true, view: null }
-  if (p.error || !Array.isArray(p.data)) return failed
-  const projects = (p.data as ProjectRow[]).filter((r) => r.tenant_slug === tenant)
+  if (!p.rows) return p.code === '42P01' || p.code === 'PGRST205' ? { ok: true, view: null } : failed
+  const oldestFirst = (x: ProjectRow, y: ProjectRow) => (x.created_at < y.created_at ? -1 : x.created_at > y.created_at ? 1 : 0)
+  const projects = p.rows.sort(oldestFirst)
   const row = projectSlug ? projects.find((r) => r.slug === projectSlug) : projects[0]
   if (!row) return { ok: true, view: null }
+  // "Nothing needs you" must be true, so everything that can need them is read on its own, to the end. It is read BEFORE the
+  // list below: anything asked or finished between the two reads was just updated, so it is at the top of the second one,
+  // and the newer version is shown.
+  const w = await readAll<ItemRow>(() => db.from('portal_project_items').select(ITEM_COLUMNS).eq('tenant_slug', tenant).eq('waiting_on', 'client'), tenant)
+  if (!w.rows) return failed
+  const waiting = w.rows
   // Fetch one more than we show. If it arrives, the list is cut, and the page says "older items not shown".
   // Never fail on size and never present a cut list as complete.
   const i = await db.from('portal_project_items').select(ITEM_COLUMNS).eq('tenant_slug', tenant).eq('project_id', row.id)
     .order('updated_at', { ascending: false }).limit(ROW_CAP + 1)
   if (i.error || !Array.isArray(i.data)) return failed
   const truncated = i.data.length > ROW_CAP
-  // "Nothing needs you" must be true, so everything that can need them is always read on its own, to the end, after the
-  // list above. A question asked between the two reads is then in the second one, and the newer version is shown.
-  const waiting = await readWaiting(db, tenant)
-  if (!waiting) return failed
-  const items = newestOfEach((i.data as ItemRow[]).slice(0, ROW_CAP), waiting.filter((r) => r.project_id === row.id))
+  const items = newestOfEach(waiting.filter((r) => r.project_id === row.id), (i.data as ItemRow[]).slice(0, ROW_CAP))
     .filter((r) => r.tenant_slug === tenant && r.project_id === row.id)
     .map((r) => toItem(r, now))
     .filter((x): x is ProjectItem => x !== null)
@@ -210,7 +215,7 @@ export async function submitProjectRequest(
 }
 
 export async function respondToProjectItem(
-  access: PortalAccess, db: PortalProjectsDb, input: { itemId: unknown; verdict: unknown; note: unknown; currentState: unknown; waitingOn?: unknown },
+  access: PortalAccess, db: PortalProjectsDb, input: { itemId: unknown; verdict: unknown; note: unknown; currentState: unknown; waitingOn?: unknown; askId?: unknown },
 ): Promise<ActionResult<{ state: ItemState }>> {
   if (access.kind !== 'ok') return deniedResult(access)
   if (typeof input.itemId !== 'string' || !UUID_RE.test(input.itemId)) return { ok: false, code: 'not_found', message: 'We could not find that item.' }
@@ -221,22 +226,28 @@ export async function respondToProjectItem(
   const note = typeof input.note === 'string' ? input.note.trim() : ''
   if (verdict !== 'accept' && note.length < 1) return { ok: false, code: 'invalid', message: 'Please write your answer or what should change.' }
   if (note.length > 1000) return { ok: false, code: 'invalid', message: 'Please keep your note under 1000 characters.' }
+  const askId = input.askId ?? null
+  if (askId !== null && (typeof askId !== 'string' || !UUID_RE.test(askId))) return OUT_OF_DATE
   // Friendly early answer only; the database function is the real check.
   const waitingOn = (['client', 'unite', 'third_party', 'none'] as const).find((w) => w === input.waitingOn) ?? 'unite'
-  if (isItemState(input.currentState) && !clientActions(input.currentState, waitingOn).includes(verdict)) {
+  if (isItemState(input.currentState) && !clientActions(input.currentState, waitingOn, true).includes(verdict)) {
     return { ok: false, code: 'not_allowed', message: 'This item is not waiting for you.' }
   }
   const want: ItemState = VERDICT_RESULT[verdict]
   const { data, error } = await db.rpc('portal_respond_to_project_item', {
-    p_item_id: input.itemId, p_verdict: verdict, p_note: note || null,
+    p_item_id: input.itemId, p_verdict: verdict, p_note: note || null, p_ask_id: askId,
   })
   if (error || data !== want) return fromDbError(error)
   return { ok: true, state: want }
 }
 
+/** Nothing was saved. Their words are still on their screen, so they are told to keep them. */
+const OUT_OF_DATE: ActionFailed = { ok: false, code: 'not_allowed', message: 'This has changed since you opened the page, so nothing was saved. Please copy anything you wrote, refresh the page and look again.' }
+
 function fromDbError(error: DbError): ActionFailed | ActionDenied {
   const m = error?.message ?? ''
   if (m.includes('portal_not_owner')) return { ok: false, code: 'verify_second_factor', message: 'Please confirm it is you with your second sign-in step first.' }
+  if (m.includes('portal_out_of_date')) return OUT_OF_DATE
   if (m.includes('portal_wrong_status')) return { ok: false, code: 'not_allowed', message: 'This item is not waiting for you.' }
   if (m.includes('portal_not_found')) return { ok: false, code: 'not_found', message: 'We could not find that item.' }
   if (m.includes('portal_idempotency_conflict')) return { ok: false, code: 'invalid', message: 'Please refresh the page and send your request again.' }

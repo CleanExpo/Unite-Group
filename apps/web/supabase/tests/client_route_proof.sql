@@ -22,9 +22,17 @@ create function pg_temp.reply(i uuid, act text, st text) returns void language p
   select state into f from public.portal_project_items where id = i;
   update public.portal_project_items set state = st, waiting_on = 'unite', client_note = 'the note' where id = i;
   insert into public.portal_project_item_events (item_id, tenant_slug, action, from_state, to_state, actor_kind) select i, tenant_slug, act, f, st, 'owner' from public.portal_project_items where id = i; end $$;
+-- The team asks from outside the route, as it can for any client.
+create function pg_temp.team_ask(i uuid, words text) returns void language sql as $$ update public.portal_project_items set decision_needed = words where id = i; select public.portal_team_advance_project_item(i, 'clarification_required') $$;
+-- The signed-in client, through the portal's own function.
+create function pg_temp.client(i uuid, verdict text, words text, ask uuid) returns text language plpgsql as $$ declare r text; begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', true), set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000000a1","aal":"aal2","role":"authenticated"}', true);
+  select public.portal_respond_to_project_item(i, verdict, words, ask) into r; return r; end $$;
+insert into public.portal_tenant_members (user_id, tenant_slug, role) values ('00000000-0000-0000-0000-0000000000a1', 'tester', 'owner');
+create function pg_temp.asking(i uuid) returns uuid language sql as $$ select ask_id from public.portal_project_items where id = i $$;
 create function pg_temp.msg() returns jsonb language sql as $$ select public.client_route_claim_message() $$;
 create function pg_temp.may(c jsonb) returns boolean language sql as $$ select public.client_route_may_act('message', (c ->> 'id')::uuid, (c ->> 'lease')::uuid) $$;
-create function pg_temp.save(c jsonb, st text, maybe boolean default false, ts text default null) returns boolean language sql as $$ select public.client_route_save_message((c ->> 'id')::uuid, (c ->> 'lease')::uuid, st, ts, 0, 'proof', maybe, false) $$;
+create function pg_temp.save(c jsonb, st text, went text default 'no', ts text default null) returns boolean language sql as $$ select public.client_route_save_message((c ->> 'id')::uuid, (c ->> 'lease')::uuid, st, ts, 0, 'proof', went, false) $$;
 create function pg_temp.clear() returns void language sql as $$ update public.client_route_messages set status = 'cancelled' where status in ('pending', 'sending', 'unsure'); update public.client_route_messages set sent_at = now() - interval '2 days' where status = 'sent' $$;
 create function pg_temp.kinds(i uuid) returns text language sql as $$ select coalesce(string_agg(kind, ',' order by seq), '') from public.client_route_messages where item_id = i and status = 'pending' and not superseded $$;
 
@@ -85,6 +93,12 @@ select pg_temp.ok((select state = 'proposed' and plain_summary is null from publ
 select pg_temp.refused($$select public.client_route_agree((select id from run), ' ', 'Owner')$$, 'bad_input', 'no words, no agreement');
 select pg_temp.refused($$select public.client_route_agree((select id from run), 'We will swap it.', '')$$, 'bad_input', 'no name, no agreement');
 select pg_temp.refused($$select public.client_route_agree((select id from run2), 'We will swap it.', 'Owner')$$, 'out_of_date', 'nothing to agree before there is a plan');
+-- Checked again at that moment: the switch, the client, and that nobody has decided it already.
+select pg_temp.mode('off'); select pg_temp.refused($$select public.client_route_agree((select id from run), 'We will swap it.', 'Owner')$$, 'client_route_off', 'off: nothing can be agreed'); select pg_temp.mode('test');
+update public.client_route_control set test_tenant = 'second'; select pg_temp.refused($$select public.client_route_agree((select id from run), 'We will swap it.', 'Owner')$$, 'client_route_off', 'no longer the named client: nothing can be agreed'); update public.client_route_control set test_tenant = 'tester';
+update public.portal_project_items set state = 'approved_scope' where id = (select id from t1); select pg_temp.refused($$select public.client_route_agree((select id from run), 'We will swap it.', 'Owner')$$, 'out_of_date', 'decided already: not agreed again');
+-- The words were a computer's until a person agreed to them.
+update public.portal_project_items set state = 'proposed', plain_summary = 'An AI wrote this', summary_is_ai_proposal = true where id = (select id from t1);
 select public.client_route_agree((select id from run), 'We will swap the photo.', 'Owner');
 select pg_temp.ok((select state = 'approved_scope' and plain_summary = 'We will swap the photo.' and not summary_is_ai_proposal from public.portal_project_items where id = (select id from t1)), 'agreed work shows the approved words, never "not yet confirmed"');
 select pg_temp.ok((select status = 'done' from public.client_route_runs join run using (id)), 'and leaves the list of things waiting for a person');
@@ -101,18 +115,62 @@ create temp table t3 as select pg_temp.ask('tester', 't3') as id;
 update public.client_route_runs set step = 'plan' where item_id = (select id from t3); select pg_temp.move((select id from t3), 'approved_scope');
 select pg_temp.ok((select status = 'done' from public.client_route_runs where item_id = (select id from t3)), 'work already decided asks Pi for nothing');
 
+-- Decided before its first step was finished: the task is still made, then it stops there, and neither Synthex nor Pi is asked.
+create temp table t4 as select pg_temp.ask('tester', 't4') as id; select pg_temp.move((select id from t4), 'approved_scope');
+create temp table t4r as select r.id, gen_random_uuid() lease from public.client_route_runs r where r.item_id = (select id from t4);
+create function pg_temp.hold4(st text) returns void language sql as $$ update public.client_route_runs set step = st, status = 'active', lease = (select lease from t4r), lease_until = now() + interval '1 minute' where id = (select id from t4r) $$;
+select pg_temp.hold4('task'); select pg_temp.ok((select public.client_route_may_act('run', id, lease) from t4r), 'decided early: its task is still made');
+select pg_temp.ok((select public.client_route_save_run(id, lease, 'context', 'active', 0, null, null, null) from t4r), 'that step is saved'); select pg_temp.ok((select status = 'done' from public.client_route_runs join t4r using (id)), 'then it is finished');
+select pg_temp.hold4('context'); select pg_temp.ok((select not public.client_route_may_act('run', id, lease) from t4r), 'Synthex is not asked about work already decided');
+select pg_temp.hold4('plan'); select pg_temp.ok((select public.client_route_reserve_plan(id, lease) = 'stopped' from t4r) and (select plan_requested_at is null from public.client_route_runs join t4r using (id)), 'and neither is Pi');
+update public.client_route_runs set status = 'done', lease = null, lease_until = null where id = (select id from t4r);
+
+-- ===== Every question has its own number, and is kept =====
+create temp table k as select pg_temp.ask('tester', 'k1') as id;
+select pg_temp.mode('off'); select pg_temp.refused($$select public.client_route_ask((select id from k), 'Off?')$$, 'client_route_off', 'off: the client is asked nothing'); select pg_temp.mode('test');
+select pg_temp.refused($$select public.client_route_ask((select id from public.portal_project_items where source_ref = 's1'), 'Not you?')$$, 'client_route_off', 'only the named client can be asked');
+select pg_temp.refused($$select public.client_route_ask(gen_random_uuid(), 'Nobody?')$$, 'client_route_off', 'no such request');
+select pg_temp.ok((select state = 'proposed' and decision_needed is null and ask_id is null from public.portal_project_items where id = (select id from k)) and (select decision_needed is null from public.portal_project_items where source_ref = 's1'), 'and nothing of it is left behind');
+select public.client_route_ask((select id from k), 'Which photo?'); create temp table ka as select pg_temp.asking((select id from k)) as a;
+select public.client_route_ask((select id from k), 'Which page?'); create temp table kb as select pg_temp.asking((select id from k)) as b;
+select pg_temp.ok((select a is not null and b is not null and a <> b from ka, kb), 'a new question gets a new number');
+select pg_temp.refused($$select pg_temp.client((select id from k), 'answer', 'The red one', (select a from ka))$$, 'portal_out_of_date', 'an answer to the old question never lands on the new one');
+select pg_temp.refused($$select pg_temp.client((select id from k), 'answer', 'The red one', null)$$, 'portal_out_of_date', 'nor does an answer that does not say which');
+select pg_temp.ok((select state = 'clarification_required' and decision_needed = 'Which page?' and client_note is null from public.portal_project_items where id = (select id from k)), 'the new question is still open');
+select pg_temp.ok(pg_temp.client((select id from k), 'answer', 'The contact page', (select b from kb)) = 'proposed', 'the open question is answered');
+select pg_temp.ok((select string_agg(number || ':' || question || ':' || coalesce(answer, '-') || ':' || (closed_at is not null), ' ' order by number) = '1:Which photo?:-:true 2:Which page?:The contact page:true' from public.portal_project_item_asks where item_id = (select id from k)), 'every question is kept, with its own answer');
+select pg_temp.refused($$select pg_temp.client((select id from k), 'answer', 'Again', (select b from kb))$$, 'portal_wrong_status', 'and is answered once');
+-- The same words asked again are a new question, however they are asked.
+select pg_temp.team_ask((select id from k), 'Which page?'); select pg_temp.ok((select pg_temp.asking((select id from k)) <> b from kb), 'the same words again are a new question');
+create temp table kc as select pg_temp.asking((select id from k)) as c; update public.portal_project_items set decision_needed = 'Which shop?' where id = (select id from k);
+select pg_temp.ok((select pg_temp.asking((select id from k)) <> c from kc), 'changed words are a new question'); create temp table kd as select pg_temp.asking((select id from k)) as d;
+update public.portal_project_items set forecast_basis = 'x' where id = (select id from k); select pg_temp.ok((select pg_temp.asking((select id from k)) = d from kd), 'any other change keeps the number');
+-- A private note is not a question, so there is nothing to answer.
+select pg_temp.move((select id from k), 'proposed'); select public.portal_team_advance_project_item((select id from k), 'clarification_required', 'private team note');
+select pg_temp.ok(pg_temp.asking((select id from k)) is null, 'no words, no question'); select pg_temp.refused($$select pg_temp.client((select id from k), 'answer', 'To what?', null)$$, 'portal_wrong_status', 'and no answer');
+-- The same for a check: "accept" means the work they were looking at.
+select pg_temp.move((select id from k), 'approved_scope', 'ready_for_development', 'in_development', 'in_testing', 'technically_verified', 'awaiting_client_review'); create temp table ke as select pg_temp.asking((select id from k)) as e;
+select pg_temp.move((select id from k), 'in_development', 'in_testing', 'technically_verified', 'awaiting_client_review');
+select pg_temp.refused($$select pg_temp.client((select id from k), 'accept', null, (select e from ke))$$, 'portal_out_of_date', 'work they have not seen is not accepted from an old page');
+select pg_temp.ok(pg_temp.client((select id from k), 'request_changes', 'Bigger please', pg_temp.asking((select id from k))) = 'clarification_required', 'the work on their screen is answered');
+select pg_temp.ok((select verdict = 'request_changes' and answer = 'Bigger please' and question is null from public.portal_project_item_asks where item_id = (select id from k) order by number desc limit 1), 'and kept');
+select pg_temp.ok((select state = 'clarification_required' and waiting_on = 'unite' and ask_id is null from public.portal_project_items where id = (select id from k)), 'then it is the team''s turn');
+select pg_temp.move((select id from k), 'approved_scope');
+
 -- ===== Only true words =====
 select pg_temp.clear();
 create temp table w as select pg_temp.ask('tester', 'w1') as id;
 -- A team note is private. With no question to show, the client is not told there is one, or that nothing is needed.
 select public.portal_team_advance_project_item((select id from w), 'clarification_required', 'private team note');
-select pg_temp.ok(pg_temp.kinds((select id from w)) = 'received' and pg_temp.msg() is null and (select decision_needed is null from public.portal_project_items where id = (select id from w)), 'a private note is never announced, and "nothing to do" is not said while it waits on the client');
+select pg_temp.ok(pg_temp.kinds((select id from w)) = '' and pg_temp.msg() is null and (select decision_needed is null from public.portal_project_items where id = (select id from w)), 'a private note is never announced, and "nothing to do" is not said while it waits on the client');
+-- That receipt is gone for good: it does not come back when the request does.
+select pg_temp.move((select id from w), 'proposed'); select pg_temp.ok(pg_temp.kinds((select id from w)) = '' and pg_temp.msg() is null, 'a receipt that stopped being true is never sent later');
 select public.client_route_ask((select id from w), 'Which photo?');
 select pg_temp.ok((select decision_needed = 'Which photo?' and waiting_on = 'client' from public.portal_project_items where id = (select id from w)) and pg_temp.kinds((select id from w)) = 'question', 'a question is shown in the portal, then announced');
 create temp table q1 as select pg_temp.msg() as c;
 select pg_temp.ok((select c ->> 'kind' = 'question' and pg_temp.may(c) from q1), 'an open question may be asked');
 -- The post was lost, and the client answered meanwhile.
-select pg_temp.save(c, 'unsure', true) from q1; select pg_temp.reply((select id from w), 'answer', 'proposed');
+select pg_temp.save(c, 'unsure', 'unsure') from q1; select pg_temp.reply((select id from w), 'answer', 'proposed');
 select pg_temp.ok((select decision_needed is null from public.portal_project_items where id = (select id from w)), 'an answered question is cleared');
 create temp table q2 as select pg_temp.msg() as c;
 select pg_temp.ok((select (c ->> 'checkFirst')::boolean and (c ->> 'old')::boolean and c ->> 'kind' = 'question' and not pg_temp.may(c) from q2), 'an answered question is looked up, never asked again');
@@ -163,9 +221,9 @@ create temp table n2 as select pg_temp.msg() as c; select pg_temp.ok((select n2.
 create temp table n3 as select pg_temp.msg() as c; select pg_temp.ok((select n3.c ->> 'id' <> n1.c ->> 'id' from n1, n3), 'then the later one goes'); select pg_temp.clear();
 -- Another client: the same clearing happens while they are not the named client, and later they get no old news.
 create temp table sec as select id from public.portal_project_items where source_ref = 's1';
-select public.client_route_ask((select id from sec), 'Which one?'); select pg_temp.reply((select id from sec), 'answer', 'proposed');
+select pg_temp.team_ask((select id from sec), 'Which one?'); select pg_temp.reply((select id from sec), 'answer', 'proposed');
 select pg_temp.ok((select decision_needed is null from public.portal_project_items where id = (select id from sec)) and (select count(*) filter (where status = 'replaced') = 1 and count(*) filter (where status = 'active') = 1 from public.client_route_runs where item_id = (select id from sec)), 'old questions and old work are retired for everyone, switched on or not');
-select public.client_route_ask((select id from public.portal_project_items where source_ref = 'x1'), 'Which one?'); select pg_temp.reply((select id from public.portal_project_items where source_ref = 'x1'), 'answer', 'proposed');
+select pg_temp.team_ask((select id from public.portal_project_items where source_ref = 'x1'), 'Which one?'); select pg_temp.reply((select id from public.portal_project_items where source_ref = 'x1'), 'answer', 'proposed');
 select pg_temp.ok((select decision_needed is null from public.portal_project_items where source_ref = 'x1'), 'even for a client who is not enrolled');
 update public.client_route_control set test_tenant = 'second';
 select public.portal_team_advance_project_item((select id from sec), 'clarification_required', 'private');
@@ -176,49 +234,51 @@ update public.client_route_control set test_tenant = 'tester';
 select pg_temp.clear();
 create temp table b as select pg_temp.ask('tester', 'b1') as id; create temp table m1 as select pg_temp.msg() as c;
 select pg_temp.ok((select pg_temp.may(c) from m1), 'on: a message may be posted');
-select pg_temp.mode('off'); select pg_temp.ok((select not pg_temp.may(c) from m1), 'off: a claimed message may not'); select pg_temp.mode('test');
-update public.client_route_clients set slack_paused = true where tenant_slug = 'tester'; select pg_temp.ok((select not pg_temp.may(c) from m1), 'paused: not posted'); update public.client_route_clients set slack_paused = false where tenant_slug = 'tester';
+create function pg_temp.look(c jsonb) returns boolean language sql as $$ select public.client_route_may_act('look', (c ->> 'id')::uuid, (c ->> 'lease')::uuid) $$; select pg_temp.ok((select pg_temp.look(c) from m1), 'and its channel may be read');
+select pg_temp.mode('off'); select pg_temp.ok((select not pg_temp.may(c) and not pg_temp.look(c) from m1), 'off: a claimed message may not, and the channel is not read'); select pg_temp.mode('test');
+update public.client_route_clients set slack_paused = true where tenant_slug = 'tester'; select pg_temp.ok((select not pg_temp.may(c) and not pg_temp.look(c) from m1), 'paused: not posted'); update public.client_route_clients set slack_paused = false where tenant_slug = 'tester';
 update public.client_route_control set test_tenant = 'second'; select pg_temp.ok((select not pg_temp.may(c) from m1), 'no longer the named client: not posted'); update public.client_route_control set test_tenant = 'tester';
 update public.client_route_clients set slack_channel_id = 'CMOVED01' where tenant_slug = 'tester'; select pg_temp.ok((select not pg_temp.may(c) from m1), 'the channel changed: not posted to the old one');
-select pg_temp.save(c, 'unsure', true) from m1; create temp table m2 as select pg_temp.msg() as c;
+select pg_temp.save(c, 'unsure', 'unsure') from m1; create temp table m2 as select pg_temp.msg() as c;
 select pg_temp.ok((select (c ->> 'moved')::boolean and c ->> 'channelId' = 'CTESTER1' from m2), 'the old channel is the one looked in');
 select pg_temp.save(c, 'pending') from m2; create temp table m3 as select pg_temp.msg() as c;
 select pg_temp.ok((select c ->> 'channelId' = 'CMOVED01' and not (c ->> 'moved')::boolean from m3), 'then the new one is used');
 update public.client_route_control set max_messages_per_day = 0; select pg_temp.ok((select not pg_temp.may(c) from m3), 'a lowered limit stops one already picked up');
-select pg_temp.save(c, 'unsure', true) from m3; create temp table m4 as select pg_temp.msg() as c;
-select pg_temp.ok((select (c ->> 'checkFirst')::boolean and not pg_temp.may(c) from m4), 'and a second try: it may be looked up, never posted');
+select pg_temp.save(c, 'unsure', 'unsure') from m3; create temp table m4 as select pg_temp.msg() as c;
+select pg_temp.ok((select (c ->> 'checkFirst')::boolean and pg_temp.look(c) and not pg_temp.may(c) from m4), 'and a second try: it may be looked up, never posted');
 select pg_temp.save(c, 'pending') from m4;
 select pg_temp.ok(pg_temp.msg() is null, 'at the limit nothing is picked up');
 select pg_temp.ok((select last_problem = 'daily limit reached' and next_attempt_at > now() from public.client_route_messages where id = (select (c ->> 'id')::uuid from m4)), 'at the limit it waits');
 update public.client_route_control set max_messages_per_day = 1; update public.client_route_messages set next_attempt_at = now() where status = 'pending';
-create temp table m5 as select pg_temp.msg() as c; select pg_temp.ok((select pg_temp.may(c) and pg_temp.save(c, 'sent', false, '1.1') from m5), 'one is allowed');
+create temp table m5 as select pg_temp.msg() as c; select pg_temp.ok((select pg_temp.may(c) and pg_temp.save(c, 'sent', 'no', '1.1') from m5), 'one is allowed');
 select pg_temp.ok((select not pg_temp.save(c, 'pending') from m5), 'a finished message cannot be changed by the same worker again');
 select pg_temp.ask('tester', 'b2'); select pg_temp.ok(pg_temp.msg() is null, 'a second in a day waits');
 -- One that may already be in the channel counts against the limit, whether we are still looking or a person has been asked.
 select pg_temp.clear(); create temp table u as select pg_temp.ask('tester', 'u1') as id; create temp table u1 as select pg_temp.msg() as c;
-select pg_temp.save(c, 'unsure', true) from u1; update public.client_route_messages set next_attempt_at = now() + interval '1 hour' where status = 'unsure';
+select pg_temp.save(c, 'unsure', 'unsure') from u1; update public.client_route_messages set next_attempt_at = now() + interval '1 hour' where status = 'unsure';
 select pg_temp.ask('tester', 'u2'); select pg_temp.ok(pg_temp.msg() is null, 'one that may have been posted fills the limit');
 update public.client_route_messages set status = 'needs_person', next_attempt_at = now() where id = (select (c ->> 'id')::uuid from u1); update public.client_route_messages set next_attempt_at = now() where status = 'pending';
 select pg_temp.ok(pg_temp.msg() is null, 'and still does once a person has been asked to look');
-update public.client_route_messages set maybe_sent = false where id = (select (c ->> 'id')::uuid from u1); update public.client_route_messages set next_attempt_at = now() where status = 'pending';
+update public.client_route_messages set went = 'no' where id = (select (c ->> 'id')::uuid from u1); update public.client_route_messages set next_attempt_at = now() where status = 'pending';
 create temp table u3 as select pg_temp.msg() as c; select pg_temp.ok((select c is not null from u3), 'one that was certainly not posted does not'); select pg_temp.clear(); select pg_temp.ask('tester', 'u4');
 update public.client_route_control set max_messages_per_day = 6;
 
 -- ===== Telling a person =====
 create temp table a0 as select public.client_route_claim_alerts() as a; select public.client_route_alerts_sent(a) from a0;
 update public.client_route_messages set next_attempt_at = now() where status = 'pending';
-create temp table f as select pg_temp.msg() as c; select pg_temp.save(c, 'needs_person', true) from f;
+create temp table f as select pg_temp.msg() as c; select pg_temp.save(c, 'needs_person', 'unsure') from f;
 update public.client_route_runs set status = 'needs_person', step = 'decide', last_problem = 'plan ready' where item_id = (select id from b);
 create temp table a1 as select public.client_route_claim_alerts() as a;
 select pg_temp.ok((select jsonb_array_length(a) = 2 and a::text like '%may or may not have gone out%' and a::text like '%A request needs you: plan ready%' from a1), 'a person is told about both, and unsure is never reported as not sent');
 select pg_temp.ok(public.client_route_claim_alerts() = '[]'::jsonb, 'a second job does not send the same news');
 -- One changes while the email is being sent. What the email said is marked; what it did not say is told again.
-update public.client_route_messages set maybe_sent = false, alert_until = null where id = (select (c ->> 'id')::uuid from f);
+update public.client_route_messages set went = 'no', alert_until = null where id = (select (c ->> 'id')::uuid from f);
 select public.client_route_alerts_sent(a) from a1;
 create temp table a2 as select public.client_route_claim_alerts() as a;
 select pg_temp.ok((select jsonb_array_length(a) = 1 and a::text like '%did not go out%' from a2), 'news that changed during the email is told again');
 update public.client_route_messages set alert_until = now() - interval '1 second' where status = 'needs_person';
 select pg_temp.ok(jsonb_array_length(public.client_route_claim_alerts()) = 1, 'a failed email is tried again');
+update public.client_route_messages set went = 'elsewhere', alert_until = null where status = 'needs_person'; select pg_temp.ok(public.client_route_claim_alerts()::text like '%posted in the WRONG channel%', 'a message in the wrong channel is reported as exactly that');
 -- The same for work: a change during the email is told again, and so is a new stop after somebody set it going again.
 update public.client_route_runs set alerted_at = null, alert_until = null where item_id = (select id from b);
 create temp table a3 as select public.client_route_claim_alerts() as a; update public.client_route_runs set alert_until = null where item_id = (select id from b);
@@ -251,4 +311,9 @@ select pg_temp.ok(not exists (select 1 from pg_proc p where p.pronamespace = 'pu
 select pg_temp.ok(not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relname like 'client\_route\_%' and c.relkind = 'r'
   and (has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate') or has_table_privilege('authenticated', c.oid, 'select, insert, update, delete, truncate'))), 'every table is server only');
 select pg_temp.ok((select bool_and(relrowsecurity and relforcerowsecurity) and count(*) = 4 from pg_class where relnamespace = 'public'::regnamespace and relname like 'client\_route\_%' and relkind = 'r'), 'row security is on for all four tables');
+select pg_temp.ok((select relrowsecurity and relforcerowsecurity from pg_class where oid = 'public.portal_project_item_asks'::regclass) and not has_table_privilege('authenticated', 'public.portal_project_item_asks', 'select, insert, update, delete')
+  and not has_table_privilege('anon', 'public.portal_project_item_asks', 'select, insert, update, delete') and not has_table_privilege('service_role', 'public.portal_project_item_asks', 'insert, update, delete'), 'the kept questions are server only, and nobody can rewrite them');
+select pg_temp.ok(has_column_privilege('authenticated', 'public.portal_project_items', 'ask_id', 'select') and not has_column_privilege('authenticated', 'public.portal_project_items', 'evidence', 'select') and not has_table_privilege('authenticated', 'public.portal_project_items', 'update'), 'a client can read the number, and nothing more than before');
+select pg_temp.ok((select count(*) = 1 and bool_and(has_function_privilege('authenticated', oid, 'execute') and not has_function_privilege('anon', oid, 'execute')) from pg_proc where proname = 'portal_respond_to_project_item'), 'one way to reply, for a signed-in client');
+select pg_temp.ok(not exists (select 1 from pg_proc where proname like 'portal\_project\_item\_%' and prorettype <> 'trigger'::regtype and has_function_privilege('authenticated', oid, 'execute')), 'the helpers are server only');
 select 'client route proof: all passed';

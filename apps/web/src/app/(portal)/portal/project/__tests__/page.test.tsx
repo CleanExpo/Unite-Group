@@ -121,6 +121,11 @@ describe('/portal/project', () => {
     }
   })
 
+  it('has no answer box when the team wrote only a private note', async () => {
+    const html = await render({ kind: 'ok', owner: OWNER as never }, db([PROJECT], [{ ...ITEMS[3], decision_needed: null }]))
+    expect(html).not.toContain('>Send answer<'); expect(html).toContain('Nothing is waiting on you right now.')
+  })
+
   it('says older items are not shown when the list is cut', async () => {
     const many = Array.from({ length: 501 }, (_, n) => ({ ...base, id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`, title: `T${n}`, state: 'in_development' }))
     const html = await render({ kind: 'ok', owner: OWNER as never }, db([PROJECT], many))

@@ -111,6 +111,12 @@ describe('portal owner guard (/portal guards itself)', () => {
     vi.mocked(portalProjectsContext).mockRejectedValueOnce(new Error('down'))
     const page = await render()
     expect(page).toContain('We could not load your project just now.'); expect(page).not.toContain('Nothing needs you')
+    // and the same when the database answers with a fault instead
+    given({ user: { id: 'u1', email: null }, owner: OWNER })
+    const step = { select: () => step, eq: () => step, gt: () => step, order: () => ({ limit: async () => ({ data: null, error: { message: 'down' } }) }) }
+    vi.mocked(portalProjectsContext).mockResolvedValueOnce({ access: { kind: 'ok', owner: OWNER }, db: { from: () => step, rpc: vi.fn() } as never })
+    const fault = await render()
+    expect(fault).toContain('We could not load your project just now.'); expect(fault).not.toContain('Nothing needs you')
   })
 
   it('has no (portal) group layout that could lock signed-out invite holders out of /portal/join', () => {
