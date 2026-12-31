@@ -426,7 +426,7 @@ export class ClientCycleLedger {
       throw Error('Approver is not authorised')
     if (input.agreementVersion !== client.agreementVersion || !text(input.evidence))
       throw Error('Agreement version or decision evidence does not match')
-    const allowed = clientActions('awaiting_client_review', 'client')
+    const allowed = clientActions('awaiting_client_review', 'client', false)
     if (!allowed.includes(input.decision)) throw Error('Client decision is not available')
     if (VERDICT_RESULT[input.decision] === 'clarification_required') goal.list = 'disputedWork'
     else if (goal.list === 'disputedWork') goal.list = undefined

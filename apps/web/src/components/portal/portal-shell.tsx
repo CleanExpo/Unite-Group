@@ -11,12 +11,15 @@ export function PortalShell({
   title,
   lead,
   signedInAs,
+  compact = false,
   children,
 }: {
   kicker: string
   title: string
   lead: string
   signedInAs: string | null
+  /** A shorter header, for pages where the client's own work must be on screen without scrolling. */
+  compact?: boolean
   children?: React.ReactNode
 }) {
   return (
@@ -38,7 +41,7 @@ export function PortalShell({
       </header>
 
       <main id="main" className={s.main}>
-        <section className={s.hero} aria-labelledby="portal-title">
+        <section className={compact ? `${s.hero} ${s.heroCompact}` : s.hero} aria-labelledby="portal-title">
           {/* The Unite-Group hero: a cracked copper U lit on a dark stage. Generated brand film still, already used on
               the public home and the sign-in page, so the owner lands in the same world they signed in from. */}
           <Image

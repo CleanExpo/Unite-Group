@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 import { noIndexPageMetadata } from '@/lib/page-metadata'
+import { projectPath } from '@/lib/portal/paths'
 import { formatAuDate } from '@/lib/portal/projects/forecast'
 import { portalProjectsContext } from '@/lib/portal/projects/server'
 import { loadProjectView, ROW_CAP, type ProjectItem, type ProjectView } from '@/lib/portal/projects/service'
@@ -32,21 +33,33 @@ const GROUP_ORDER: { group: StateGroup; title: string }[] = [
   { group: 'released', title: 'Released' },
 ]
 
-export default async function PortalProjectPage() {
+/** Which project, from the link. Anything that is not one project name becomes '', which no project can be called. */
+const wanted = (v: string | string[] | undefined) => (v === undefined ? undefined : typeof v === 'string' && /^[a-z0-9-]{1,64}$/.test(v) ? v : '')
+
+export default async function PortalProjectPage({ searchParams }: { searchParams: Promise<{ project?: string | string[] }> }) {
+  const slug = wanted((await searchParams).project)
   const { access, db } = await portalProjectsContext()
   return (
     <main id="main" className={s.page}>
       <div className={s.wrap}>
         {access.kind !== 'ok'
-          ? <AccessPanel access={access} returnTo="/portal/project" />
-          : <ProjectBody result={await loadProjectView(access, db)} />}
+          ? <AccessPanel access={access} returnTo={slug === undefined ? '/portal/project' : projectPath(slug)} />
+          : <ProjectBody asked={slug !== undefined} result={await loadProjectView(access, db, slug)} />}
       </div>
     </main>
   )
 }
 
-function ProjectBody({ result }: { result: Awaited<ReturnType<typeof loadProjectView>> }) {
+function ProjectBody({ result, asked }: { result: Awaited<ReturnType<typeof loadProjectView>>; asked: boolean }) {
   if (!result.ok) return <p role="alert" className={s.err}>{result.message}</p>
+  if (!result.view && asked) {
+    return (
+      <section className={s.card}>
+        <h1 className={s.title}>We could not find that project</h1>
+        <p className={s.lede}>The link may be old. <a href="/portal">Go to your portal</a> to see everything we are doing for you.</p>
+      </section>
+    )
+  }
   if (!result.view) {
     return (
       <section className={s.card}>
@@ -80,6 +93,19 @@ function ProjectPage({ view }: { view: ProjectView }) {
         )}
       </header>
 
+      {view.otherProjects.length > 0 && (
+        <nav className={s.card} aria-label="Your other projects">
+          <h2 className={s.h2}>Your other projects</h2>
+          <ul className={s.list}>
+            {view.otherProjects.map((p) => (
+              <li key={p.slug} className={s.item}>
+                <a href={projectPath(p.slug)}>{p.name}</a>{p.waiting > 0 && <span className={s.badge}> {p.waiting === 1 ? '1 thing needs you' : `${p.waiting} things need you`}</span>}
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
       <Section title="Needs your decision" empty="Nothing is waiting on you right now." items={view.waitingOnYou} respond />
       <Section title="Current blockers" empty="No blockers." items={view.blockers} />
       <Section title="What changed this week" empty="No changes in the last 7 days." items={view.changedThisWeek} />
@@ -91,7 +117,7 @@ function ProjectPage({ view }: { view: ProjectView }) {
 
       {view.truncated && (
         <p className={s.hold} role="note">
-          This project has more than {ROW_CAP} items. Only the {ROW_CAP} most recently updated are shown below; older items are not shown.
+          This project has more than {ROW_CAP} items. The {ROW_CAP} most recently updated are shown below, with anything older that is waiting on you or blocked. Other older items are not shown.
         </p>
       )}
 
@@ -124,7 +150,7 @@ function Section({ title, empty, items, respond = false }: { title: string; empt
                 From: {authorLabel(item.authorKind)} – Updated {formatAuDate(item.updatedAt)} – Expected: <Forecast item={item} />
                 {item.evidenceCount > 0 && <> – {item.evidenceCount} evidence record{item.evidenceCount === 1 ? '' : 's'}</>}
               </p>
-              {respond && <RespondControl itemId={item.id} currentState={item.state} waitingOn={item.waitingOn} actions={item.actions} />}
+              {respond && <RespondControl key={item.askId ?? item.state} itemId={item.id} askId={item.askId} currentState={item.state} waitingOn={item.waitingOn} actions={item.actions} />}
             </li>
           ))}
         </ul>

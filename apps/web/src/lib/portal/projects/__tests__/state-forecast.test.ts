@@ -8,20 +8,21 @@ describe('project item states', () => {
     for (const s of ITEM_STATES) expect(STATE_LABEL[s]).toMatch(/\w/)
   })
 
-  it('gives the client actions only on review, and an answer only when the team asked the client', () => {
+  it('gives the client actions only on review, and an answer only when the team asked the client in words they can read', () => {
     const waits: WaitingOn[] = ['client', 'unite', 'third_party', 'none']
-    const withActions = ITEM_STATES.flatMap((st) => waits.filter((w) => clientActions(st, w).length > 0).map((w) => `${st}/${w}`))
+    const withActions = ITEM_STATES.flatMap((st) => waits.filter((w) => clientActions(st, w, true).length > 0).map((w) => `${st}/${w}`))
     expect(withActions).toEqual([
       'clarification_required/client',
       'awaiting_client_review/client', 'awaiting_client_review/unite', 'awaiting_client_review/third_party', 'awaiting_client_review/none',
     ])
-    expect(clientActions('awaiting_client_review', 'client')).toEqual(['accept', 'request_changes'])
-    expect(clientActions('clarification_required', 'client')).toEqual(['answer'])
+    expect(clientActions('awaiting_client_review', 'client', false)).toEqual(['accept', 'request_changes'])
+    expect(clientActions('clarification_required', 'client', true)).toEqual(['answer'])
+    expect(clientActions('clarification_required', 'client', false)).toEqual([])
   })
 
   it('says "waiting on you" exactly when the client has an action, for every state', () => {
     for (const st of ITEM_STATES) for (const w of ['client', 'unite', 'third_party', 'none'] as WaitingOn[]) {
-      expect(stateGroup(st, w) === 'waiting_on_you').toBe(clientActions(st, w).length > 0)
+      for (const q of [true, false]) expect(stateGroup(st, w, q) === 'waiting_on_you').toBe(clientActions(st, w, q).length > 0)
     }
   })
 
@@ -30,7 +31,8 @@ describe('project item states', () => {
     expect(stateGroup('approved_for_release')).toBe('accepted_awaiting_release')
     expect(stateGroup('deployed')).toBe('released')
     expect(stateGroup('blocked')).toBe('blocked')
-    expect(stateGroup('clarification_required', 'client')).toBe('waiting_on_you')
+    expect(stateGroup('clarification_required', 'client', true)).toBe('waiting_on_you')
+    expect(stateGroup('clarification_required', 'client', false)).toBe('in_progress')
     expect(stateGroup('clarification_required', 'unite')).toBe('in_progress')
   })
 

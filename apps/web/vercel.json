@@ -26,6 +26,10 @@
       "schedule": "0 22 * * *"
     },
     {
+      "path": "/api/cron/client-route",
+      "schedule": "*/5 * * * *"
+    },
+    {
       "path": "/api/cron/synthex-monitor",
       "schedule": "*/30 * * * *"
     },

@@ -42,15 +42,16 @@ export type ClientVerdict = 'accept' | 'request_changes' | 'answer'
  * What the client may do with an item. This mirrors the CASE table in portal_respond_to_project_item
  * (the database is the authority). It is the ONE rule owner on this side: "waiting on you" and every
  * control on the page are derived from it, so the page can never say "waiting on you" without an action.
+ * hasQuestion: the words of the question are there to read. Without them there is nothing the client could answer.
  */
-export function clientActions(state: ItemState, waitingOn: WaitingOn): readonly ClientVerdict[] {
+export function clientActions(state: ItemState, waitingOn: WaitingOn, hasQuestion: boolean): readonly ClientVerdict[] {
   if (state === 'awaiting_client_review') return ['accept', 'request_changes']
-  if (state === 'clarification_required' && waitingOn === 'client') return ['answer']
+  if (state === 'clarification_required' && waitingOn === 'client' && hasQuestion) return ['answer']
   return []
 }
 
-export function stateGroup(state: ItemState, waitingOn: WaitingOn = 'unite'): StateGroup {
-  if (clientActions(state, waitingOn).length > 0) return 'waiting_on_you'
+export function stateGroup(state: ItemState, waitingOn: WaitingOn = 'unite', hasQuestion = false): StateGroup {
+  if (clientActions(state, waitingOn, hasQuestion).length > 0) return 'waiting_on_you'
   switch (state) {
     case 'blocked':
       return 'blocked'

@@ -36,6 +36,19 @@ describe('portal proxy guard', () => {
     expect(isPublicPath('/portal')).toBe(false)
   })
 
+  it('comes back to the same project after signing in, and carries nothing else from the address', async () => {
+    const back = async (path: string) => new URL((await get(path)).headers.get('location') ?? 'https://none.test/').searchParams.get('redirectTo')
+    expect(await back('/portal/project?project=growth')).toBe('/portal/project?project=growth')
+    expect(await back('/portal/project?x=1&project=growth')).toBe('/portal/project?project=growth')
+    for (const other of ['?next=/founder', '']) expect(await back(`/portal/project${other}`), other).toBe('/portal/project')
+    // A link that names no project, or two, still names none after signing in, so it never opens a different one.
+    for (const bad of ['?project=../founder', '?project=//evil.test', '?project=', '?project=A%20B', '?project=site&project=growth']) expect(await back(`/portal/project${bad}`), bad).toBe('/portal/project?project=')
+    expect(await back('/portal/changes?project=growth')).toBe('/portal/changes')
+    // A stranger's link must not put words on the sign-in page.
+    const to = new URL((await get('/portal/project?project=growth&error=call-us&access=denied&next=/founder')).headers.get('location')!)
+    expect([to.pathname, [...to.searchParams.keys()]]).toEqual(['/auth/login', ['redirectTo']])
+  })
+
   // Each of these pages then checks the owner itself (lib/portal/owner.ts: her portal_tenant_members row, aal2).
   it('lets a signed-in business owner (not on the founder allow-list) reach the home, changes, setup and verify pages', async () => {
     as(owner)

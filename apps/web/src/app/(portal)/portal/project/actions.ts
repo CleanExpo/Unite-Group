@@ -18,7 +18,7 @@ export async function submitProjectRequestAction(input: { projectSlug: string; t
   return { ok: true, message: 'Thanks. We have your request. You will see it below as Received, and we will tell you if we need more detail.' }
 }
 
-export async function respondToItemAction(input: { itemId: string; verdict: string; note: string; currentState: string; waitingOn: string }): Promise<FormState> {
+export async function respondToItemAction(input: { itemId: string; verdict: string; note: string; currentState: string; waitingOn: string; askId: string | null }): Promise<FormState> {
   const { access, db } = await portalProjectsContext()
   const result = await respondToProjectItem(access, db, input)
   if (!result.ok) return { ok: false, message: result.message }

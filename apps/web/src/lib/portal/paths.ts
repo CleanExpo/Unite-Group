@@ -30,3 +30,18 @@ export function safePortalReturn(raw: unknown): string {
   if (url.origin !== SAFE_ORIGIN || !isPortalPath(url.pathname) || url.pathname === PORTAL_VERIFY_PATH) return PORTAL_PATH
   return url.pathname + url.search
 }
+
+const PROJECT_PAGE = '/portal/project'
+/**
+ * Where to come back to after signing in. The project page keeps its project, so a link in a message still opens the right
+ * one. A link that names no project, or two, stays a link to nothing, so it never opens some other project. Everything else
+ * comes back to the page alone, and any other setting in the address is dropped.
+ */
+export function returnAfterSignIn(pathname: string, params: URLSearchParams): string {
+  const named = params.getAll('project')
+  if (pathname !== PROJECT_PAGE || named.length === 0) return pathname
+  return projectPath(named.length === 1 && /^[a-z0-9-]{1,64}$/.test(named[0]!) ? named[0]! : '')
+}
+
+/** The page for one project, so a client with two is always taken to the right one. */
+export const projectPath = (slug: string) => `${PROJECT_PAGE}?project=${encodeURIComponent(slug)}`

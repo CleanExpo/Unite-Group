@@ -1,3 +1,4 @@
+import { cleanup, fireEvent, render as mount, screen, waitFor } from '@testing-library/react'
 import { prerender } from 'react-dom/static.edge'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -5,13 +6,14 @@ vi.mock('next/navigation', () => ({ redirect: vi.fn(), useRouter: () => ({ refre
 vi.mock('@/lib/supabase/client', () => ({ createClient: vi.fn() }))
 vi.mock('@/lib/error-reporting', () => ({ captureClientError: vi.fn() }))
 vi.mock('@/lib/portal/projects/server', () => ({ portalProjectsContext: vi.fn() }))
-vi.mock('../actions', () => ({ submitProjectRequestAction: vi.fn(), respondToItemAction: vi.fn() }))
+vi.mock('../actions', () => ({ submitProjectRequestAction: vi.fn(), respondToItemAction: vi.fn(async () => ({ ok: true, message: 'Saved' })) }))
 
 import { renderedFindings } from '@/__tests__/portal-forbidden-words'
 import type { PortalAccess } from '@/lib/portal/changes/access'
 import { portalProjectsContext } from '@/lib/portal/projects/server'
 import type { PortalProjectsDb } from '@/lib/portal/projects/service'
 
+import { respondToItemAction } from '../actions'
 import ProjectPage from '../page'
 
 const OWNER = { userId: 'u1', ownerId: 'u1', tenantSlug: 'acme-demo', plan: 'comp', aal: 'aal2' } as const
@@ -23,16 +25,19 @@ function db(projects: unknown[] | null, items: unknown[] | null): PortalProjects
     rpc: vi.fn(),
     from(table) {
       return {
-        select: () => ({
-          eq: () => {
-            const order = () => ({ limit: async (n: number) => {
-              const data = table === 'portal_projects' ? projects : items
+        select: () => {
+          let after = ''
+          const step = {
+            eq: () => step,
+            gt: (_c: string, v: string) => { after = v; return step },
+            order: () => ({ limit: async (n: number) => {
+              const data = table === 'portal_projects' ? projects : [...(items ?? [])].sort((a, b) => ((a as { id: string }).id < (b as { id: string }).id ? -1 : 1)).filter((i) => (i as { id: string }).id > after)
               return data ? { data: data.slice(0, n), error: null } : { data: null, error: { message: 'boom' } }
-            } })
-            return { order, eq: () => ({ order }) }
-          },
-        }),
-      }
+            } }),
+          }
+          return step
+        },
+      } as never
     },
   }
 }
@@ -57,9 +62,9 @@ const ITEMS = [
   { ...base, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa4', title: 'Bot idea', state: 'proposed', source: 'telegram', author_kind: 'client_bot', evidence_count: 0, summary_is_ai_proposal: true, plain_summary: 'Add a stock alert' },
 ]
 
-async function render(access: PortalAccess, d: PortalProjectsDb): Promise<string> {
+async function render(access: PortalAccess, d: PortalProjectsDb, project?: string | string[]): Promise<string> {
   vi.mocked(portalProjectsContext).mockResolvedValue({ access, db: d })
-  const { prelude } = await prerender(<>{await ProjectPage()}</>)
+  const { prelude } = await prerender(<>{await ProjectPage({ searchParams: Promise.resolve({ project }) })}</>)
   return new Response(prelude).text()
 }
 
@@ -118,6 +123,37 @@ describe('/portal/project', () => {
     }
   })
 
+  it('sends each reply with the number of exactly what was on the screen', async () => {
+    const [review, question] = [ITEMS[0]!, ITEMS[3]!]
+    const numbers = { review: 'cccccccc-cccc-4ccc-8ccc-cccccccccc01', question: 'cccccccc-cccc-4ccc-8ccc-cccccccccc02' }
+    const d = db([PROJECT], [{ ...review, ask_id: numbers.review }, { ...question, ask_id: numbers.question }])
+    vi.mocked(portalProjectsContext).mockResolvedValue({ access: { kind: 'ok', owner: OWNER as never }, db: d })
+    // The body is a server component, so it is worked out here the way the server does it, then put on the screen.
+    const page = await ProjectPage({ searchParams: Promise.resolve({}) }); mount(page)
+    fireEvent.click(screen.getByRole('button', { name: 'Accept' }))
+    await waitFor(() => expect(respondToItemAction).toHaveBeenLastCalledWith({ itemId: review.id, verdict: 'accept', note: '', currentState: 'awaiting_client_review', waitingOn: 'client', askId: numbers.review }))
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'The north one' } }); fireEvent.click(screen.getByRole('button', { name: 'Send answer' }))
+    await waitFor(() => expect(respondToItemAction).toHaveBeenLastCalledWith({ itemId: question.id, verdict: 'answer', note: 'The north one', currentState: 'clarification_required', waitingOn: 'client', askId: numbers.question }))
+    cleanup()
+  })
+
+  it('starts a new question with an empty box, never with words typed for the last one', async () => {
+    const asked = async (ask_id: string) => {
+      vi.mocked(portalProjectsContext).mockResolvedValue({ access: { kind: 'ok', owner: OWNER as never }, db: db([PROJECT], [{ ...ITEMS[3]!, ask_id }]) })
+      return ProjectPage({ searchParams: Promise.resolve({}) })
+    }
+    const screenOne = mount(await asked('cccccccc-cccc-4ccc-8ccc-cccccccccc01'))
+    fireEvent.change(screen.getByLabelText('Your answer'), { target: { value: 'For the first one' } })
+    screenOne.rerender(await asked('cccccccc-cccc-4ccc-8ccc-cccccccccc01')); expect(screen.getByLabelText('Your answer')).toHaveValue('For the first one')
+    screenOne.rerender(await asked('cccccccc-cccc-4ccc-8ccc-cccccccccc02')); expect(screen.getByLabelText('Your answer')).toHaveValue('')
+    cleanup()
+  })
+
+  it('has no answer box when the team wrote only a private note', async () => {
+    const html = await render({ kind: 'ok', owner: OWNER as never }, db([PROJECT], [{ ...ITEMS[3], decision_needed: null }]))
+    expect(html).not.toContain('>Send answer<'); expect(html).toContain('Nothing is waiting on you right now.')
+  })
+
   it('says older items are not shown when the list is cut', async () => {
     const many = Array.from({ length: 501 }, (_, n) => ({ ...base, id: `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`, title: `T${n}`, state: 'in_development' }))
     const html = await render({ kind: 'ok', owner: OWNER as never }, db([PROJECT], many))
@@ -130,5 +166,24 @@ describe('/portal/project', () => {
     const html = await render({ kind: 'ok', owner: OWNER as never }, db(null, ITEMS))
     expect(html).toContain('We could not load your project')
     expect(html).not.toContain('Nothing is waiting on you')
+  })
+
+  it('opens the project the link names, and never shows another one in its place', async () => {
+    const ok = { kind: 'ok', owner: OWNER as never } as PortalAccess
+    const two = [PROJECT, { ...PROJECT, id: 'p2', slug: 'growth', name: 'Growth project' }]
+    const asked = [{ ...ITEMS[3], project_id: 'p2' }]
+    const growth = await render(ok, db(two, asked), 'growth')
+    expect(growth).toContain('Growth project</h1>'); expect(growth).toContain('Which branches should see this?')
+    const first = await render(ok, db(two, asked))
+    expect(first).toContain('href="/portal/project?project=growth"'); expect(first).toContain('1 thing needs you')
+    for (const bad of ['nope', '../founder', ['growth', 'demo-erp']]) {
+      const html = await render(ok, db(two, asked), bad)
+      expect(html).toContain('We could not find that project'); expect(html).not.toContain('Demo ERP')
+    }
+    // Even a project with the oddest name a project can have is never opened by a broken link, signed in or on the way there.
+    const odd = [{ ...PROJECT, id: 'p3', slug: '-', name: 'Odd project' }, ...two]
+    for (const bad of ['', 'A B', '../founder', ['growth', '-']]) expect(await render(ok, db(odd, asked), bad)).toContain('We could not find that project')
+    expect(await render({ kind: 'sign_in' }, db(two, asked), ['growth', 'demo-erp'])).toContain(encodeURIComponent('/portal/project?project='))
+    expect(await render({ kind: 'sign_in' }, db(two, asked), 'growth')).toContain(encodeURIComponent('/portal/project?project=growth'))
   })
 })

@@ -114,6 +114,11 @@
   border-bottom: 1px solid var(--pub-line);
 }
 
+.heroCompact {
+  min-height: 0;
+  padding: 2.5rem 0 1.75rem;
+}
+
 .heroImage {
   z-index: -2;
   object-fit: cover;
@@ -432,5 +437,47 @@
 
 .actions a.ctaSecondary,
 .actions a.ctaSecondary:hover {
+  color: var(--pub-ink);
+}
+
+/* —— Where things are up to —— */
+.needsYou {
+  border-color: var(--pub-accent);
+  background: var(--pub-accent-soft);
+}
+
+.nowTitle {
+  margin: 12px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  color: var(--pub-ink);
+}
+
+.nowList {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stages {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stages li {
+  padding-top: 8px;
+  border-top: 4px solid var(--pub-line-strong);
+  font-size: 13px;
+  color: var(--pub-muted);
+}
+
+.stages li[data-reached='true'] {
+  border-top-color: var(--pub-accent);
   color: var(--pub-ink);
 }
