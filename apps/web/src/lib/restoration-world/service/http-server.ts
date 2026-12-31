@@ -3,16 +3,20 @@
  * Bound to loopback only. The Godot client sends commands; it never sends state.
  *
  * Routes (both modes):  GET /health   GET /world   POST /command   GET /permissions   GET /people/<id>/record
+ *                       GET /water-path/<id>
  * Routes (test mode):   POST /test/reset   POST /test/fixture {commands}   POST /test/goto {stage}   GET /test/evidence
  * POST /command requires the x-rw-actor header naming a known identity holding the scenario's role.
  * L3: GET /permissions lists the actions the acting identity may take; GET /people/<id>/record is the restricted
  * employment record, refused (403, audited) to a role the permission table does not allow.
+ * UNI-4362: GET /water-path/<id> is where water goes in one house after one loss, worked out by ../water-path. It is the same
+ * for every player, holds no world state and is labelled illustrative.
  * In live mode the /test/* routes are not mounted at all (404), and the service object refuses them too.
  * GET /test/evidence returns the accepted-command log, the permission-denial audit, the attempt log (every
  * attempt incl. rejected ones, unparseable or oversized bodies, on commands and on privileged controls) and the current state.
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { waterPath } from '../water-path'
 import { PrivilegedControlRefused, statusFor, WorldService, type ServiceMode } from './world-service'
 
 export { statusFor }
@@ -209,6 +213,11 @@ export function startWorldServer(options: WorldServerOptions): Promise<RunningWo
       if (req.method === 'GET' && recordPath) {
         const result = service.readRecord(actorOf(req), recordPath[1])
         return send(res, statusFor(result), result, mode)
+      }
+      const waterRoute = /^\/water-path\/([a-z0-9-]{1,64})$/.exec(path)
+      if (req.method === 'GET' && waterRoute) {
+        const found = waterPath(waterRoute[1])
+        return send(res, found ? 200 : 404, found ? { ok: true, path: found } : { ok: false, code: 'not-found' }, mode)
       }
       if (req.method === 'POST' && path === '/command') {
         const body = await readJson(req)
