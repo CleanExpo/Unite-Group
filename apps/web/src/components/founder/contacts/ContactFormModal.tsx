@@ -12,6 +12,11 @@ interface ContactFormModalProps {
 
 const STATUS_OPTIONS: Contact['status'][] = ['lead', 'prospect', 'client', 'churned', 'archived']
 
+/** Tags as typed in the box. One that holds a comma, a quote or outer spaces is shown in quotes, so that it always reads back as the same tag. */
+export const showTags = (tags: string[]): string => tags.map((t) => (/[",]|^\s|\s$/.test(t) ? `"${t.replace(/"/g, '""')}"` : t)).join(', ')
+export const readTags = (typed: string): string[] =>
+  [...typed.matchAll(/\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))(?:,|$)/g)].map(([, quoted, plain]) => quoted?.replace(/""/g, '"') ?? plain.trim()).filter((t) => t.trim())
+
 export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalProps) {
   const isEdit = contact !== null
   const fieldId = useId()
@@ -24,7 +29,8 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
   const [role, setRole] = useState(contact?.role ?? '')
   const [status, setStatus] = useState<Contact['status']>(contact?.status ?? 'lead')
   const [businessId, setBusinessId] = useState(contact?.business_id ?? '')
-  const [tagsInput, setTagsInput] = useState(contact?.tags?.join(', ') ?? '')
+  const tagsShown = showTags(contact?.tags ?? [])
+  const [tagsInput, setTagsInput] = useState(tagsShown)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -33,12 +39,9 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
     setSaving(true)
     setError(null)
 
-    const tags = tagsInput
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean)
+    const tags = tagsInput === tagsShown ? contact?.tags ?? [] : readTags(tagsInput)
 
-    const body = {
+    const typed = {
       first_name: firstName || null,
       last_name: lastName || null,
       email: email || null,
@@ -48,6 +51,16 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
       status,
       business_id: businessId || null,
       tags,
+    }
+    // An edit sends only what was changed here, so a form left open cannot undo what happened to the contact in the meantime
+    // (a lead who has since paid would otherwise go back to being a lead).
+    const before: Record<string, unknown> = { ...contact }
+    const body = isEdit
+      ? Object.fromEntries(Object.entries(typed).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key] || (key === 'tags' ? [] : null))))
+      : typed
+    if (isEdit && Object.keys(body).length === 0) {
+      onClose()
+      return
     }
 
     try {

@@ -27,6 +27,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { EDITIONS } from '@/app/cards/editions'
 import { CARD_EXTRA_BUSINESS } from '@/app/cards/order/order-view'
 import { INTAKE_REFUSALS } from '@/lib/card/intake-refusals'
+import { buildCardForOrder } from '@/lib/cards/card-build'
 import { leadAlertEmailTo, mailtrapFromEmail, sendEmail } from '@/lib/integrations/mailtrap'
 import { createServiceClient } from '@/lib/supabase/service'
 
@@ -38,6 +39,24 @@ export const dynamic = 'force-dynamic'
 
 export const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]{1,200}$/ // Stripe checkout session id shape
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
+
+// ONE Australian number, stored as it is written here. Each kind has one exact length, so two numbers in the box, an ABN, an extension or
+// a missing digit is refused aloud and never becomes a wrong Call link. An overseas business leaves the box blank; the founder adds it.
+const PHONES: readonly [RegExp, string][] = [
+  [/^(04\d\d)(\d{3})(\d{3})$/, '$1 $2 $3'],
+  [/^(0[2378])(\d{4})(\d{4})$/, '$1 $2 $3'],
+  [/^(1[38]00)(\d{3})(\d{3})$/, '$1 $2 $3'],
+  [/^(13)([1-9]\d)(\d\d)$/, '$1 $2 $3'],
+]
+function phoneNumber(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const digits = value.replace(/[().\s-]/g, '').replace(/^\+61(?=1[38])/, '').replace(/^\+610?/, '0')
+  const kind = PHONES.find(([shape]) => shape.test(digits))
+  return kind ? digits.replace(...kind) : null
+}
+
+/** Sent by the buyer, so a value we cannot use is refused aloud and not dropped (false and 0 included). */
+const given = (v: unknown) => v != null && v !== ''
 
 const LINK = /^https?:\/\/[^\s<>"]+$/i
 
@@ -110,22 +129,24 @@ export async function POST(request: NextRequest) {
   const sessionId = typeof body.session_id === 'string' && SESSION_ID.test(body.session_id) ? body.session_id : null
   const name = text(body.name, 120)
   const email = text(body.email, 254)
-  const business = body.business == null || body.business === '' ? null : text(body.business, 120)
-  const whereMet = body.where_met == null || body.where_met === '' ? null : text(body.where_met, 500)
+  const business = !given(body.business) ? null : text(body.business, 120)
+  const whereMet = !given(body.where_met) ? null : text(body.where_met, 500)
+  const phone = !given(body.phone) ? null : phoneNumber(body.phone)
   const film = typeof body.film === 'string' && FILM_CHOICES.includes(body.film) ? body.film : null
   const contactDetails = text(body.contact_details, 500)
-  const logoLink = body.logo_link == null || body.logo_link === '' ? null : text(body.logo_link, 500)
-  const brief = body.brief == null || body.brief === '' ? null : text(body.brief, 1500)
+  const logoLink = !given(body.logo_link) ? null : text(body.logo_link, 500)
+  const brief = !given(body.brief) ? null : text(body.brief, 1500)
   if (!sessionId) return NextResponse.json({ error: INTAKE_REFUSALS.session }, { status: 400 })
   if (!name) return NextResponse.json({ error: INTAKE_REFUSALS.name }, { status: 400 })
   if (!email || !EMAIL.test(email)) return NextResponse.json({ error: INTAKE_REFUSALS.email }, { status: 400 })
-  if (body.business && business === null) return NextResponse.json({ error: INTAKE_REFUSALS.business }, { status: 400 })
-  if (body.where_met && whereMet === null) return NextResponse.json({ error: INTAKE_REFUSALS.whereMet }, { status: 400 })
+  if (given(body.business) && business === null) return NextResponse.json({ error: INTAKE_REFUSALS.business }, { status: 400 })
+  if (given(body.where_met) && whereMet === null) return NextResponse.json({ error: INTAKE_REFUSALS.whereMet }, { status: 400 })
 
+  if (given(body.phone) && phone === null) return NextResponse.json({ error: INTAKE_REFUSALS.phone }, { status: 400 })
   if (!film) return NextResponse.json({ error: INTAKE_REFUSALS.film }, { status: 400 })
   if (!contactDetails) return NextResponse.json({ error: INTAKE_REFUSALS.contactDetails }, { status: 400 })
-  if (body.logo_link && (logoLink === null || !LINK.test(logoLink))) return NextResponse.json({ error: INTAKE_REFUSALS.logoLink }, { status: 400 })
-  if (body.brief && brief === null) return NextResponse.json({ error: INTAKE_REFUSALS.brief }, { status: 400 })
+  if (given(body.logo_link) && (logoLink === null || !LINK.test(logoLink))) return NextResponse.json({ error: INTAKE_REFUSALS.logoLink }, { status: 400 })
+  if (given(body.brief) && brief === null) return NextResponse.json({ error: INTAKE_REFUSALS.brief }, { status: 400 })
 
   const admin = createServiceClient()
   const { data: orders, error: lookupError } = await admin
@@ -151,7 +172,11 @@ export async function POST(request: NextRequest) {
     console.error('[cards/intake] existing intake lookup failed:', existingError?.message)
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
-  if (existing.length > 0) return NextResponse.json({ error: INTAKE_REFUSALS.alreadyHave }, { status: 409 })
+  if (existing.length > 0) {
+    // The details are already stored. If the first request died before the card was made, this one makes it.
+    await buildCardForOrder(admin, order.id)
+    return NextResponse.json({ error: INTAKE_REFUSALS.alreadyHave }, { status: 409 })
+  }
 
   const filmLabel = film === MADE_FOR_YOU ? 'Business Pack (no film chosen)' : (EDITIONS.find((e) => e.name === film)?.label ?? film)
   const lines = [
@@ -161,6 +186,7 @@ export async function POST(request: NextRequest) {
     `Name: ${name}`,
     `Business: ${business ?? '(not given)'}`,
     `Email: ${email}`,
+    `Phone for the card: ${phone ?? '(not given)'}`,
     `Show at the end of the film: ${contactDetails}`,
     `Logo link: ${logoLink ?? '(none; buyer will reply to the receipt email with the logo)'}`,
     `Brief: ${brief ?? '(none)'}`,
@@ -178,6 +204,7 @@ export async function POST(request: NextRequest) {
       where_met: whereMet,
       film,
       contact_details: contactDetails,
+      ...(phone ? { phone } : {}), // column added by 20261229090000_card_intake_to_client
       logo_link: logoLink,
       brief,
       delivery_state: 'pending',
@@ -186,11 +213,16 @@ export async function POST(request: NextRequest) {
     .single()
   if (claimError || !claim) {
     if ((claimError as { code?: string } | null)?.code === '23505') {
+      await buildCardForOrder(admin, order.id)
       return NextResponse.json({ error: INTAKE_REFUSALS.alreadyHave }, { status: 409 })
     }
     console.error('[cards/intake] claim insert failed:', (claimError as { message?: string } | null)?.message)
     return NextResponse.json({ error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
+
+  // The CRM client and the draft card. Runs beside the alert email so neither waits on or can stop the other; it never throws, has
+  // its own time limit, and /api/cron/card-builds retries whatever it did not finish.
+  const build = buildCardForOrder(admin, order.id)
 
   // Record the delivery outcome. Never throws: the details are already stored, so a failure here is only logged.
   const recordDelivery = async (patch: { delivery_state: 'sent' | 'failed'; provider_message_id?: string | null; delivered_at?: string }) => {
@@ -219,12 +251,12 @@ export async function POST(request: NextRequest) {
     if (messageId === null) throw new Error('email not sent (no API key or no message id)')
   } catch (err) {
     console.error('[cards/intake] delivery email failed:', err instanceof Error ? err.message : err)
-    await recordDelivery({ delivery_state: 'failed' })
+    await Promise.all([recordDelivery({ delivery_state: 'failed' }), build])
     return NextResponse.json(
       { received: true, message: "We have your details. If you don't hear from us within one business day, reply to your payment receipt email." },
       { status: 202 },
     )
   }
-  await recordDelivery({ delivery_state: 'sent', provider_message_id: messageId, delivered_at: new Date().toISOString() })
+  await Promise.all([recordDelivery({ delivery_state: 'sent', provider_message_id: messageId, delivered_at: new Date().toISOString() }), build])
   return NextResponse.json({ received: true }, { status: 201 })
 }

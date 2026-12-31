@@ -3,10 +3,29 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Users } from 'lucide-react'
 import type { Contact } from '@/types/database'
+import { isTestContact } from '@/lib/card/test-contact'
 import { ContactsTable } from './ContactsTable'
 import { ContactFormModal } from './ContactFormModal'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { PageHeader } from '@/components/ui/PageHeader'
+
+const PAGE = 500 // the most /api/contacts gives at once
+
+/**
+ * Every contact, newest first: search and the status filter run here, so one left out would look like it does not exist.
+ * Each page starts after the last id read, so a contact added or deleted while the pages load cannot make another be skipped.
+ */
+async function loadAll(): Promise<Contact[]> {
+  const all: Contact[] = []
+  for (let after = '00000000-0000-0000-0000-000000000000'; ; after = all[all.length - 1].id) {
+    const res = await fetch(`/api/contacts?limit=${PAGE}&after=${after}`)
+    if (!res.ok) throw new Error('Failed to load contacts')
+    const data = await res.json()
+    const page: Contact[] = data.contacts ?? data
+    all.push(...page)
+    if (page.length < PAGE) return all.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+  }
+}
 
 const STATUS_OPTIONS = ['all', 'lead', 'prospect', 'client', 'churned', 'archived'] as const
 
@@ -23,20 +42,22 @@ export function ContactsPageClient() {
   const searchId = useId()
   const statusFilterId = useId()
 
+  const listsAsked = useRef(0)
+  const deleted = useRef<Set<string>>(new Set())
   const fetchContacts = useCallback(async () => {
+    const asked = ++listsAsked.current // only the newest list may fill the page: an older one arriving last must not hide a contact just saved
     setLoading(true)
     try {
-      const res = await fetch('/api/contacts')
-      if (!res.ok) throw new Error('Failed to load contacts')
-      const data = await res.json()
-      setContacts(data.contacts ?? data)
+      const all = await loadAll()
+      if (asked !== listsAsked.current) return
+      setContacts(all.filter((c) => !deleted.current.has(c.id))) // one deleted here while the list was being read
       setError(false)
     } catch {
       // Honest hard-error state — never fabricate an empty CRM (No-Invaders #1).
       // Do NOT reset contacts to []: a failed fetch must not masquerade as "no contacts yet".
-      setError(true)
+      if (asked === listsAsked.current) setError(true)
     } finally {
-      setLoading(false)
+      if (asked === listsAsked.current) setLoading(false)
     }
   }, [])
 
@@ -64,16 +85,6 @@ export function ContactsPageClient() {
     return result
   }, [contacts, statusFilter, search])
 
-  const stats = useMemo(() => {
-    const counts = { lead: 0, prospect: 0, client: 0 }
-    for (const c of contacts) {
-      if (c.status in counts) {
-        counts[c.status as keyof typeof counts]++
-      }
-    }
-    return counts
-  }, [contacts])
-
   function handleEdit(contact: Contact) {
     setEditingContact(contact)
     setShowModal(true)
@@ -90,6 +101,7 @@ export function ContactsPageClient() {
     try {
       const res = await fetch(`/api/contacts/${id}`, { method: 'DELETE' })
       if (res.ok) {
+        deleted.current.add(id)
         setContacts((prev) => prev.filter((c) => c.id !== id))
       } else {
         // Never present a failed destructive action as success — keep the row, surface the error.
@@ -179,10 +191,10 @@ export function ContactsPageClient() {
           {/* Summary stat badges */}
           <div className="flex gap-3">
             {([
-              { label: 'Leads', count: stats.lead, colour: '#3b82f6' },
-              { label: 'Prospects', count: stats.prospect, colour: '#f97316' },
-              { label: 'Clients', count: stats.client, colour: '#22c55e' },
-            ] as const).map(({ label, count, colour }) => (
+              { label: 'Leads', status: 'lead', colour: '#3b82f6' },
+              { label: 'Prospects', status: 'prospect', colour: '#f97316' },
+              { label: 'Clients', status: 'client', colour: '#22c55e' },
+            ] as const).map(({ label, status, colour }) => (
               <div
                 key={label}
                 className="rounded-sm px-3 py-1.5 text-xs font-medium"
@@ -192,7 +204,7 @@ export function ContactsPageClient() {
                   border: `1px solid ${colour}30`,
                 }}
               >
-                {label}: {count}
+                {label}: {loading ? 'counting' : contacts.filter((c) => c.status === status && !isTestContact(c)).length}
               </div>
             ))}
           </div>

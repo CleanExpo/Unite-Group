@@ -5963,6 +5963,7 @@ export type Database = {
           metadata: Json
           phone: string | null
           role: string | null
+          source: string | null
           status: string
           tags: string[]
           updated_at: string
@@ -5979,6 +5980,7 @@ export type Database = {
           metadata?: Json
           phone?: string | null
           role?: string | null
+          source?: string | null
           status?: string
           tags?: string[]
           updated_at?: string
@@ -5995,6 +5997,7 @@ export type Database = {
           metadata?: Json
           phone?: string | null
           role?: string | null
+          source?: string | null
           status?: string
           tags?: string[]
           updated_at?: string

@@ -1,6 +1,6 @@
 // src/components/founder/contacts/__tests__/ContactsPageClient.test.tsx
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 
 import { ContactsPageClient } from '../ContactsPageClient'
@@ -28,6 +28,74 @@ function fetchWithDelete(del: { ok: boolean; status?: number } | Error) {
 }
 
 describe('ContactsPageClient', () => {
+  it('counts every contact listed by status, leaves a test payment out, and labels it', async () => {
+    const contact = (id: string, status: string, source: string | null) => ({ ...ONE_CONTACT, id, status, source })
+    global.fetch = vi.fn(async () => ({ ok: true, json: async () => [contact('1', 'client', 'card_order'), contact('2', 'client', null), contact('3', 'client', 'card_order_test'), contact('4', 'lead', null), contact('5', 'prospect', 'card_order_test')] })) as unknown as typeof fetch
+    render(<ContactsPageClient />)
+    expect(screen.getByText('Clients: counting')).toBeInTheDocument()
+    expect(await screen.findByText('Clients: 2')).toBeInTheDocument()
+    expect(screen.getByText('Leads: 1')).toBeInTheDocument()
+    expect(screen.getByText('Prospects: 0')).toBeInTheDocument()
+    expect(screen.getAllByText('Test payment, not counted')).toHaveLength(2)
+  })
+
+  // answers like the route: in id order, after the id given
+  const pageOf = (all: { id: string }[], url: string) => {
+    const q = new URL(url, 'https://app.test').searchParams
+    return all.filter((c) => c.id > q.get('after')!).sort((a, b) => (a.id < b.id ? -1 : 1)).slice(0, Number(q.get('limit')))
+  }
+  const id = (n: number) => `0a1b2c3d-0000-4000-8000-${String(n).padStart(12, '0')}`
+
+  it('finds a contact past the first page even when another is deleted while the pages load, and says when nothing matches', async () => {
+    let all = Array.from({ length: 501 }, (_, i) => ({ ...ONE_CONTACT, id: id(i), first_name: i === 500 ? 'Olive' : `New${i}` }))
+    global.fetch = vi.fn(async (url: string) => {
+      const page = pageOf(all, url)
+      all = all.filter((c) => c.id !== id(0))
+      return { ok: true, json: async () => page }
+    }) as unknown as typeof fetch
+    render(<ContactsPageClient />)
+    const search = await screen.findByLabelText('Search contacts')
+    fireEvent.change(search, { target: { value: 'olive' } })
+    expect(await screen.findByText('Olive Doe', {}, { timeout: 5000 })).toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'nobody' } })
+    expect(screen.getByText('No contacts match')).toBeInTheDocument()
+  })
+
+  it('lists the newest contact first', async () => {
+    const all = [{ ...ONE_CONTACT, id: id(1), first_name: 'Older' }, { ...ONE_CONTACT, id: id(2), first_name: 'Newer', created_at: '2026-02-01T00:00:00Z' }]
+    global.fetch = vi.fn(async (url: string) => ({ ok: true, json: async () => pageOf(all, url) })) as unknown as typeof fetch
+    render(<ContactsPageClient />)
+    await screen.findByText('Newer Doe')
+    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Newer Doe', 'Older Doe'])
+  })
+
+  it('shows an error, not a short list, when a later page fails', async () => {
+    const page = Array.from({ length: 500 }, (_, i) => ({ ...ONE_CONTACT, id: id(i) }))
+    global.fetch = vi.fn(async (url: string) => (url.includes(`after=${id(499)}`) ? { ok: false, status: 500 } : { ok: true, json: async () => page })) as unknown as typeof fetch
+    render(<ContactsPageClient />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contacts unavailable')
+  })
+
+  it.each([
+    ['answers', () => ({ ok: true, json: async () => [] })],
+    ['fails', () => ({ ok: false, status: 500 })],
+  ])('keeps a contact just saved when an older list %s last', async (_, older) => {
+    const lists: ((answer: unknown) => void)[] = []
+    global.fetch = vi.fn((url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') return Promise.resolve({ ok: true })
+      return new Promise((resolve) => lists.push(resolve))
+    }) as unknown as typeof fetch
+    render(<ContactsPageClient />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }))
+    fireEvent.change(screen.getByLabelText('First Name *'), { target: { value: 'Jane' } })
+    fireEvent.submit(screen.getByLabelText('First Name *').closest('form')!)
+    await waitFor(() => expect(lists).toHaveLength(2))
+    await act(async () => lists[1]({ ok: true, json: async () => [ONE_CONTACT] }))
+    await act(async () => lists[0](older()))
+    expect(screen.getByText('Jane Doe')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
+
   it('renders the legitimate empty state when the fetch SUCCEEDS but returns no contacts', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -139,6 +207,7 @@ describe('ContactsPageClient — delete contact (UNI-2220)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(screen.queryByText('Jane Doe')).toBeNull())
+    expect(screen.queryByText('Leads: 1')).toBeNull()
     expect(screen.queryByText(/could not delete/i)).toBeNull()
   })
 })

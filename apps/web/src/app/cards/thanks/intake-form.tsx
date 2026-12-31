@@ -21,6 +21,7 @@ export function buildIntakeBody(form: FormData, sessionId: string) {
     name: value('name'),
     business: value('business'),
     email: value('email'),
+    phone: value('phone'),
     contact_details: value('contact_details'),
     logo_link: value('logo_link'),
     brief: value('brief'),
@@ -101,6 +102,11 @@ export function IntakeForm({ reference }: { reference: string }) {
         <div className={f.wide}>
           <label htmlFor="email" className={f.label}>Email (the one you paid with)</label>
           <input id="email" name="email" type="email" required maxLength={254} autoComplete="email" className={f.field} />
+        </div>
+        <div className={f.wide}>
+          <label htmlFor="phone" className={f.label}>Phone number for your card (optional)</label>
+          {/* No maxLength: it would cut the end off a long number without a word. The route checks the whole number and says if it is too long. */}
+          <input id="phone" name="phone" type="tel" autoComplete="tel" className={f.field} />
         </div>
         <div className={f.wide}>
           <label htmlFor="film" className={f.label}>Which film did you choose?</label>

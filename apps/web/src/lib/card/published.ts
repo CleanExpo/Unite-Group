@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 
 import { getSupabaseAnonConfig } from '@/lib/supabase/env-guard'
 
@@ -103,15 +103,15 @@ export async function getStaffCard(slug: string, client?: StaffCardReader): Prom
   }
 }
 
-/** A published card's public fields, or null for an unknown, draft or invalid slug. A failed read throws. */
-export async function getPublishedCard(slug: string, client?: ProfileReader): Promise<PublicCard | null> {
-  if (!isValidSlug(slug)) return null
-  const reader = client ?? anonReader()
+async function readProfile(slug: string, reader: ProfileReader): Promise<ProfileRow | null> {
   const read = (columns: string) => reader.from('card_profiles').select(columns).eq('card_slug', slug).maybeSingle()
   let { data, error } = await read(PUBLIC_COLUMNS)
   if (error && isMissingFilmColumn(error)) ({ data, error } = await read(COLUMNS_BEFORE_FILM))
   if (error) throw new Error(`card read failed: ${error.message}`)
-  if (!data || !data.published_at) return null
+  return data
+}
+
+function toCard(data: ProfileRow): PublicCard {
   return {
     slug: data.card_slug,
     displayName: data.display_name,
@@ -122,4 +122,24 @@ export async function getPublishedCard(slug: string, client?: ProfileReader): Pr
     serviceArea: data.service_area,
     filmSrc: cardFilmSrc(data.film_src),
   }
+}
+
+/** A published card's public fields, or null for an unknown, draft or invalid slug. A failed read throws. */
+export async function getPublishedCard(slug: string, client?: ProfileReader): Promise<PublicCard | null> {
+  if (!isValidSlug(slug)) return null
+  const data = await readProfile(slug, client ?? anonReader())
+  return data?.published_at ? toCard(data) : null
+}
+
+/**
+ * A card its owner is signed in to see, draft or published. Published cards are readable by everyone, so ownership is checked here as
+ * well as by row level security; null when it is not this person's card.
+ */
+export async function getOwnedCard(slug: string, client: SupabaseClient, ownerId: string): Promise<{ card: PublicCard; published: boolean } | null> {
+  if (!isValidSlug(slug)) return null
+  const owner = await client.from('card_owners').select('card_slug').eq('card_slug', slug).eq('founder_id', ownerId).maybeSingle()
+  if (owner.error) throw new Error(`card owner read failed: ${owner.error.message}`)
+  if (!owner.data) return null
+  const data = await readProfile(slug, client as unknown as ProfileReader)
+  return data ? { card: toCard(data), published: Boolean(data.published_at) } : null
 }

@@ -32,7 +32,7 @@ describe('/cards/thanks', () => {
   it('thanks the buyer and shows the intake fields, carrying the reference', async () => {
     const html = await render({ session_id: 'cs_test_a1' })
     expect(html).toContain('Thank you')
-    for (const name of ['name', 'business', 'email', 'contact_details', 'logo_link', 'brief', 'where_met']) expect(html).toMatch(new RegExp(`<(input|textarea|select)[^>]*name="${name}"`))
+    for (const name of ['name', 'business', 'email', 'phone', 'contact_details', 'logo_link', 'brief', 'where_met']) expect(html).toMatch(new RegExp(`<(input|textarea|select)[^>]*name="${name}"`))
     expect(html).not.toMatch(/type="file"/)
     expect(html).toContain('cs_test_a1')
   })
@@ -78,6 +78,7 @@ describe('buildIntakeBody', () => {
     form.set('name', ' Sample Client ')
     form.set('business', 'Sample Plumbing Co')
     form.set('email', 'sample@example.invalid')
+    form.set('phone', ' 0491 570 006 ')
     form.set('contact_details', ' 0400 000 000 ')
     form.set('logo_link', 'https://example.invalid/logo.png')
     form.set('where_met', 'Expo')
@@ -87,6 +88,7 @@ describe('buildIntakeBody', () => {
       name: 'Sample Client',
       business: 'Sample Plumbing Co',
       email: 'sample@example.invalid',
+      phone: '0491 570 006',
       contact_details: '0400 000 000',
       logo_link: 'https://example.invalid/logo.png',
       brief: '',

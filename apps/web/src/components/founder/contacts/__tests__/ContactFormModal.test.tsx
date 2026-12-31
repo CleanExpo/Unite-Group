@@ -1,6 +1,6 @@
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
-import { ContactFormModal } from '../ContactFormModal'
+import { ContactFormModal, readTags, showTags } from '../ContactFormModal'
 import type { Contact } from '@/types/database'
 
 const mockContact: Contact = {
@@ -67,5 +67,81 @@ describe('ContactFormModal', () => {
     expect(screen.getByLabelText('Status')).toBeInTheDocument()
     expect(screen.getByLabelText('Business')).toBeInTheDocument()
     expect(screen.getByLabelText('Tags (comma-separated)')).toBeInTheDocument()
+  })
+
+  it('leaves an untouched tag alone, even one that holds a comma', async () => {
+    const onSave = vi.fn()
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response)
+    render(<ContactFormModal {...defaultProps} onSave={onSave} contact={{ ...mockContact, tags: ['Sydney, NSW'] }} />)
+    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'New Co' } })
+    fireEvent.submit(screen.getByLabelText('Company').closest('form')!)
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body))).toEqual({ company: 'New Co' })
+  })
+
+  it('keeps a tag that holds a comma whole when another is added', async () => {
+    const onSave = vi.fn()
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response)
+    render(<ContactFormModal {...defaultProps} onSave={onSave} contact={{ ...mockContact, tags: ['Sydney, NSW'] }} />)
+    fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), { target: { value: '"Sydney, NSW", vip' } })
+    fireEvent.submit(screen.getByLabelText('Company').closest('form')!)
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body))).toEqual({ tags: ['Sydney, NSW', 'vip'] })
+  })
+
+  it.each([
+    [['Sydney', 'Sydney, NSW']],
+    [['Sydney, NSW', 'Sydney', 'NSW', 'Auckland']],
+    [[' East ', 'West']],
+    [['the "big", one', '"', 'a"b', ',']],
+    [[]],
+  ])('shows %j so that it reads back the same, and so does what is left when any one is removed', (tags) => {
+    expect(readTags(showTags(tags))).toEqual(tags)
+    tags.forEach((_, i) => {
+      const left = tags.filter((_, j) => j !== i)
+      expect(readTags(showTags(left))).toEqual(left)
+    })
+  })
+
+  it.each([
+    [' a ,, b,', ['a', 'b']],
+    ['', []],
+    ['"half, open', ['"half', 'open']],
+    ['5" pipe, b', ['5" pipe', 'b']],
+    ['"a" b, c', ['"a" b', 'c']],
+  ])('reads %j', (typed, tags) => {
+    expect(readTags(typed)).toEqual(tags)
+  })
+
+  it('sends only what was changed, so a form left open cannot undo a purchase made meanwhile', async () => {
+    const onSave = vi.fn()
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response)
+    render(<ContactFormModal {...defaultProps} onSave={onSave} contact={{ ...mockContact, status: 'lead', role: null }} />)
+    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'New Co' } })
+    fireEvent.submit(screen.getByLabelText('Company').closest('form')!)
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    const [url, init] = vi.mocked(fetch).mock.calls.at(-1)!
+    expect([url, init?.method, JSON.parse(String(init?.body))]).toEqual(['/api/contacts/c1', 'PATCH', { company: 'New Co' }])
+  })
+
+  it('can still clear a field, change tags and set the status', async () => {
+    const onSave = vi.fn()
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response)
+    render(<ContactFormModal {...defaultProps} onSave={onSave} contact={mockContact} />)
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), { target: { value: 'vip' } })
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'archived' } })
+    fireEvent.submit(screen.getByLabelText('Phone').closest('form')!)
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body))).toEqual({ phone: null, tags: ['vip'], status: 'archived' })
+  })
+
+  it('closes without saving when nothing was changed', () => {
+    vi.mocked(fetch).mockClear()
+    const onClose = vi.fn()
+    render(<ContactFormModal {...defaultProps} onClose={onClose} contact={mockContact} />)
+    fireEvent.submit(screen.getByLabelText('Phone').closest('form')!)
+    expect(onClose).toHaveBeenCalledOnce()
+    expect(fetch).not.toHaveBeenCalled()
   })
 })

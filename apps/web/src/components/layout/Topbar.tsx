@@ -30,6 +30,7 @@ const BREADCRUMB_MAP: Record<string, string> = {
   '/founder/campaigns':   'Campaigns',
   '/founder/experiments': 'Experiments',
   '/founder/contacts':    'Contacts',
+  '/founder/card-orders': 'Card orders',
   '/founder/email':       'Email',
   '/founder/calendar':    'Calendar',
   '/founder/skills':      'Skills',

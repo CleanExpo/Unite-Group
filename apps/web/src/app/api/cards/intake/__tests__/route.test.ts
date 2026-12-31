@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
@@ -64,7 +66,7 @@ function mockDb(
  * A stateful card_order_intakes with a real UNIQUE(order_id): the first insert wins, later ones get 23505.
  * insert yields to the event loop first so two concurrent requests both pass the "existing" read, as in production.
  */
-function statefulDb(opts: { updateError?: unknown } = {}) {
+function statefulDb(opts: { updateError?: unknown; rpc?: () => Promise<unknown> } = {}) {
   type Row = { id: string; order_id: string; delivery_state: string; [k: string]: unknown }
   const rows = new Map<string, Row>()
   let n = 0
@@ -88,7 +90,9 @@ function statefulDb(opts: { updateError?: unknown } = {}) {
     },
   }))
   const del = vi.fn()
+  const rpc = vi.fn(opts.rpc ?? (async () => ({ data: [{ contact_id: 'c-1', card_slug: 'sample-client', created: true }], error: null })))
   ;(createServiceClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+    rpc,
     from: vi.fn((t: string) =>
       t === 'card_orders'
         ? { select: () => ({ eq: () => ({ limit: async () => ({ error: null, data: [ORDER] }) }) }) }
@@ -100,7 +104,7 @@ function statefulDb(opts: { updateError?: unknown } = {}) {
           },
     ),
   })
-  return { insert, update, del, rows }
+  return { insert, update, del, rows, rpc }
 }
 
 describe('POST /api/cards/intake', () => {
@@ -124,6 +128,46 @@ describe('POST /api/cards/intake', () => {
       brief: null,
       delivery_state: 'pending',
     })
+  })
+
+  it.each([
+    ['0491 570 006', '0491 570 006'],
+    [' (02) 5550 1234 ', '02 5550 1234'],
+    ['+61 (0)491 570 006', '0491 570 006'],
+    ['+61 2 5550 1234', '02 5550 1234'],
+    ['+61 1300 975 707', '1300 975 707'],
+    ['1300 000 000', '1300 000 000'],
+    ['0491.570.006', '0491 570 006'],
+    ['0491\u00a0570  006', '0491 570 006'],
+    ['+61.(0)491.570.006', '0491 570 006'],
+    ['+61 0491 570 006', '0491 570 006'],
+    ['1800-000-000', '1800 000 000'],
+    ['13 12 34', '13 12 34'],
+    ['04' + ' '.repeat(22) + '91570006', '0491 570 006'],
+    ['04' + ' '.repeat(120) + '91570006', '0491 570 006'],
+  ])('stores the phone typed in the phone box: %s', async (typed, stored) => {
+    const db = mockDb({ data: [ORDER] })
+    expect((await POST(req({ ...BODY, phone: typed }))).status).toBe(201)
+    expect(db.insert).toHaveBeenCalledWith(expect.objectContaining({ phone: stored }))
+    expect(vi.mocked(sendEmail).mock.calls[0][0].text).toContain(`Phone for the card: ${stored}`)
+  })
+
+  it('stores only a phone the card itself accepts, or the order could never be built', async () => {
+    const sql = readFileSync('supabase/migrations/20261025090000_card_profiles.sql', 'utf8')
+    const card = new RegExp(/phone ~ '([^']+)'/.exec(sql)![1])
+    expect(card.test('0491.570.006')).toBe(false)
+    for (const typed of ['0491.570.006', '1300 000 000', '02-5550-1234', '(02) 5550.1234', '+61(0)491570006', '131234', '.0491570006.']) {
+      const db = mockDb({ data: [ORDER] })
+      expect((await POST(req({ ...BODY, phone: typed }))).status).toBe(201)
+      expect(db.insert.mock.calls[0][0].phone).toMatch(card)
+    }
+  })
+
+  it('never takes a phone out of the contact details', async () => {
+    const db = mockDb({ data: [ORDER] })
+    expect((await POST(req({ ...BODY, phone: '' }))).status).toBe(201)
+    expect(db.insert).toHaveBeenCalledWith(expect.not.objectContaining({ phone: expect.anything() }))
+    expect(vi.mocked(sendEmail).mock.calls[0][0].text).toContain('Phone for the card: (not given)')
   })
 
   it.each([[null], [[]], ['text'], [7]])('refuses a body that is not an object: %j', async (body) => {
@@ -198,6 +242,29 @@ describe('POST /api/cards/intake', () => {
     ['an unknown film', { ...BODY, film: 'not-a-film' }],
     ['no contact details', { ...BODY, contact_details: ' ' }],
     ['a logo link that is not http(s)', { ...BODY, logo_link: 'javascript:alert(1)' }],
+    ['words in the phone box', { ...BODY, phone: 'Fax 02 5550 1234' }],
+    ['two numbers in the phone box', { ...BODY, phone: '0491570006 025550123' }],
+    ['two 13 numbers in the phone box', { ...BODY, phone: '13 12 34 - 13 56 78' }],
+    ['a 13 number typed twice', { ...BODY, phone: '131234 131234' }],
+    ['two 13 numbers after +61', { ...BODY, phone: '+61 131234 131234' }],
+    ['a 13 number with digits added', { ...BODY, phone: '+61 131234 1234' }],
+    ['two overseas numbers', { ...BODY, phone: '+1 5550100 - 5550101' }],
+    ['an overseas number with an extension', { ...BODY, phone: '+1 202 555 0100 1234' }],
+    ['an ABN in the phone box', { ...BODY, phone: '53 004 085 616' }],
+    ['an overseas number', { ...BODY, phone: '+64 21 555 1234' }],
+    ['an overseas number dialled from here', { ...BODY, phone: '0014 44 20 7946 0018' }],
+    ['a number with no area code', { ...BODY, phone: '5550 1234' }],
+    ['an ABN that starts like a country code', { ...BODY, phone: '61 412 345 678' }],
+    ['six digits that are no real number', { ...BODY, phone: '555010' }],
+    ['a phone with too few digits', { ...BODY, phone: '12345' }],
+    ['a phone longer than the client record holds', { ...BODY, phone: '0 4 9 1 5 7 0 0 0 6 1' }],
+    ['a phone that is not text', { ...BODY, phone: 491570006 }],
+    ['false for a phone', { ...BODY, phone: false }],
+    ['zero for a phone', { ...BODY, phone: 0 }],
+    ['false for a business', { ...BODY, business: false }],
+    ['zero for where we met', { ...BODY, where_met: 0 }],
+    ['zero for a logo link', { ...BODY, logo_link: 0 }],
+    ['false for a brief', { ...BODY, brief: false }],
     ['an over-long brief', { ...BODY, brief: 'x'.repeat(1501) }],
   ])('rejects %s with 400 before touching the database', async (_label, body) => {
     const db = mockDb({ data: [ORDER] })
@@ -424,5 +491,42 @@ describe('POST /api/cards/intake: staff cards in the alert email', () => {
     expect((await POST(req(BODY))).status).toBe(409)
     expect(db.extrasIlike).not.toHaveBeenCalled()
     expect(sendEmail).not.toHaveBeenCalled()
+  })
+})
+
+describe('POST /api/cards/intake makes the CRM client and draft card (UNI-2996 G6)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  it('builds for the stored order', async () => {
+    const db = statefulDb()
+    expect((await POST(req(BODY))).status).toBe(201)
+    expect(db.rpc).toHaveBeenCalledWith('card_intake_to_client', { p_order_id: 'order-1' })
+  })
+
+  it('a failed build changes nothing for the buyer, and sending the form again repairs it', async () => {
+    let broken = true
+    const db = statefulDb({ rpc: async () => (broken ? { data: null, error: { code: '23514' } } : { data: [{ contact_id: 'c', card_slug: 's', created: true }], error: null }) })
+    expect((await POST(req(BODY))).status).toBe(201)
+    broken = false
+    expect((await POST(req(BODY))).status).toBe(409)
+    expect(db.rpc).toHaveBeenCalledTimes(2)
+    expect(sendEmail).toHaveBeenCalledTimes(1)
+  })
+
+  it('still builds when the alert email fails', async () => {
+    vi.mocked(sendEmail).mockRejectedValueOnce(new Error('provider down'))
+    const db = statefulDb()
+    expect((await POST(req(BODY))).status).toBe(202)
+    expect(db.rpc).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not build for a wrong email', async () => {
+    const db = statefulDb()
+    expect((await POST(req({ ...BODY, email: 'someone@example.invalid' }))).status).toBe(404)
+    expect(db.rpc).not.toHaveBeenCalled()
   })
 })

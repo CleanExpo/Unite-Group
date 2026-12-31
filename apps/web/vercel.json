@@ -132,6 +132,10 @@
     {
       "path": "/api/cron/card-follow-up",
       "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/cron/card-builds",
+      "schedule": "*/15 * * * *"
     }
   ],
   "functions": {

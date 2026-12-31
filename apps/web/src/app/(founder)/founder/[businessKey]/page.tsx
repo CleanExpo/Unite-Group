@@ -5,6 +5,7 @@ export const dynamic = 'force-dynamic'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { BUSINESSES } from '@/lib/businesses'
+import { NOT_A_TEST_CONTACT } from '@/lib/card/test-contact'
 import { getUser } from '@/lib/supabase/server'
 import { createServiceClient } from '@/lib/supabase/service'
 import { loadXeroTokens } from '@/lib/integrations/xero'
@@ -118,7 +119,7 @@ export default async function BusinessHubPage({ params }: Props) {
   const supabase = createServiceClient()
 
   // Look up the DB business record by slug to get the UUID
-  const { data: dbBusiness } = await supabase
+  const { data: dbBusiness, error: businessError } = await supabase
     .from('businesses')
     .select('id')
     .eq('founder_id', user.id)
@@ -135,7 +136,8 @@ export default async function BusinessHubPage({ params }: Props) {
           .select('id', { count: 'exact', head: true })
           .eq('founder_id', user.id)
           .eq('business_id', businessId)
-      : Promise.resolve({ count: 0 }),
+          .or(NOT_A_TEST_CONTACT)
+      : Promise.resolve({ count: 0, error: businessError }),
     businessId
       ? supabase
           // nexus_* is an older Notion-like sub-system scoped by owner_id (the
@@ -159,7 +161,8 @@ export default async function BusinessHubPage({ params }: Props) {
       .limit(3),
   ])
 
-  const contactCount = ('count' in contactsResult ? contactsResult.count : 0) ?? 0
+  // null when it could not be counted, which is never shown as zero
+  const contactCount = contactsResult.error ? null : contactsResult.count
   const pages = ('data' in pagesResult ? pagesResult.data : []) ?? []
   const xeroConnected = Boolean(xeroTokens)
   const experiments = (('data' in experimentsResult ? experimentsResult.data : []) ?? []) as Array<{ id: string; title: string; status: string; experiment_type: string; created_at: string }>
@@ -221,7 +224,7 @@ export default async function BusinessHubPage({ params }: Props) {
             Contacts
           </p>
           <p className="text-sm font-medium" style={{ color: 'var(--color-text-primary)' }}>
-            {contactCount}
+            {contactCount ?? 'Not available'}
           </p>
         </div>
         <div

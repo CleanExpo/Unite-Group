@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import type { Contact } from '@/types/database'
+import { isTestContact } from '@/lib/card/test-contact'
 
 const STATUS_COLOURS: Record<Contact['status'], string> = {
   lead: '#3b82f6',
@@ -30,7 +31,7 @@ export function ContactsTable({ contacts, loading, onEdit, onDelete }: ContactsT
   if (contacts.length === 0) {
     return (
       <div className="flex items-center justify-center py-12 text-(--color-text-muted)">
-        No contacts yet
+        No contacts match
       </div>
     )
   }
@@ -77,6 +78,9 @@ export function ContactsTable({ contacts, loading, onEdit, onDelete }: ContactsT
                   >
                     {contact.status}
                   </span>
+                  {isTestContact(contact) && (
+                    <span className="ml-2 text-xs text-(--color-text-muted)">Test payment, not counted</span>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex flex-wrap gap-1">
