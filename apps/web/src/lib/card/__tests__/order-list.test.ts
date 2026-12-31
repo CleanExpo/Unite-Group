@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it, vi } from 'vitest'
 
-import { cardOrderState, loadCardOrders } from '../order-list'
-import { getOwnedCard } from '../published'
+import { cardOrderState, loadCardOrders } from '@/lib/card/order-list'
+import { getOwnedCard } from '@/lib/card/published'
 
 function client(tables: Record<string, { data: unknown; error?: unknown }>) {
   const eqs: unknown[][] = []

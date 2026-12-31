@@ -105,7 +105,8 @@ export function IntakeForm({ reference }: { reference: string }) {
         </div>
         <div className={f.wide}>
           <label htmlFor="phone" className={f.label}>Phone number for your card (optional)</label>
-          <input id="phone" name="phone" type="tel" maxLength={20} autoComplete="tel" className={f.field} />
+          {/* No maxLength: it would cut the end off a long number without a word. The route checks the whole number and says if it is too long. */}
+          <input id="phone" name="phone" type="tel" autoComplete="tel" className={f.field} />
         </div>
         <div className={f.wide}>
           <label htmlFor="film" className={f.label}>Which film did you choose?</label>

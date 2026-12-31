@@ -21,4 +21,4 @@ http
     upstream.on('error', () => { if (!res.headersSent) res.writeHead(502); res.end() })
     req.pipe(upstream)
   })
-  .listen(PORT, () => console.log(`gateway on ${PORT}`))
+  .listen(PORT, '127.0.0.1', () => console.log(`gateway on ${PORT}`))

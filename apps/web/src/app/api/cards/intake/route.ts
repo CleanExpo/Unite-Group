@@ -45,7 +45,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 // card_profiles.phone refuses them, and an order whose phone it refuses could never be built.
 const PHONE = /^\+?[0-9() -]+$/
 function phoneNumber(value: unknown): string | null {
-  const t = text(value, 30)?.replace(/\./g, ' ').replace(/^(\+\d{1,3})\s*\(0\)\s*/, '$1 ').trim()
+  const t = text(value, 30)?.replace(/[.\s]+/g, ' ').replace(/^(\+\d{1,3})\s*\(0\)\s*/, '$1 ').trim()
   const digits = t?.replace(/\D/g, '').length ?? 0
   return t && t.length <= 20 && PHONE.test(t) && digits >= 6 && digits <= 15 ? t : null
 }

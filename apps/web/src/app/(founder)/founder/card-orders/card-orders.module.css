@@ -8,3 +8,4 @@
 .links { display: flex; gap: 14px; align-items: center; }
 .links a { text-decoration: underline; }
 .draft { margin: 0; padding: 12px 20px; font-weight: 600; }
+.notice { padding: 24px; }

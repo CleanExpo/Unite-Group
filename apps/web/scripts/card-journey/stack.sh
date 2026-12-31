@@ -67,7 +67,7 @@ app_env() {
   export CRON_SECRET=card-journey-cron-secret FOUNDER_USER_ID="$FOUNDER" FOUNDER_ALLOWED_EMAILS="$FOUNDER_EMAIL" NEXT_TELEMETRY_DISABLED=1 CI=1
   export CARD_STRIPE_SECRET_KEY="${CARD_STRIPE_SECRET_KEY:-sk_test_not_a_real_key}" CARD_STRIPE_WEBHOOK_SECRET="${CARD_STRIPE_WEBHOOK_SECRET:-whsec_card_journey_local}" CARD_CHECKOUT_ENABLED=1
   case "$CARD_STRIPE_SECRET_KEY" in sk_test_*|rk_test_*|rkcs_test_*) ;; *) echo "CARD_STRIPE_SECRET_KEY is not a test key: refused" >&2; exit 1 ;; esac
-  unset MAILTRAP_API_KEY SENDGRID_API_KEY # nothing here may send an email
+  export MAILTRAP_API_KEY= SENDGRID_API_KEY= # nothing here may send an email: set and empty, so an .env.local cannot fill them in
 }
 
 serve() {
