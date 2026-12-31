@@ -12,21 +12,10 @@ interface ContactFormModalProps {
 
 const STATUS_OPTIONS: Contact['status'][] = ['lead', 'prospect', 'client', 'churned', 'archived']
 
-const split = (typed: string) => typed.split(',').map((t) => t.trim()).filter(Boolean)
-
-/** The tags in the box. One the contact already has is kept whole, even when it holds a comma ("Sydney, NSW"). */
-export function readTags(typed: string, existing: string[]): string[] {
-  const parts = split(typed)
-  const left = existing.map((tag) => ({ tag, parts: split(tag) })).filter((t) => t.parts.length > 0)
-  const tags: string[] = []
-  while (parts.length > 0) {
-    const at = left.findIndex((t) => t.parts.every((part, i) => part === parts[i]))
-    const known = at === -1 ? null : left.splice(at, 1)[0]
-    tags.push(known?.tag ?? parts[0])
-    parts.splice(0, known?.parts.length ?? 1)
-  }
-  return tags
-}
+/** Tags as typed in the box. One that holds a comma or a quote is shown in quotes, so that it always reads back as the same tag. */
+export const showTags = (tags: string[]): string => tags.map((t) => (/[",]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t)).join(', ')
+export const readTags = (typed: string): string[] =>
+  [...typed.matchAll(/\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))(?:,|$)/g)].map(([, quoted, plain]) => (quoted?.replace(/""/g, '"') ?? plain).trim()).filter(Boolean)
 
 export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalProps) {
   const isEdit = contact !== null
@@ -40,7 +29,7 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
   const [role, setRole] = useState(contact?.role ?? '')
   const [status, setStatus] = useState<Contact['status']>(contact?.status ?? 'lead')
   const [businessId, setBusinessId] = useState(contact?.business_id ?? '')
-  const tagsShown = contact?.tags?.join(', ') ?? ''
+  const tagsShown = showTags(contact?.tags ?? [])
   const [tagsInput, setTagsInput] = useState(tagsShown)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -50,8 +39,7 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
     setSaving(true)
     setError(null)
 
-    const existing = contact?.tags ?? []
-    const tags = tagsInput === tagsShown ? existing : readTags(tagsInput, existing)
+    const tags = tagsInput === tagsShown ? contact?.tags ?? [] : readTags(tagsInput)
 
     const typed = {
       first_name: firstName || null,

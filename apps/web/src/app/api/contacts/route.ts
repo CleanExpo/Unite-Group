@@ -4,6 +4,8 @@ import { sanitiseError } from '@/lib/error-reporting'
 
 export const dynamic = 'force-dynamic'
 
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
+
 export async function GET(request: NextRequest) {
   const user = await getUser()
   if (!user) return NextResponse.json({ error: 'Unauthorised' }, { status: 401 })
@@ -14,14 +16,15 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Math.max(parseInt(params.get('limit') ?? '100', 10) || 100, 1), 500)
   const offset = Math.max(parseInt(params.get('offset') ?? '0', 10) || 0, 0)
 
+  const after = params.get('after')
+  if (after !== null && !UUID.test(after)) return NextResponse.json({ error: 'after must be a contact id' }, { status: 400 })
+
   const supabase = await createClient()
-  const { data, error } = await supabase
-    .from('contacts')
-    .select('*')
-    .eq('founder_id', user.id)
-    .order('created_at', { ascending: false })
-    .order('id') // the same order on every page, even for contacts made at the same moment
-    .range(offset, offset + limit - 1)
+  const mine = supabase.from('contacts').select('*').eq('founder_id', user.id)
+  // `after` reads the whole book in id order: unlike an offset, it skips nobody when a contact is deleted between pages.
+  const { data, error } = await (after
+    ? mine.gt('id', after).order('id').limit(limit)
+    : mine.order('created_at', { ascending: false }).range(offset, offset + limit - 1))
 
   if (error) return NextResponse.json({ error: sanitiseError(error, 'Failed to load contacts', { route: '/api/contacts' }) }, { status: 500 })
   return NextResponse.json(data ?? [])

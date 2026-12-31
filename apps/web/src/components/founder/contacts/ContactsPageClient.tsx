@@ -10,16 +10,19 @@ import { PageHeader } from '@/components/ui/PageHeader'
 
 const PAGE = 500 // the most /api/contacts gives at once
 
-/** Every contact, page by page: search and the status filter run here, so one left out would look like it does not exist. */
+/**
+ * Every contact, newest first: search and the status filter run here, so one left out would look like it does not exist.
+ * Each page starts after the last id read, so a contact added or deleted while the pages load cannot make another be skipped.
+ */
 async function loadAll(): Promise<Contact[]> {
-  const all = new Map<string, Contact>() // by id: a contact added while the pages load moves the rest down, and one comes twice
-  for (let offset = 0; ; offset += PAGE) {
-    const res = await fetch(`/api/contacts?limit=${PAGE}&offset=${offset}`)
+  const all: Contact[] = []
+  for (let after = '00000000-0000-0000-0000-000000000000'; ; after = all[all.length - 1].id) {
+    const res = await fetch(`/api/contacts?limit=${PAGE}&after=${after}`)
     if (!res.ok) throw new Error('Failed to load contacts')
     const data = await res.json()
     const page: Contact[] = data.contacts ?? data
-    for (const contact of page) all.set(contact.id, contact)
-    if (page.length < PAGE) return [...all.values()]
+    all.push(...page)
+    if (page.length < PAGE) return all.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
   }
 }
 
@@ -53,18 +56,23 @@ export function ContactsPageClient() {
     }
   }, [])
 
+  const listsAsked = useRef(0)
+  const deleted = useRef<Set<string>>(new Set())
   const fetchContacts = useCallback(async () => {
+    const asked = ++listsAsked.current // as with the totals: an older list arriving last must not hide a contact just saved
     setLoading(true)
     void fetchCounts()
     try {
-      setContacts(await loadAll())
+      const all = await loadAll()
+      if (asked !== listsAsked.current) return
+      setContacts(all.filter((c) => !deleted.current.has(c.id))) // one deleted here while the list was being read
       setError(false)
     } catch {
       // Honest hard-error state — never fabricate an empty CRM (No-Invaders #1).
       // Do NOT reset contacts to []: a failed fetch must not masquerade as "no contacts yet".
-      setError(true)
+      if (asked === listsAsked.current) setError(true)
     } finally {
-      setLoading(false)
+      if (asked === listsAsked.current) setLoading(false)
     }
   }, [fetchCounts])
 
@@ -108,6 +116,7 @@ export function ContactsPageClient() {
     try {
       const res = await fetch(`/api/contacts/${id}`, { method: 'DELETE' })
       if (res.ok) {
+        deleted.current.add(id)
         setContacts((prev) => prev.filter((c) => c.id !== id))
         void fetchCounts()
       } else {

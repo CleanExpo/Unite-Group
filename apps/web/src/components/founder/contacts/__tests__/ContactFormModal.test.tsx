@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
-import { ContactFormModal, readTags } from '../ContactFormModal'
+import { ContactFormModal, readTags, showTags } from '../ContactFormModal'
 import type { Contact } from '@/types/database'
 
 const mockContact: Contact = {
@@ -83,21 +83,33 @@ describe('ContactFormModal', () => {
     const onSave = vi.fn()
     vi.mocked(fetch).mockResolvedValue({ ok: true } as Response)
     render(<ContactFormModal {...defaultProps} onSave={onSave} contact={{ ...mockContact, tags: ['Sydney, NSW'] }} />)
-    fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), { target: { value: 'Sydney, NSW, vip' } })
+    fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), { target: { value: '"Sydney, NSW", vip' } })
     fireEvent.submit(screen.getByLabelText('Company').closest('form')!)
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body))).toEqual({ tags: ['Sydney, NSW', 'vip'] })
   })
 
   it.each([
-    ['vip', ['Sydney, NSW', 'vip'], ['vip']],
-    ['new, Sydney, NSW', ['Sydney, NSW'], ['new', 'Sydney, NSW']],
-    ['Sydney, NSW, Sydney, NSW, x', ['Sydney', 'NSW', 'Sydney, NSW'], ['Sydney', 'NSW', 'Sydney, NSW', 'x']],
-    ['Sydney, vip', ['Sydney, NSW', 'vip'], ['Sydney', 'vip']],
-    [' a ,, b,', [], ['a', 'b']],
-    ['', ['vip'], []],
-  ])('reads %j over %j', (typed, existing, tags) => {
-    expect(readTags(typed, existing)).toEqual(tags)
+    [['Sydney', 'Sydney, NSW']],
+    [['Sydney, NSW', 'Sydney', 'NSW', 'Auckland']],
+    [['the "big", one', '"', 'a"b', ',']],
+    [[]],
+  ])('shows %j so that it reads back the same, and so does what is left when any one is removed', (tags) => {
+    expect(readTags(showTags(tags))).toEqual(tags)
+    tags.forEach((_, i) => {
+      const left = tags.filter((_, j) => j !== i)
+      expect(readTags(showTags(left))).toEqual(left)
+    })
+  })
+
+  it.each([
+    [' a ,, b,', ['a', 'b']],
+    ['', []],
+    ['"half, open', ['"half', 'open']],
+    ['5" pipe, b', ['5" pipe', 'b']],
+    ['"a" b, c', ['"a" b', 'c']],
+  ])('reads %j', (typed, tags) => {
+    expect(readTags(typed)).toEqual(tags)
   })
 
   it('sends only what was changed, so a form left open cannot undo a purchase made meanwhile', async () => {
