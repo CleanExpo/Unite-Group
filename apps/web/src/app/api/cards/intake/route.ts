@@ -40,15 +40,26 @@ export const dynamic = 'force-dynamic'
 export const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]{1,200}$/ // Stripe checkout session id shape
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-// The phone exactly as it should appear on the card: any country, digits with the usual spacing and brackets, one number. 20 characters
+// The phone exactly as it should appear on the card: Australian, or any country with its + code, digits with the usual spacing and brackets, one number. 20 characters
 // is what contacts.phone holds. "+61 (0)4..." is stored without the (0), which nobody dials after a country code. Dots become spaces:
 // card_profiles.phone refuses them, and an order whose phone it refuses could never be built.
 const PHONE = /^\+?[0-9() -]+$/
-function phoneNumber(value: unknown): string | null {
-  const t = text(value, 30)?.replace(/[.\s]+/g, ' ').replace(/^(\+\d{1,3})\s*\(0\)\s*/, '$1 ').trim()
-  const digits = t?.replace(/\D/g, '').length ?? 0
-  return t && t.length <= 20 && PHONE.test(t) && digits >= 6 && digits <= 15 ? t : null
+// How many digits ONE number has. Two short numbers in the box ("13 12 34 - 13 56 78") must not become one wrong Call link.
+function oneNumber(phone: string): boolean {
+  const d = phone.replace(/\D/g, '')
+  if (d.length < 6 || d.length > 15) return false
+  if (/^(0011|00)?61/.test(d) && (phone.startsWith('+') || d.length > 10)) return d.replace(/^(0011|00)?61/, '').length <= 10
+  if (phone.startsWith('+') || d.startsWith('00')) return true // another country's number, dialled in full
+  if (/^13(?!00)/.test(d)) return d.length === 6
+  return d.length <= 10
 }
+function phoneNumber(value: unknown): string | null {
+  const t = text(value, 100)?.replace(/[.\s]+/g, ' ').replace(/^(\+\d{1,3})\s*\(0\)\s*/, '$1 ').trim()
+  return t && t.length <= 20 && PHONE.test(t) && oneNumber(t) ? t : null
+}
+
+/** Sent by the buyer, so a value we cannot use is refused aloud and not dropped (false and 0 included). */
+const given = (v: unknown) => v != null && v !== ''
 
 const LINK = /^https?:\/\/[^\s<>"]+$/i
 
@@ -121,24 +132,24 @@ export async function POST(request: NextRequest) {
   const sessionId = typeof body.session_id === 'string' && SESSION_ID.test(body.session_id) ? body.session_id : null
   const name = text(body.name, 120)
   const email = text(body.email, 254)
-  const business = body.business == null || body.business === '' ? null : text(body.business, 120)
-  const whereMet = body.where_met == null || body.where_met === '' ? null : text(body.where_met, 500)
-  const phone = body.phone == null || body.phone === '' ? null : phoneNumber(body.phone)
+  const business = !given(body.business) ? null : text(body.business, 120)
+  const whereMet = !given(body.where_met) ? null : text(body.where_met, 500)
+  const phone = !given(body.phone) ? null : phoneNumber(body.phone)
   const film = typeof body.film === 'string' && FILM_CHOICES.includes(body.film) ? body.film : null
   const contactDetails = text(body.contact_details, 500)
-  const logoLink = body.logo_link == null || body.logo_link === '' ? null : text(body.logo_link, 500)
-  const brief = body.brief == null || body.brief === '' ? null : text(body.brief, 1500)
+  const logoLink = !given(body.logo_link) ? null : text(body.logo_link, 500)
+  const brief = !given(body.brief) ? null : text(body.brief, 1500)
   if (!sessionId) return NextResponse.json({ error: INTAKE_REFUSALS.session }, { status: 400 })
   if (!name) return NextResponse.json({ error: INTAKE_REFUSALS.name }, { status: 400 })
   if (!email || !EMAIL.test(email)) return NextResponse.json({ error: INTAKE_REFUSALS.email }, { status: 400 })
-  if (body.business && business === null) return NextResponse.json({ error: INTAKE_REFUSALS.business }, { status: 400 })
-  if (body.where_met && whereMet === null) return NextResponse.json({ error: INTAKE_REFUSALS.whereMet }, { status: 400 })
+  if (given(body.business) && business === null) return NextResponse.json({ error: INTAKE_REFUSALS.business }, { status: 400 })
+  if (given(body.where_met) && whereMet === null) return NextResponse.json({ error: INTAKE_REFUSALS.whereMet }, { status: 400 })
 
-  if (body.phone != null && body.phone !== '' && phone === null) return NextResponse.json({ error: INTAKE_REFUSALS.phone }, { status: 400 })
+  if (given(body.phone) && phone === null) return NextResponse.json({ error: INTAKE_REFUSALS.phone }, { status: 400 })
   if (!film) return NextResponse.json({ error: INTAKE_REFUSALS.film }, { status: 400 })
   if (!contactDetails) return NextResponse.json({ error: INTAKE_REFUSALS.contactDetails }, { status: 400 })
-  if (body.logo_link && (logoLink === null || !LINK.test(logoLink))) return NextResponse.json({ error: INTAKE_REFUSALS.logoLink }, { status: 400 })
-  if (body.brief && brief === null) return NextResponse.json({ error: INTAKE_REFUSALS.brief }, { status: 400 })
+  if (given(body.logo_link) && (logoLink === null || !LINK.test(logoLink))) return NextResponse.json({ error: INTAKE_REFUSALS.logoLink }, { status: 400 })
+  if (given(body.brief) && brief === null) return NextResponse.json({ error: INTAKE_REFUSALS.brief }, { status: 400 })
 
   const admin = createServiceClient()
   const { data: orders, error: lookupError } = await admin
