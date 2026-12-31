@@ -137,9 +137,13 @@ describe('POST /api/cards/intake', () => {
     ['+64 21 555 1234', '+64 21 555 1234'],
     ['1300 000 000', '1300 000 000'],
     ['0491.570.006', '0491 570 006'],
-    ['+49 (0) 170 123 45 67', '+49 170 123 45 67'],
+    ['+49 (0) 170 123 45 67', '+49 170 1234567'],
     ['0491\u00a0570  006', '0491 570 006'],
     ['+61.(0)491.570.006', '+61 491 570 006'],
+    ['+61 0491 570 006', '+61 491 570 006'],
+    ['0011 44 20 7946 0018', '+44 20 7946 0018'],
+    ['13 12 34', '131234'],
+    ['04' + ' '.repeat(22) + '91570006', '0491 570 006'],
   ])('stores the phone typed in the phone box: %s', async (typed, stored) => {
     const db = mockDb({ data: [ORDER] })
     expect((await POST(req({ ...BODY, phone: typed }))).status).toBe(201)
@@ -151,7 +155,7 @@ describe('POST /api/cards/intake', () => {
     const sql = readFileSync('supabase/migrations/20261025090000_card_profiles.sql', 'utf8')
     const card = new RegExp(/phone ~ '([^']+)'/.exec(sql)![1])
     expect(card.test('0491.570.006')).toBe(false)
-    for (const typed of ['0491.570.006', '+1 (202) 555-0100', '02-5550-1234', '(02) 5550.1234', '+61(0)491570006', '555010', '.0491570006.']) {
+    for (const typed of ['0491.570.006', '+1 (202) 555-0100', '02-5550-1234', '(02) 5550.1234', '+61(0)491570006', '131234', '.0491570006.']) {
       const db = mockDb({ data: [ORDER] })
       expect((await POST(req({ ...BODY, phone: typed }))).status).toBe(201)
       expect(db.insert.mock.calls[0][0].phone).toMatch(card)
@@ -242,7 +246,12 @@ describe('POST /api/cards/intake', () => {
     ['two 13 numbers in the phone box', { ...BODY, phone: '13 12 34 - 13 56 78' }],
     ['a 13 number typed twice', { ...BODY, phone: '131234 131234' }],
     ['two 13 numbers after +61', { ...BODY, phone: '+61 131234 131234' }],
+    ['a 13 number with digits added', { ...BODY, phone: '+61 131234 1234' }],
+    ['two overseas numbers', { ...BODY, phone: '+1 5550100 - 5550101' }],
+    ['an overseas number with an extension', { ...BODY, phone: '+1 202 555 0100 1234' }],
+    ['an ABN in the phone box', { ...BODY, phone: '53 004 085 616' }],
     ['an overseas number with no country code sign', { ...BODY, phone: '44 20 7946 0018' }],
+    ['six digits that are no real number', { ...BODY, phone: '555010' }],
     ['a phone with too few digits', { ...BODY, phone: '12345' }],
     ['a phone longer than the client record holds', { ...BODY, phone: '0 4 9 1 5 7 0 0 0 6 1' }],
     ['a phone that is not text', { ...BODY, phone: 491570006 }],

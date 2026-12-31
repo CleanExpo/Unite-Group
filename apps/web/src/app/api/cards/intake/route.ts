@@ -22,6 +22,7 @@
 // KNOWN RESIDUAL RISK: a provider that accepted the message but timed out is recorded 'failed' although the alert may
 // have arrived; the details are stored either way.
 
+import { parsePhoneNumberFromString } from 'libphonenumber-js/max'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { EDITIONS } from '@/app/cards/editions'
@@ -40,22 +41,17 @@ export const dynamic = 'force-dynamic'
 export const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]{1,200}$/ // Stripe checkout session id shape
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-// The phone exactly as it should appear on the card: Australian, or any country with its + code, digits with the usual spacing and brackets, one number. 20 characters
-// is what contacts.phone holds. "+61 (0)4..." is stored without the (0), which nobody dials after a country code. Dots become spaces:
-// card_profiles.phone refuses them, and an order whose phone it refuses could never be built.
-const PHONE = /^\+?[0-9() -]+$/
-// How many digits ONE number has. Two short numbers in the box ("13 12 34 - 13 56 78") must not become one wrong Call link.
-function oneNumber(phone: string): boolean {
-  const d = phone.replace(/\D/g, '')
-  if (d.length < 6 || d.length > 15) return false
-  if (/^(0011|00)?61/.test(d) && (phone.startsWith('+') || d.length > 10)) return d.replace(/^(0011|00)?61/, '').length <= 10
-  if (phone.startsWith('+') || d.startsWith('00')) return true // another country's number, dialled in full
-  if (/^13(?!00)/.test(d)) return d.length === 6
-  return d.length <= 10
-}
+// ONE real phone number, stored tidy: Australian as people write it here, any other country with its + code. The numbering plans
+// come from libphonenumber: two numbers in the box, an extension or a missing digit would otherwise become a wrong Call link.
+// 20 characters is what contacts.phone holds; the characters are what card_profiles.phone accepts, or the card could never be built.
+const PHONE = /^\+?[0-9() -]{6,20}$/
 function phoneNumber(value: unknown): string | null {
-  const t = text(value, 100)?.replace(/[.\s]+/g, ' ').replace(/^(\+\d{1,3})\s*\(0\)\s*/, '$1 ').trim()
-  return t && t.length <= 20 && PHONE.test(t) && oneNumber(t) ? t : null
+  const typed = text(value, 100)?.replace(/[.\s]+/g, ' ')
+  if (!typed || !/^\+?[0-9() -]+$/.test(typed)) return null
+  const number = parsePhoneNumberFromString(typed, { defaultCountry: 'AU', extract: false })
+  if (!number?.isValid() || number.ext) return null
+  const stored = /^(\+|0011|61)/.test(typed.replace(/[() -]/g, '')) ? number.formatInternational() : number.formatNational()
+  return PHONE.test(stored) ? stored : null
 }
 
 /** Sent by the buyer, so a value we cannot use is refused aloud and not dropped (false and 0 included). */

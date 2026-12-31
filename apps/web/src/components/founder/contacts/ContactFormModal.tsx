@@ -24,7 +24,8 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
   const [role, setRole] = useState(contact?.role ?? '')
   const [status, setStatus] = useState<Contact['status']>(contact?.status ?? 'lead')
   const [businessId, setBusinessId] = useState(contact?.business_id ?? '')
-  const [tagsInput, setTagsInput] = useState(contact?.tags?.join(', ') ?? '')
+  const tagsShown = contact?.tags?.join(', ') ?? ''
+  const [tagsInput, setTagsInput] = useState(tagsShown)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -51,7 +52,8 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
     }
     // An edit sends only what was changed here, so a form left open cannot undo what happened to the contact in the meantime
     // (a lead who has since paid would otherwise go back to being a lead).
-    const before: Record<string, unknown> = contact ? { ...contact, tags: contact.tags ?? [] } : {}
+    // Tags are compared as shown: split again, one tag holding a comma ("Sydney, NSW") would look edited and be replaced by two.
+    const before: Record<string, unknown> = contact ? { ...contact, tags: tagsInput === tagsShown ? tags : contact.tags ?? [] } : {}
     const body = isEdit
       ? Object.fromEntries(Object.entries(typed).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key] || (key === 'tags' ? [] : null))))
       : typed

@@ -69,6 +69,16 @@ describe('ContactFormModal', () => {
     expect(screen.getByLabelText('Tags (comma-separated)')).toBeInTheDocument()
   })
 
+  it('leaves an untouched tag alone, even one that holds a comma', async () => {
+    const onSave = vi.fn()
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response)
+    render(<ContactFormModal {...defaultProps} onSave={onSave} contact={{ ...mockContact, tags: ['Sydney, NSW'] }} />)
+    fireEvent.change(screen.getByLabelText('Company'), { target: { value: 'New Co' } })
+    fireEvent.submit(screen.getByLabelText('Company').closest('form')!)
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body))).toEqual({ company: 'New Co' })
+  })
+
   it('sends only what was changed, so a form left open cannot undo a purchase made meanwhile', async () => {
     const onSave = vi.fn()
     vi.mocked(fetch).mockResolvedValue({ ok: true } as Response)

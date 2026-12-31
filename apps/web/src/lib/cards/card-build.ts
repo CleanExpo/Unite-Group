@@ -49,7 +49,7 @@ export async function buildCardForOrder(admin: Admin, orderId: string): Promise<
     }
     return { status: 'built', slug: row.card_slug, contactId: row.contact_id, created: row.created }
   } catch (err) {
-    console.error(`[cards/build] order ${orderId} not built:`, err instanceof Error ? err.message : 'unknown error')
+    console.error(`[cards/build] order ${orderId} not built:`, err instanceof Error ? err.name : 'unknown error')
     return { status: 'unconfirmed' }
   } finally {
     clearTimeout(timer)
