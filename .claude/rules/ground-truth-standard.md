@@ -1,3 +1,12 @@
+---
+paths:
+  - ".github/**"
+  - "scripts/**"
+  - "supabase/**"
+  - "apps/web/supabase/**"
+  - "packages/spine/**"
+---
+
 # Ground-Truth Standard — Always-On Rule (build & delivery)
 
 > **Authority**: Loaded via the `.claude/rules/` project-instructions mechanism
