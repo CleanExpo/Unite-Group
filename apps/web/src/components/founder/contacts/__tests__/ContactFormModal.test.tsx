@@ -92,6 +92,7 @@ describe('ContactFormModal', () => {
   it.each([
     [['Sydney', 'Sydney, NSW']],
     [['Sydney, NSW', 'Sydney', 'NSW', 'Auckland']],
+    [[' East ', 'West']],
     [['the "big", one', '"', 'a"b', ',']],
     [[]],
   ])('shows %j so that it reads back the same, and so does what is left when any one is removed', (tags) => {

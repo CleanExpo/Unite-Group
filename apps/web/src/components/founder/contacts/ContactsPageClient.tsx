@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Users } from 'lucide-react'
 import type { Contact } from '@/types/database'
+import { isTestContact } from '@/lib/card/test-contact'
 import { ContactsTable } from './ContactsTable'
 import { ContactFormModal } from './ContactFormModal'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -30,8 +31,6 @@ const STATUS_OPTIONS = ['all', 'lead', 'prospect', 'client', 'churned', 'archive
 
 export function ContactsPageClient() {
   const [contacts, setContacts] = useState<Contact[]>([])
-  // undefined while they are being counted, null when they could not be
-  const [stats, setStats] = useState<{ lead: number; prospect: number; client: number } | null | undefined>(undefined)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -43,25 +42,11 @@ export function ContactsPageClient() {
   const searchId = useId()
   const statusFilterId = useId()
 
-  const countsAsked = useRef(0)
-  const fetchCounts = useCallback(async () => {
-    const asked = ++countsAsked.current // only the newest request may set the totals: an older answer can arrive last
-    setStats(undefined) // the old totals are out of date the moment a recount is needed
-    try {
-      const res = await fetch('/api/contacts/counts')
-      const counts = res.ok ? await res.json() : null
-      if (asked === countsAsked.current) setStats(typeof counts?.client === 'number' ? counts : null)
-    } catch {
-      if (asked === countsAsked.current) setStats(null)
-    }
-  }, [])
-
   const listsAsked = useRef(0)
   const deleted = useRef<Set<string>>(new Set())
   const fetchContacts = useCallback(async () => {
-    const asked = ++listsAsked.current // as with the totals: an older list arriving last must not hide a contact just saved
+    const asked = ++listsAsked.current // only the newest list may fill the page: an older one arriving last must not hide a contact just saved
     setLoading(true)
-    void fetchCounts()
     try {
       const all = await loadAll()
       if (asked !== listsAsked.current) return
@@ -74,7 +59,7 @@ export function ContactsPageClient() {
     } finally {
       if (asked === listsAsked.current) setLoading(false)
     }
-  }, [fetchCounts])
+  }, [])
 
   useEffect(() => {
     fetchContacts()
@@ -118,7 +103,6 @@ export function ContactsPageClient() {
       if (res.ok) {
         deleted.current.add(id)
         setContacts((prev) => prev.filter((c) => c.id !== id))
-        void fetchCounts()
       } else {
         // Never present a failed destructive action as success — keep the row, surface the error.
         setDeleteError('Could not delete contact — please try again.')
@@ -207,10 +191,10 @@ export function ContactsPageClient() {
           {/* Summary stat badges */}
           <div className="flex gap-3">
             {([
-              { label: 'Leads', count: stats?.lead, colour: '#3b82f6' },
-              { label: 'Prospects', count: stats?.prospect, colour: '#f97316' },
-              { label: 'Clients', count: stats?.client, colour: '#22c55e' },
-            ] as const).map(({ label, count, colour }) => (
+              { label: 'Leads', status: 'lead', colour: '#3b82f6' },
+              { label: 'Prospects', status: 'prospect', colour: '#f97316' },
+              { label: 'Clients', status: 'client', colour: '#22c55e' },
+            ] as const).map(({ label, status, colour }) => (
               <div
                 key={label}
                 className="rounded-sm px-3 py-1.5 text-xs font-medium"
@@ -220,7 +204,7 @@ export function ContactsPageClient() {
                   border: `1px solid ${colour}30`,
                 }}
               >
-                {label}: {count ?? (stats === undefined ? 'counting' : 'not available')}
+                {label}: {loading ? 'counting' : contacts.filter((c) => c.status === status && !isTestContact(c)).length}
               </div>
             ))}
           </div>

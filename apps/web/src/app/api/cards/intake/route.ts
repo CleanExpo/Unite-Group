@@ -22,7 +22,6 @@
 // KNOWN RESIDUAL RISK: a provider that accepted the message but timed out is recorded 'failed' although the alert may
 // have arrived; the details are stored either way.
 
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max'
 import { NextRequest, NextResponse } from 'next/server'
 
 import { EDITIONS } from '@/app/cards/editions'
@@ -41,17 +40,19 @@ export const dynamic = 'force-dynamic'
 export const SESSION_ID = /^cs_(test|live)_[A-Za-z0-9]{1,200}$/ // Stripe checkout session id shape
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
-// ONE real phone number, stored tidy: Australian as people write it here, any other country with its + code. The numbering plans
-// come from libphonenumber: two numbers in the box, an extension or a missing digit would otherwise become a wrong Call link.
-// 20 characters is what contacts.phone holds; the characters are what card_profiles.phone accepts, or the card could never be built.
-const PHONE = /^\+?[0-9() -]{6,20}$/
+// ONE Australian number, stored as it is written here. Each kind has one exact length, so two numbers in the box, an ABN, an extension or
+// a missing digit is refused aloud and never becomes a wrong Call link. An overseas business leaves the box blank; the founder adds it.
+const PHONES: readonly [RegExp, string][] = [
+  [/^(04\d\d)(\d{3})(\d{3})$/, '$1 $2 $3'],
+  [/^(0[2378])(\d{4})(\d{4})$/, '$1 $2 $3'],
+  [/^(1[38]00)(\d{3})(\d{3})$/, '$1 $2 $3'],
+  [/^(13)([1-9]\d)(\d\d)$/, '$1 $2 $3'],
+]
 function phoneNumber(value: unknown): string | null {
-  const typed = typeof value === 'string' ? text(value.replace(/[.\s]+/g, ' '), 100) : null
-  if (!typed || !/^\+?[0-9() -]+$/.test(typed)) return null
-  const number = parsePhoneNumberFromString(typed, { defaultCountry: 'AU', extract: false })
-  if (!number?.isValid() || number.ext) return null
-  const stored = /^(\+|0011|61)/.test(typed.replace(/[() -]/g, '')) ? number.formatInternational() : number.formatNational()
-  return PHONE.test(stored) ? stored : null
+  if (typeof value !== 'string') return null
+  const digits = value.replace(/[().\s-]/g, '').replace(/^\+61(?=1[38])/, '').replace(/^\+610?/, '0')
+  const kind = PHONES.find(([shape]) => shape.test(digits))
+  return kind ? digits.replace(...kind) : null
 }
 
 /** Sent by the buyer, so a value we cannot use is refused aloud and not dropped (false and 0 included). */

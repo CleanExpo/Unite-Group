@@ -28,15 +28,15 @@ function fetchWithDelete(del: { ok: boolean; status?: number } | Error) {
 }
 
 describe('ContactsPageClient', () => {
-  it('takes its totals from the count of every contact, not from the page listed, and labels a test payment', async () => {
-    const test = { ...ONE_CONTACT, id: 'c3', first_name: 'Testbuyer', status: 'client', source: 'card_order_test' }
-    global.fetch = vi.fn(async (url: string) => ({ ok: true, json: async () => (url === '/api/contacts/counts' ? { lead: 4, prospect: 0, client: 140 } : [{ ...test, id: 'c2', first_name: 'Real', source: 'card_order' }, test]) })) as unknown as typeof fetch
+  it('counts every contact listed by status, leaves a test payment out, and labels it', async () => {
+    const contact = (id: string, status: string, source: string | null) => ({ ...ONE_CONTACT, id, status, source })
+    global.fetch = vi.fn(async () => ({ ok: true, json: async () => [contact('1', 'client', 'card_order'), contact('2', 'client', null), contact('3', 'client', 'card_order_test'), contact('4', 'lead', null), contact('5', 'prospect', 'card_order_test')] })) as unknown as typeof fetch
     render(<ContactsPageClient />)
-    expect(await screen.findByText('Clients: 140')).toBeInTheDocument()
-    expect(screen.getByText('Leads: 4')).toBeInTheDocument()
+    expect(screen.getByText('Clients: counting')).toBeInTheDocument()
+    expect(await screen.findByText('Clients: 2')).toBeInTheDocument()
+    expect(screen.getByText('Leads: 1')).toBeInTheDocument()
     expect(screen.getByText('Prospects: 0')).toBeInTheDocument()
-    expect(await screen.findByText(/Testbuyer/)).toBeInTheDocument()
-    expect(screen.getAllByText('Test payment, not counted')).toHaveLength(1)
+    expect(screen.getAllByText('Test payment, not counted')).toHaveLength(2)
   })
 
   // answers like the route: in id order, after the id given
@@ -49,7 +49,6 @@ describe('ContactsPageClient', () => {
   it('finds a contact past the first page even when another is deleted while the pages load, and says when nothing matches', async () => {
     let all = Array.from({ length: 501 }, (_, i) => ({ ...ONE_CONTACT, id: id(i), first_name: i === 500 ? 'Olive' : `New${i}` }))
     global.fetch = vi.fn(async (url: string) => {
-      if (url === '/api/contacts/counts') return { ok: true, json: async () => ({ lead: 501, prospect: 0, client: 0 }) }
       const page = pageOf(all, url)
       all = all.filter((c) => c.id !== id(0))
       return { ok: true, json: async () => page }
@@ -64,7 +63,7 @@ describe('ContactsPageClient', () => {
 
   it('lists the newest contact first', async () => {
     const all = [{ ...ONE_CONTACT, id: id(1), first_name: 'Older' }, { ...ONE_CONTACT, id: id(2), first_name: 'Newer', created_at: '2026-02-01T00:00:00Z' }]
-    global.fetch = vi.fn(async (url: string) => ({ ok: true, json: async () => (url === '/api/contacts/counts' ? {} : pageOf(all, url)) })) as unknown as typeof fetch
+    global.fetch = vi.fn(async (url: string) => ({ ok: true, json: async () => pageOf(all, url) })) as unknown as typeof fetch
     render(<ContactsPageClient />)
     await screen.findByText('Newer Doe')
     expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual(['Newer Doe', 'Older Doe'])
@@ -84,7 +83,6 @@ describe('ContactsPageClient', () => {
     const lists: ((answer: unknown) => void)[] = []
     global.fetch = vi.fn((url: string, init?: RequestInit) => {
       if (init?.method === 'POST') return Promise.resolve({ ok: true })
-      if (url === '/api/contacts/counts') return Promise.resolve({ ok: true, json: async () => ({ lead: 1, prospect: 0, client: 0 }) })
       return new Promise((resolve) => lists.push(resolve))
     }) as unknown as typeof fetch
     render(<ContactsPageClient />)
@@ -96,46 +94,6 @@ describe('ContactsPageClient', () => {
     await act(async () => lists[0](older()))
     expect(screen.getByText('Jane Doe')).toBeInTheDocument()
     expect(screen.queryByRole('alert')).toBeNull()
-  })
-
-  it('keeps the newest totals when an older answer arrives last', async () => {
-    const answers: ((client: number) => void)[] = []
-    global.fetch = vi.fn((url: string, init?: RequestInit) => {
-      if (init?.method === 'DELETE') return Promise.resolve({ ok: true })
-      if (url !== '/api/contacts/counts') return Promise.resolve({ ok: true, json: async () => [ONE_CONTACT, { ...ONE_CONTACT, id: 'c2', first_name: 'Kept' }] })
-      return new Promise((resolve) => answers.push((client) => resolve({ ok: true, json: async () => ({ lead: 0, prospect: 0, client }) })))
-    }) as unknown as typeof fetch
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<ContactsPageClient />)
-    await screen.findByText('Jane Doe')
-    fireEvent.click(screen.getAllByRole('button', { name: /delete/i })[0])
-    await waitFor(() => expect(answers).toHaveLength(2))
-    await act(async () => answers[1](1))
-    await act(async () => answers[0](2))
-    expect(screen.getByText('Clients: 1')).toBeInTheDocument()
-  })
-
-  it('never shows the old totals while it recounts after a delete', async () => {
-    let asked = 0
-    global.fetch = vi.fn((url: string, init?: RequestInit) => {
-      if (init?.method === 'DELETE') return Promise.resolve({ ok: true })
-      if (url !== '/api/contacts/counts') return Promise.resolve({ ok: true, json: async () => [ONE_CONTACT, { ...ONE_CONTACT, id: 'c2', first_name: 'Kept' }] })
-      return ++asked === 1 ? Promise.resolve({ ok: true, json: async () => ({ lead: 2, prospect: 0, client: 0 }) }) : new Promise(() => {})
-    }) as unknown as typeof fetch
-    vi.spyOn(window, 'confirm').mockReturnValue(true)
-    render(<ContactsPageClient />)
-    expect(await screen.findByText('Leads: 2')).toBeInTheDocument()
-    await screen.findByText('Jane Doe')
-    fireEvent.click(screen.getAllByRole('button', { name: /delete/i })[0])
-    expect(await screen.findByText('Leads: counting')).toBeInTheDocument()
-    expect(screen.queryByText('Leads: 2')).toBeNull()
-  })
-
-  it('says the totals are not available when they cannot be counted, and still lists the contacts', async () => {
-    global.fetch = vi.fn(async (url: string) => (url === '/api/contacts/counts' ? { ok: false, status: 500 } : { ok: true, json: async () => [ONE_CONTACT] })) as unknown as typeof fetch
-    render(<ContactsPageClient />)
-    expect(await screen.findByText('Clients: not available')).toBeInTheDocument()
-    expect(screen.getByText('Jane Doe')).toBeInTheDocument()
   })
 
   it('renders the legitimate empty state when the fetch SUCCEEDS but returns no contacts', async () => {
@@ -249,6 +207,7 @@ describe('ContactsPageClient — delete contact (UNI-2220)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(screen.queryByText('Jane Doe')).toBeNull())
+    expect(screen.queryByText('Leads: 1')).toBeNull()
     expect(screen.queryByText(/could not delete/i)).toBeNull()
   })
 })

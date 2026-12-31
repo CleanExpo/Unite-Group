@@ -12,10 +12,10 @@ interface ContactFormModalProps {
 
 const STATUS_OPTIONS: Contact['status'][] = ['lead', 'prospect', 'client', 'churned', 'archived']
 
-/** Tags as typed in the box. One that holds a comma or a quote is shown in quotes, so that it always reads back as the same tag. */
-export const showTags = (tags: string[]): string => tags.map((t) => (/[",]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t)).join(', ')
+/** Tags as typed in the box. One that holds a comma, a quote or outer spaces is shown in quotes, so that it always reads back as the same tag. */
+export const showTags = (tags: string[]): string => tags.map((t) => (/[",]|^\s|\s$/.test(t) ? `"${t.replace(/"/g, '""')}"` : t)).join(', ')
 export const readTags = (typed: string): string[] =>
-  [...typed.matchAll(/\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))(?:,|$)/g)].map(([, quoted, plain]) => (quoted?.replace(/""/g, '"') ?? plain).trim()).filter(Boolean)
+  [...typed.matchAll(/\s*(?:"((?:[^"]|"")*)"\s*(?=,|$)|([^,]*))(?:,|$)/g)].map(([, quoted, plain]) => quoted?.replace(/""/g, '"') ?? plain.trim()).filter((t) => t.trim())
 
 export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalProps) {
   const isEdit = contact !== null

@@ -144,7 +144,7 @@ declare r record;
 begin
   select * into r from card_intake_to_client(ord_id('ref_11'));
   assert (select status from contacts where id = r.contact_id) = 'client', 'the live "lead" status becomes client';
-  assert (select first_name || '/' || last_name from contacts where id = r.contact_id) is null, 'a real contact''s blanks are left for the founder: matching emails do not prove who typed them';
+  assert (select num_nulls(first_name, last_name) from contacts where id = r.contact_id) = 2, 'a real contact''s blanks are left for the founder: matching emails do not prove who typed them';
   select * into r from card_intake_to_client(ord_id('ref_12'));
   assert (select status from contacts where id = r.contact_id) = 'client' and (select first_name from contacts where id = r.contact_id) = 'Already', 'an existing client stays client with its own name';
   select * into r from card_intake_to_client(ord_id('ref_13'));
@@ -236,8 +236,6 @@ begin
   begin perform card_intake_to_client(ord_id('ref_1')); raise exception 'anon executed the function';
   exception when insufficient_privilege then null; end;
   begin perform card_slug_from_name('x'); raise exception 'anon executed the slug helper';
-  exception when insufficient_privilege then null; end;
-  begin perform contact_status_counts(); raise exception 'anon counted contacts';
   exception when insufficient_privilege then null; end;
   assert (select count(*) from contacts) = 0, 'anon must read no contacts';
   assert (select count(*) from card_profiles) = 0, 'anon must read no draft profile';
@@ -388,28 +386,7 @@ begin
 end $$;
 reset role;
 
--- 10. the founder's totals: their own contacts only, one status each, no test payment, a contact with no source counted
-insert into contacts (founder_id, first_name, status, source) values (:A, 'Counted Test', 'client', 'card_order_test'), (:A, 'No Source', 'client', null),
-  (:A, 'Open Prospect', 'prospect', null), (:A, 'Test Prospect', 'prospect', 'card_order_test'), (:A, 'Open Lead', 'lead', null), (:A, 'Test Lead', 'lead', 'card_order_test');
-set role authenticated;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000a';
-do $$
-declare t record;
-begin
-  select * into t from contact_status_counts();
-  assert t.client = (select count(*) from contacts where status = 'client' and coalesce(source, '') <> 'card_order_test'), 'clients exclude test payments';
-  assert t.lead = (select count(*) from contacts where status = 'lead' and coalesce(source, '') <> 'card_order_test'), 'leads are counted';
-  assert t.prospect = (select count(*) from contacts where status = 'prospect' and coalesce(source, '') <> 'card_order_test'), 'prospects are counted';
-  assert t.client > 0 and t.lead > 0 and t.prospect = 1, 'every total has somebody to count';
-  assert exists (select 1 from contacts where source = 'card_order_test' and status = 'client'), 'there is a test client to leave out';
-  assert exists (select 1 from contacts where source is null and status = 'client'), 'there is a client with no source to count';
-end $$;
-reset role;
-set role authenticated;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000b';
-do $$ begin assert (select client from contact_status_counts()) = 1, 'B counts only their own'; end $$;
-reset role;
--- 10b. an order repaired late does not take the contact away from a newer one; and only a phone the card accepts can be stored
+-- 10. an order repaired late does not take the contact away from a newer one; and only a phone the card accepts can be stored
 insert into card_orders (founder_id, reference, stripe_session_id, stripe_event_id, tier, customer_email, amount_total, currency, livemode, created_at) values
   (:A, 'late_old', 'cs_late_old', 'evt_late_old', 'ready', 'late@example.invalid', 24900, 'aud', true, now() - interval '2 hours'),
   (:A, 'late_new', 'cs_late_new', 'evt_late_new', 'custom', 'late@example.invalid', 44900, 'aud', true, now() - interval '1 hour'),
@@ -439,10 +416,10 @@ do $$ begin
   assert (select array_agg(attname::text order by attname) from pg_attribute where attrelid = 'public.card_orders'::regclass and attnum > 0
           and not attisdropped and has_column_privilege('service_role', attrelid, attnum, 'update'))
     = array['card_build_alerted_at', 'card_build_attempted_at', 'card_slug', 'contact_id'], 'service_role updates exactly the four build columns';
-  assert (select array_agg(f || ':' || r order by f, r) from unnest(array['card_intake_to_client(uuid)', 'card_slug_from_name(text)', 'contact_status_counts()']) f,
+  assert (select array_agg(f || ':' || r order by f, r) from unnest(array['card_intake_to_client(uuid)', 'card_slug_from_name(text)']) f,
           unnest(array['anon', 'authenticated', 'service_role']) r
           where has_function_privilege(r, 'public.' || f, 'execute'))
-    = array['card_intake_to_client(uuid):service_role', 'card_slug_from_name(text):service_role', 'contact_status_counts():authenticated'], 'each function has only its own caller';
+    = array['card_intake_to_client(uuid):service_role', 'card_slug_from_name(text):service_role'], 'each function has only its own caller';
 end $$;
 
 select 'G6_CONTRACT_PASS' as result;

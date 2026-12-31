@@ -97,9 +97,25 @@ describe('getOwnedCard', () => {
     expect(eqs).toContainEqual(['card_owners', 'founder_id', 'founder-1'])
   })
 
-  it('returns nothing for a card someone else owns, even a published one', async () => {
-    const { db } = client({ card_owners: { data: null }, card_profiles: { data: { ...profile, published_at: '2026-12-29T00:00:00Z' } } })
+  it('returns nothing for a card someone else owns, even a published one, to a founder who owns another card', async () => {
+    const tables: Record<string, Record<string, unknown>[]> = {
+      card_owners: [{ card_slug: 'sample-client', founder_id: 'founder-1' }, { card_slug: 'other-card', founder_id: 'founder-2' }],
+      card_profiles: [{ ...profile, published_at: '2026-12-29T00:00:00Z' }, { ...profile, card_slug: 'other-card' }],
+    }
+    // obeys its filters, so a lookup that forgets the card or the founder finds a row it should not
+    const from = (t: string) => {
+      let rows = tables[t]
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => ((rows = rows.filter((r) => r[column] === value)), chain),
+        maybeSingle: async () => ({ data: rows[0] ?? null, error: null }),
+      }
+      return chain
+    }
+    const db = { from } as unknown as SupabaseClient
     expect(await getOwnedCard('sample-client', db, 'founder-2')).toBeNull()
+    expect((await getOwnedCard('sample-client', db, 'founder-1'))?.card.slug).toBe('sample-client')
+    expect((await getOwnedCard('other-card', db, 'founder-2'))?.card.slug).toBe('other-card')
   })
 
   it('throws when ownership cannot be read', async () => {

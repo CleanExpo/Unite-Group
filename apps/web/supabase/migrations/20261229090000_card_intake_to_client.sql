@@ -26,8 +26,8 @@
 -- Idempotent: the order carries contact_id and card_slug once built; a repeat call returns them and writes nothing. One transaction, so a
 --   failure part-way leaves nothing behind and /api/cron/card-builds tries again.
 -- Server-side only: execute is granted to service_role alone. Nothing here sends a message.
--- Re-appliable. Rollback: drop function public.card_intake_to_client(uuid), public.card_slug_from_name(text),
---   public.contact_status_counts(); then drop the card_orders columns contact_id, card_slug, card_build_alerted_at, card_build_attempted_at
+-- Re-appliable. Rollback: drop function public.card_intake_to_client(uuid), public.card_slug_from_name(text);
+--   then drop the card_orders columns contact_id, card_slug, card_build_alerted_at, card_build_attempted_at
 --   and the card_order_intakes column phone. Contacts and drafts already created are ordinary rows.
 
 do $$
@@ -98,16 +98,6 @@ begin
 end $$;
 revoke all on function public.card_slug_from_name(text) from public, anon, authenticated;
 grant execute on function public.card_slug_from_name(text) to service_role;
-
--- The founder's leads, prospects and clients, counted in one statement so nobody is seen in two statuses. Test payments are left out.
--- Runs as the caller: row level security applies as well as the founder check.
-create or replace function public.contact_status_counts() returns table (lead bigint, prospect bigint, client bigint)
-language sql stable set search_path = public, pg_temp as $$
-  select count(*) filter (where c.status = 'lead'), count(*) filter (where c.status = 'prospect'), count(*) filter (where c.status = 'client')
-  from public.contacts c where c.founder_id = auth.uid() and c.source is distinct from 'card_order_test'
-$$;
-revoke all on function public.contact_status_counts() from public, anon, service_role;
-grant execute on function public.contact_status_counts() to authenticated;
 
 create or replace function public.card_intake_to_client(p_order_id uuid)
 returns table (contact_id uuid, card_slug text, created boolean)
