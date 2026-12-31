@@ -12,6 +12,22 @@ interface ContactFormModalProps {
 
 const STATUS_OPTIONS: Contact['status'][] = ['lead', 'prospect', 'client', 'churned', 'archived']
 
+const split = (typed: string) => typed.split(',').map((t) => t.trim()).filter(Boolean)
+
+/** The tags in the box. One the contact already has is kept whole, even when it holds a comma ("Sydney, NSW"). */
+export function readTags(typed: string, existing: string[]): string[] {
+  const parts = split(typed)
+  const left = existing.map((tag) => ({ tag, parts: split(tag) })).filter((t) => t.parts.length > 0)
+  const tags: string[] = []
+  while (parts.length > 0) {
+    const at = left.findIndex((t) => t.parts.every((part, i) => part === parts[i]))
+    const known = at === -1 ? null : left.splice(at, 1)[0]
+    tags.push(known?.tag ?? parts[0])
+    parts.splice(0, known?.parts.length ?? 1)
+  }
+  return tags
+}
+
 export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalProps) {
   const isEdit = contact !== null
   const fieldId = useId()
@@ -34,10 +50,8 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
     setSaving(true)
     setError(null)
 
-    const tags = tagsInput
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean)
+    const existing = contact?.tags ?? []
+    const tags = tagsInput === tagsShown ? existing : readTags(tagsInput, existing)
 
     const typed = {
       first_name: firstName || null,
@@ -52,8 +66,7 @@ export function ContactFormModal({ contact, onClose, onSave }: ContactFormModalP
     }
     // An edit sends only what was changed here, so a form left open cannot undo what happened to the contact in the meantime
     // (a lead who has since paid would otherwise go back to being a lead).
-    // Tags are compared as shown: split again, one tag holding a comma ("Sydney, NSW") would look edited and be replaced by two.
-    const before: Record<string, unknown> = contact ? { ...contact, tags: tagsInput === tagsShown ? tags : contact.tags ?? [] } : {}
+    const before: Record<string, unknown> = { ...contact }
     const body = isEdit
       ? Object.fromEntries(Object.entries(typed).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key] || (key === 'tags' ? [] : null))))
       : typed

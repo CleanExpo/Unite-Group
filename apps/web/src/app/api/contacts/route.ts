@@ -20,6 +20,7 @@ export async function GET(request: NextRequest) {
     .select('*')
     .eq('founder_id', user.id)
     .order('created_at', { ascending: false })
+    .order('id') // the same order on every page, even for contacts made at the same moment
     .range(offset, offset + limit - 1)
 
   if (error) return NextResponse.json({ error: sanitiseError(error, 'Failed to load contacts', { route: '/api/contacts' }) }, { status: 500 })

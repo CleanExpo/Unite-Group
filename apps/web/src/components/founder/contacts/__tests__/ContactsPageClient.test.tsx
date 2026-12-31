@@ -39,6 +39,29 @@ describe('ContactsPageClient', () => {
     expect(screen.getAllByText('Test payment, not counted')).toHaveLength(1)
   })
 
+  it('finds an old contact that is not on the first page, and says when nothing matches', async () => {
+    const all = Array.from({ length: 501 }, (_, i) => ({ ...ONE_CONTACT, id: `n${i}`, first_name: `New${i}` }))
+    all[500] = { ...ONE_CONTACT, id: 'old', first_name: 'Olive', email: 'olive@example.com', status: 'client' } as never
+    global.fetch = vi.fn(async (url: string) => {
+      const q = new URL(url, 'https://app.test').searchParams
+      const from = Number(q.get('offset'))
+      return { ok: true, json: async () => (url === '/api/contacts/counts' ? { lead: 500, prospect: 0, client: 1 } : all.slice(from, from + Number(q.get('limit') ?? 100))) }
+    }) as unknown as typeof fetch
+    render(<ContactsPageClient />)
+    const search = await screen.findByLabelText('Search contacts')
+    fireEvent.change(search, { target: { value: 'olive@example.com' } })
+    expect(await screen.findByText('Olive Doe', {}, { timeout: 5000 })).toBeInTheDocument()
+    fireEvent.change(search, { target: { value: 'nobody' } })
+    expect(screen.getByText('No contacts match')).toBeInTheDocument()
+  })
+
+  it('shows an error, not a short list, when a later page fails', async () => {
+    const page = Array.from({ length: 500 }, (_, i) => ({ ...ONE_CONTACT, id: `n${i}` }))
+    global.fetch = vi.fn(async (url: string) => (url.includes('offset=500') ? { ok: false, status: 500 } : { ok: true, json: async () => page })) as unknown as typeof fetch
+    render(<ContactsPageClient />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Contacts unavailable')
+  })
+
   it('keeps the newest totals when an older answer arrives last', async () => {
     const answers: ((client: number) => void)[] = []
     global.fetch = vi.fn((url: string, init?: RequestInit) => {

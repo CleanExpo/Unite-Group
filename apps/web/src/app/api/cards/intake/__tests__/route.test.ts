@@ -144,6 +144,7 @@ describe('POST /api/cards/intake', () => {
     ['0011 44 20 7946 0018', '+44 20 7946 0018'],
     ['13 12 34', '131234'],
     ['04' + ' '.repeat(22) + '91570006', '0491 570 006'],
+    ['04' + ' '.repeat(120) + '91570006', '0491 570 006'],
   ])('stores the phone typed in the phone box: %s', async (typed, stored) => {
     const db = mockDb({ data: [ORDER] })
     expect((await POST(req({ ...BODY, phone: typed }))).status).toBe(201)

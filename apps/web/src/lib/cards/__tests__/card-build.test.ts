@@ -7,7 +7,7 @@ vi.mock('@/lib/integrations/mailtrap', () => ({
 }))
 
 import { sendEmail } from '@/lib/integrations/mailtrap'
-import { ALERT_AFTER_MS, BUILD_TIMEOUT_MS, buildCardForOrder, orderNumber, repairCovers, repairUnbuiltCards } from '../card-build'
+import { BUILD_TIMEOUT_MS, buildCardForOrder, orderNumber, repairCovers, repairUnbuiltCards } from '../card-build'
 
 type Admin = Parameters<typeof buildCardForOrder>[0]
 const NOW = Date.parse('2026-12-29T00:00:00Z')
@@ -125,8 +125,13 @@ describe('repairUnbuiltCards', () => {
     expect((await repairUnbuiltCards(admin, NOW)).built).toBe(1)
   })
 
-  const stuck = ALERT_AFTER_MS / 60_000 + 1
+  const stuck = 31
   const refused = () => ({ data: null, error: { code: '23514' } })
+
+  it('waits thirty minutes before it tells the founder', async () => {
+    await repairUnbuiltCards(db([row('new', 30)], refused).admin, NOW)
+    expect(sendEmail).not.toHaveBeenCalled()
+  })
 
   it('tells the founder once when an order stays stuck', async () => {
     const { admin, state } = db([row('new', stuck), row('told', stuck, { card_build_alerted_at: '2026-12-28T00:00:00Z' })], refused)

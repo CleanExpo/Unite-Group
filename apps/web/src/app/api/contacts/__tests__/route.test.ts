@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const mockSingle = vi.fn()
 const mockRange = vi.fn(() => ({ data: [], error: null }))
-const mockOrder = vi.fn(() => ({ range: mockRange }))
+const mockOrder: ReturnType<typeof vi.fn> = vi.fn(() => ({ order: mockOrder, range: mockRange }))
 const mockEq = vi.fn(() => ({ order: mockOrder }))
 const mockSelect = vi.fn(() => ({ eq: mockEq }))
 const mockInsertSingle = vi.fn()
@@ -61,6 +61,14 @@ describe('GET /api/contacts', () => {
     expect(body).toEqual(mockContacts)
     expect(mockFrom).toHaveBeenCalledWith('contacts')
     expect(mockEq).toHaveBeenCalledWith('founder_id', 'user-123')
+  })
+
+  it('gives the page asked for, in an order that ties cannot shuffle between pages', async () => {
+    vi.mocked(getUser).mockResolvedValue({ id: 'user-123' } as any)
+    mockRange.mockReturnValue({ data: [], error: null })
+    await GET(new Request('https://app.test/api/contacts?limit=500&offset=500') as never)
+    expect(mockOrder.mock.calls).toEqual([['created_at', { ascending: false }], ['id']])
+    expect(mockRange).toHaveBeenCalledWith(500, 999)
   })
 })
 

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { describe, it, expect, vi } from 'vitest'
-import { ContactFormModal } from '../ContactFormModal'
+import { ContactFormModal, readTags } from '../ContactFormModal'
 import type { Contact } from '@/types/database'
 
 const mockContact: Contact = {
@@ -77,6 +77,27 @@ describe('ContactFormModal', () => {
     fireEvent.submit(screen.getByLabelText('Company').closest('form')!)
     await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body))).toEqual({ company: 'New Co' })
+  })
+
+  it('keeps a tag that holds a comma whole when another is added', async () => {
+    const onSave = vi.fn()
+    vi.mocked(fetch).mockResolvedValue({ ok: true } as Response)
+    render(<ContactFormModal {...defaultProps} onSave={onSave} contact={{ ...mockContact, tags: ['Sydney, NSW'] }} />)
+    fireEvent.change(screen.getByLabelText('Tags (comma-separated)'), { target: { value: 'Sydney, NSW, vip' } })
+    fireEvent.submit(screen.getByLabelText('Company').closest('form')!)
+    await waitFor(() => expect(onSave).toHaveBeenCalledOnce())
+    expect(JSON.parse(String(vi.mocked(fetch).mock.calls.at(-1)![1]?.body))).toEqual({ tags: ['Sydney, NSW', 'vip'] })
+  })
+
+  it.each([
+    ['vip', ['Sydney, NSW', 'vip'], ['vip']],
+    ['new, Sydney, NSW', ['Sydney, NSW'], ['new', 'Sydney, NSW']],
+    ['Sydney, NSW, Sydney, NSW, x', ['Sydney', 'NSW', 'Sydney, NSW'], ['Sydney', 'NSW', 'Sydney, NSW', 'x']],
+    ['Sydney, vip', ['Sydney, NSW', 'vip'], ['Sydney', 'vip']],
+    [' a ,, b,', [], ['a', 'b']],
+    ['', ['vip'], []],
+  ])('reads %j over %j', (typed, existing, tags) => {
+    expect(readTags(typed, existing)).toEqual(tags)
   })
 
   it('sends only what was changed, so a form left open cannot undo a purchase made meanwhile', async () => {

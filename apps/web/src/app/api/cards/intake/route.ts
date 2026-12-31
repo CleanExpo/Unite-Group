@@ -46,7 +46,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 // 20 characters is what contacts.phone holds; the characters are what card_profiles.phone accepts, or the card could never be built.
 const PHONE = /^\+?[0-9() -]{6,20}$/
 function phoneNumber(value: unknown): string | null {
-  const typed = text(value, 100)?.replace(/[.\s]+/g, ' ')
+  const typed = typeof value === 'string' ? text(value.replace(/[.\s]+/g, ' '), 100) : null
   if (!typed || !/^\+?[0-9() -]+$/.test(typed)) return null
   const number = parsePhoneNumberFromString(typed, { defaultCountry: 'AU', extract: false })
   if (!number?.isValid() || number.ext) return null

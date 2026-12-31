@@ -31,7 +31,7 @@ export function ContactsTable({ contacts, loading, onEdit, onDelete }: ContactsT
   if (contacts.length === 0) {
     return (
       <div className="flex items-center justify-center py-12 text-(--color-text-muted)">
-        No contacts yet
+        No contacts match
       </div>
     )
   }

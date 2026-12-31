@@ -8,11 +8,26 @@ import { ContactFormModal } from './ContactFormModal'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { PageHeader } from '@/components/ui/PageHeader'
 
+const PAGE = 500 // the most /api/contacts gives at once
+
+/** Every contact, page by page: search and the status filter run here, so one left out would look like it does not exist. */
+async function loadAll(): Promise<Contact[]> {
+  const all = new Map<string, Contact>() // by id: a contact added while the pages load moves the rest down, and one comes twice
+  for (let offset = 0; ; offset += PAGE) {
+    const res = await fetch(`/api/contacts?limit=${PAGE}&offset=${offset}`)
+    if (!res.ok) throw new Error('Failed to load contacts')
+    const data = await res.json()
+    const page: Contact[] = data.contacts ?? data
+    for (const contact of page) all.set(contact.id, contact)
+    if (page.length < PAGE) return [...all.values()]
+  }
+}
+
 const STATUS_OPTIONS = ['all', 'lead', 'prospect', 'client', 'churned', 'archived'] as const
 
 export function ContactsPageClient() {
   const [contacts, setContacts] = useState<Contact[]>([])
-  // over every contact, not just the page of them listed below; undefined while they are being counted, null when they could not be
+  // undefined while they are being counted, null when they could not be
   const [stats, setStats] = useState<{ lead: number; prospect: number; client: number } | null | undefined>(undefined)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(false)
@@ -42,10 +57,7 @@ export function ContactsPageClient() {
     setLoading(true)
     void fetchCounts()
     try {
-      const res = await fetch('/api/contacts')
-      if (!res.ok) throw new Error('Failed to load contacts')
-      const data = await res.json()
-      setContacts(data.contacts ?? data)
+      setContacts(await loadAll())
       setError(false)
     } catch {
       // Honest hard-error state — never fabricate an empty CRM (No-Invaders #1).
